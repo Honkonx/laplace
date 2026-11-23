@@ -6,6 +6,8 @@ fecha (walk-forward, sin fuga). El resultado se compara siempre con la tasa base
 """
 from __future__ import annotations
 
+import logging
+
 import hashlib
 import math
 from dataclasses import dataclass, field
@@ -213,7 +215,12 @@ def recorrer(partidos: list[dict], hiper: dict | None = None, goles_out: list | 
     h = hiper or {}
     estado = EstadoLiga(k_elo=h.get("k_elo", K_ELO), alfa=h.get("alfa", ALFA_GOLES), extras=tuple(h.get("extras", ())))
     filas = []
+    regresion, temporada = float(h.get("regresion", 0.0)), None      # MD-3: al cambiar de temporada el Elo se encoge hacia 1500; sin la clave no cambia nada
     for p in sorted(partidos, key=lambda x: (x["dia"], x["local"])):
+        if regresion > 0 and temporada is not None and p.get("temporada") != temporada:
+            for equipo in estado.elo:
+                estado.elo[equipo] = 1500.0 + (1.0 - regresion) * (estado.elo[equipo] - 1500.0)
+        temporada = p.get("temporada")
         filas.append((estado.features(p["local"], p["visitante"]), p["resultado"]))
         if goles_out is not None:
             lam_h, lam_a = estado.lambdas(p["local"], p["visitante"])
@@ -361,6 +368,7 @@ def entrenar_jerarquico(por_liga: dict[str, list[dict]], fecha_corte: int, espec
 
         cov = incertidumbre.covarianza_pesos([x for x, _ in filas_universal], universal, L2)
     except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).warning("no se pudo calcular la covarianza de los pesos", exc_info=True)
         cov = None
     ligas = {}
     for codigo, fs in entrenables.items():

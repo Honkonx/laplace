@@ -34,7 +34,7 @@ def leer_stats_aciertos(db: Session, dias: int = 30) -> dict:
     # sin cambios). No hay un único valor que sea exacto para ambos; se deja en hora local
     # (correcto para `fecha`) — el único efecto práctico sobre `creado_en` es un corrimiento de
     # unas pocas horas en el borde de la ventana de reporte de N días (cosmético, no bloquea
-    # ninguna decisión de negocio real). Ver docs/humano/ de esta ronda para el detalle.
+    # ninguna decisión de negocio real).
     desde = (datetime.now() - timedelta(days=dias)).strftime("%Y-%m-%d")
 
     def wr(a, t):

@@ -13,6 +13,9 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
+import logging
+
+log = logging.getLogger("laplace.pronostico_conjunto")
 
 PLAZO_POR_DEFECTO = 30.0
 
@@ -59,6 +62,7 @@ async def _correr(nombre: str, fabrica: Callable[[], Awaitable[Any]], plazo: flo
     except asyncio.CancelledError:
         raise
     except Exception as exc:  # noqa: BLE001 — la caída de una pieza es un resultado, no una excepción hacia las demás
+        log.warning("_correr: error ignorado a propósito (el flujo sigue)", exc_info=True)
         pieza.error = exc
     pieza.segundos = time.perf_counter() - inicio
     return pieza

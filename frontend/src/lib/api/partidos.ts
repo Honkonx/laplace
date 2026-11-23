@@ -45,7 +45,7 @@ export async function obtenerCatalogoPartidos(params: { date: string; scope: "pr
 }
 export interface PrecisionUsuario { picks_consultados: number; sin_pronostico: number; verificados: number; aciertos: number; pendientes: number; acierto_pct: number | null; por_confianza: Record<string, { verificados: number; aciertos: number }>; muestra_minima: number; concluyente: boolean; nota: string; }
 export async function obtenerPrecisionUsuario() { return request<PrecisionUsuario>("/api/v1/web/history/accuracy"); }
-export async function obtenerHistorialWeb() { return request<{ total: number; items: Array<{ id: number; date: string; league: string | null; home: string | null; away: string | null; pick: string | null; confidence: string | null; created_at: string }> }>("/api/v1/web/history"); }
+export async function obtenerHistorialWeb() { return request<{ total: number; items: Array<{ id: number; match_id: string; date: string; league: string | null; home: string | null; away: string | null; pick: string | null; confidence: string | null; created_at: string }> }>("/api/v1/web/history"); }
 export interface PrediccionVarianteAgente { id: number; match_id: string | null; date: string; home: string; away: string; via: "ai_scout" | "bot"; pick: string | null; scoreline: string | null; confidence: string | null; provider: string | null; model: string | null; created_at: string; }
 export async function obtenerPrediccionesAgente(matchId?: string) {
   const query = matchId ? `?match_id=${encodeURIComponent(matchId)}` : "";

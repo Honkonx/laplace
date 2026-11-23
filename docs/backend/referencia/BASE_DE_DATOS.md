@@ -2,7 +2,7 @@
 
 > Generado por `backend/scripts/generar_referencia_docs.py` a partir del código. No se edita a mano: se regenera con ese script (una prueba avisa si quedó desactualizado).
 
-60 tablas, tomadas de los modelos de SQLAlchemy (`backend/api/models/`). SQLite por defecto; PostgreSQL con `DATABASE_URL`. Las fechas se escriben siempre desde Python.
+62 tablas, tomadas de los modelos de SQLAlchemy (`backend/api/models/`). SQLite por defecto; PostgreSQL con `DATABASE_URL`. Las fechas se escriben siempre desde Python.
 
 ## `accion_admin_auditoria`
 
@@ -741,6 +741,38 @@
 
 Índices: `ix_ml_simulaciones_conjunto_id` (conjunto_id); `ix_ml_simulaciones_grupo` (grupo)
 
+## `ops_estado`
+
+| Columna | Tipo | Nulo | Clave / valor por defecto |
+|---|---|---|---|
+| `clave` | VARCHAR(64) | no | PK |
+| `valor_json` | TEXT | no | — |
+| `actualizado_en` | VARCHAR(24) | no | — |
+
+## `ops_eventos`
+
+| Columna | Tipo | Nulo | Clave / valor por defecto |
+|---|---|---|---|
+| `id` | INTEGER | no | PK |
+| `clave` | VARCHAR(96) | no | — |
+| `nivel` | VARCHAR(10) | no | — |
+| `estado` | VARCHAR(10) | no | — |
+| `titulo` | VARCHAR(160) | no | — |
+| `detalle` | TEXT | sí | — |
+| `veces` | INTEGER | no | — |
+| `sanos` | INTEGER | no | — |
+| `primera_vez` | VARCHAR(24) | no | — |
+| `ultima_vez` | VARCHAR(24) | no | — |
+| `resuelto_en` | VARCHAR(24) | sí | — |
+| `avisado_en` | VARCHAR(24) | sí | — |
+| `nivel_avisado` | VARCHAR(10) | sí | — |
+| `accion` | TEXT | sí | — |
+| `accion_en` | VARCHAR(24) | sí | — |
+| `pendiente` | VARCHAR(40) | sí | — |
+| `decision` | VARCHAR(10) | sí | — |
+
+Índices: `ix_ops_eventos_clave` (clave); `ix_ops_eventos_estado` (estado)
+
 ## `partidos_dia`
 
 | Columna | Tipo | Nulo | Clave / valor por defecto |
@@ -849,6 +881,9 @@
 | `goles_visitante_esperados` | FLOAT | sí | — |
 | `rango_goles_total` | TEXT | sí | — |
 | `prob_empate_90` | FLOAT | sí | — |
+| `cuota_local` | FLOAT | sí | — |
+| `cuota_empate` | FLOAT | sí | — |
+| `cuota_visitante` | FLOAT | sí | — |
 | `resultado_real` | TEXT | sí | — |
 | `goles_local_real` | INTEGER | sí | — |
 | `goles_visitante_real` | INTEGER | sí | — |

@@ -10,7 +10,7 @@ const DESTINOS = [
   { to: "/perfil", label: "Perfil", Icon: IconUser, end: false },
 ];
 
-// Navegación tipo app — bottom nav fija de 5 destinos, espeja el patrón de app-android/ (mismo
+// Navegación tipo app — bottom nav fija de 5 destinos, espeja el patrón de una app móvil nativa (mismo
 // concepto que Mockup A de bocetos-kairos-v2.html, con Calendario y Simulador
 // sumados a los 4 del mockup para cubrir las 5 pantallas que pide esta ronda). `env(safe-area-
 // inset-bottom)` respeta el home indicator de iPhone en modo standalone (PWA instalada).

@@ -1,3 +1,4 @@
+import { formatearInicio } from "@/lib/hora";
 import { useState } from "react";
 import { pedirPrediccion, type ResultadoPrediccion } from "@/lib/api";
 import { describirError, type ErrorAmigable } from "@/lib/errores";
@@ -58,7 +59,7 @@ export function PrediccionCard({ partido, resultadoInicial, mostrarLiga = true }
         ) : <span />}
         <span className="num shrink-0">
           {partido.pronosticable && <span className="mr-2 text-conf-alta" title="El bot tiene histórico de estos equipos">✔ con pronóstico</span>}
-          {partido.hora ?? "Hora por confirmar"}
+          {formatearInicio(partido.hora)}
         </span>
       </div>
 

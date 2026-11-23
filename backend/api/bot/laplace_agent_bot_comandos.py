@@ -153,6 +153,7 @@ async def cmd_estado(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         piezas = await estado_de_piezas()
         texto_piezas = "; ".join(f"{p['nombre']} {p['estado']}" + (f" ({p['motivo']})" if p.get("motivo") else "") for p in piezas)
     except Exception:  # noqa: BLE001
+        log.debug("cmd_estado: error ignorado a propósito (el flujo sigue)", exc_info=True)
         texto_piezas = "no disponible"
     await update.effective_message.reply_text(f"Estado Laplace\nPiezas: {texto_piezas}\nMemorias privadas: {memorias}\nÚltimas tareas: {resumen}")
 

@@ -17,7 +17,7 @@ el actualizador de la capa «actual» (no publicado) trae la temporada en curso:
 `backend/scripts/exportar_resultados_vivos.py`: antes descartaba todo partido con un equipo desconocido (`equipo_desconocido`) y un ascendido nunca juntaba historia. Ahora entra si la liga es una sola, el OTRO equipo la confirma y el nombre no se parece a ninguno conocido.
 
 ## Predicción conforme (experimento)
-`ml/laplace/conformal.py` y `backend/scripts/evaluar_conformal.py`: conjuntos de resultados plausibles del 1X2. Fuera de muestra (11.194 partidos): cobertura 79,5 % para 80 % y 89,9 % para 90 %, no uniforme por liga. Aún no está en el producto. Detalle en `un documento archivado del autor (no publicado)`.
+`ml/laplace/conformal.py` y `backend/scripts/evaluar_conformal.py`: conjuntos de resultados plausibles del 1X2. Fuera de muestra (11.194 partidos): cobertura 79,5 % para 80 % y 89,9 % para 90 %, no uniforme por liga. Aún no está en el producto.
 
 ## Auditoría del modelo (`ml/laplace/auditoria.py`)
 No cambia ningún pronóstico: lo hace auditable y compartido.

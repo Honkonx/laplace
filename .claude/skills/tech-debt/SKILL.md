@@ -1,6 +1,6 @@
 ---
 name: tech-debt
-description: Dos modos ante deuda técnica — Modo Prevenir (mientras se hace un cambio, dejarlo en el estado final correcto, sin parches "por ahora") y Modo Triage (auditar deuda existente, categorizarla y priorizar un backlog de refactor). Usar al terminar un cambio que dejó un atajo/flag/alias temporal, o cuando se pida auditar qué refactorizar primero.
+description: Usar cuando se termina un cambio que dejó un atajo, una bandera o un alias temporal (modo Prevenir, para dejarlo en su estado final correcto), o cuando se pide auditar qué refactorizar primero de la deuda técnica existente (modo Triage).
 ---
 
 # tech-debt

@@ -128,7 +128,7 @@ def test_partidos_cascada_guarda_en_cache_si_no_viene_de_la_bd(cliente, monkeypa
     stages = [{"Events": [{"Eid": "1"}, {"Eid": "2"}]}, {"Events": [{"Eid": "3"}]}]
     guardado = {}
 
-    async def cascada(db, client, fecha):
+    async def cascada(db, client, fecha, solo_cache=False):
         guardado["fecha_consulta"] = fecha
         return stages, "bsd"
 
@@ -144,7 +144,7 @@ def test_partidos_cascada_guarda_en_cache_si_no_viene_de_la_bd(cliente, monkeypa
 
 @pytest.mark.parametrize("fuente,stages", [("bd", [{"Events": [{"Eid": "1"}]}]), ("api-football", [])])
 def test_partidos_no_guarda_cache_si_vino_de_bd_o_vacio(cliente, monkeypatch, fuente, stages):
-    async def cascada(db, client, fecha):
+    async def cascada(db, client, fecha, solo_cache=False):
         return stages, fuente
 
     def no_guardar(*a, **kw):
@@ -192,3 +192,35 @@ def test_pronosticables_lista_solo_los_que_el_modelo_sabe_pronosticar(cliente, f
 def test_pronosticables_dia_sin_partidos(cliente):
     r = cliente.get("/api/v1/partidos/pronosticables", params={"fecha": "2026-01-01"})
     assert r.json() == {"ok": True, "fecha": "2026-01-01", "total_programados": 0, "total_pronosticables": 0, "partidos": []}
+
+
+# ------------------------------------------------------------------ SEC-1: ventana de fechas y límite de GET /partidos
+def test_partidos_fuera_de_la_ventana_no_consulta_las_fuentes_externas(cliente, monkeypatch):
+    """La ruta es pública: pedir fechas lejanas gastaba cuota de pago y llenaba la caché."""
+    from datetime import timedelta
+
+    from backend.api.core.horario import utc_a_chile
+    from backend.api.core.tiempo import utc_ahora
+    from backend.api.services import gateway_cascada
+
+    consultadas = []
+
+    async def fuente(client, fecha):
+        consultadas.append(fecha)
+        return [{"Events": [{"Eid": "9"}]}]
+
+    for nombre in ("_livescore6_stages", "_bsd_stages", "_apifootball_stages"):
+        monkeypatch.setattr(gateway_cascada, nombre, fuente)
+    monkeypatch.setattr(gateway, "guardar_stages_en_cache", lambda *a, **k: 0)
+    lejana = cliente.get("/api/v1/partidos", params={"fecha": "20300101"})
+    assert lejana.status_code == 200 and lejana.json()["total"] == 0 and consultadas == []
+    hoy = utc_a_chile(utc_ahora()).date()
+    cercana = cliente.get("/api/v1/partidos", params={"fecha": f"{hoy + timedelta(days=1):%Y%m%d}"})
+    assert cercana.json()["total"] == 1 and len(consultadas) == 1                   # dentro de la ventana sí consulta
+
+
+def test_partidos_tiene_limite_de_peticiones():
+    """El límite está declarado en la ruta. Se comprueba el registro del limitador y no que lleguen 429: el contador es una ventana fija de un minuto y una máquina cargada cruza el minuto."""
+    from backend.api.core.rate_limit import limiter
+
+    assert [str(x.limit) for x in limiter._route_limits["backend.api.routers.partidos.listar_partidos"]] == ["60 per 1 minute"]

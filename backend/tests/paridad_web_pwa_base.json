@@ -1,0 +1,26 @@
+{
+ "components/SelectorTemporada.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/Transparencia.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Equipo.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Liga.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Ligas.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Partido.tsx": {
+  "huella": "504904ef95bc0b2d",
+  "lineas_que_difieren": 6
+ }
+}

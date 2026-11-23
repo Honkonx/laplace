@@ -35,7 +35,7 @@ Se cambia con `AI_ROUTING_BOT`, `AI_ROUTING_CANAL`, `AI_ROUTING_AGENTE` y `AI_RO
 Gemini y los proveedores de formato OpenAI (Groq, OpenRouter) pueden **pedir** una herramienta (p. ej. `laplace_pronosticar`, la misma de `GET /api/v1/ml/tools`); el servidor la ejecuta y devuelve el resultado para que la IA redacte.
 Límites: solo corren las herramientas que el llamador registró (cualquier otro nombre vuelve a la IA como error), argumentos de hasta 2.000 caracteres, resultado truncado a 6.000, plazo de 15 s por herramienta y 3 vueltas como máximo.
 Usa el mismo enrutamiento por rol y las mismas métricas que el camino de texto; si ningún proveedor lo logra lanza `AnalisisIAError` y el llamador cae a `generar_texto_ia`. La IA sigue sin producir probabilidades: las cita de la herramienta o no las da.
-Estado: capacidad lista y probada con transporte simulado (7 pruebas); todavía **no está conectada** al flujo de chat del agente (esa decisión de producto queda pendiente) ni se probó con una IA real en esta ronda.
+Estado: capacidad lista y probada con transporte simulado; todavía **no está conectada** al flujo de chat del agente ni se probó con una IA real.
 
 ## Análisis con IA: salida estructurada, fidelidad de cifras y anti-inyección (2026-11-11)
 - **Salida estructurada** (`services/ai_salida.py`, `AI_ANALISIS_JSON=True` por defecto): el prompt `analisis.v2-json` pide un JSON `analisis.v1` (`dato_local`, `dato_visitante`, `lectura`, `pick`). Se valida (campos exactos, versión, largos, y el `pick` debe ser el local, el visitante o «Empate») y se renderiza al texto de siempre con la línea `⚖️ Balance y PICK:`, de modo que el consenso, el control de cifras y los mensajes no cambian. H2H y cuotas las pone el sistema, no la IA.

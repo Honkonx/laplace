@@ -8,9 +8,10 @@ import { AdminHistorialPlan } from "@/pages/admin/AdminHistorialPlan";
 import { AdminIntentosLogin } from "@/pages/admin/AdminIntentosLogin";
 import { AdminJobs } from "@/pages/admin/AdminJobs";
 import { AdminIA } from "@/pages/admin/AdminIA";
+import { AdminSistema } from "@/pages/admin/AdminSistema";
 import { AdminConexiones } from "@/pages/admin/AdminConexiones";
 
-type Seccion = "stats" | "usuarios" | "codigos" | "historial" | "intentos" | "jobs" | "conexiones" | "ia";
+type Seccion = "stats" | "usuarios" | "codigos" | "historial" | "intentos" | "jobs" | "conexiones" | "ia" | "sistema";
 
 const SECCIONES: { id: Seccion; etiqueta: string }[] = [
   { id: "stats", etiqueta: "Stats" },
@@ -21,6 +22,7 @@ const SECCIONES: { id: Seccion; etiqueta: string }[] = [
   { id: "jobs", etiqueta: "Jobs" },
   { id: "conexiones", etiqueta: "Conexiones" },
   { id: "ia", etiqueta: "IA global" },
+  { id: "sistema", etiqueta: "Sistema" },
 ];
 
 // Panel de admin — solo lectura (v1, ver PROPUESTA_DASHBOARD_ADMIN.md).
@@ -69,6 +71,7 @@ export function Admin() {
         {seccion === "jobs" && <AdminJobs />}
         {seccion === "conexiones" && <AdminConexiones />}
         {seccion === "ia" && <AdminIA />}
+        {seccion === "sistema" && <AdminSistema />}
       </div>
     </div>
   );

@@ -11,6 +11,9 @@ from sqlalchemy.orm import Session
 from backend.api.db.analisis_repo_comun import _now_str
 from backend.api.db.jobs_repo import rango_utc_dia_chile
 from backend.api.models.predicciones import CacheConsenso
+import logging
+
+log = logging.getLogger("laplace.analisis_repo_verificacion")
 
 
 def verificar_partido_completo(db: Session, match_id: str, device_id: str, fecha: str) -> dict:
@@ -52,6 +55,7 @@ def verificar_partido_completo(db: Session, match_id: str, device_id: str, fecha
         try:
             contenido = json.loads(job.resultado_app)
         except Exception:
+            log.debug("verificar_partido_completo: error ignorado a propósito (el flujo sigue)", exc_info=True)
             contenido = job.resultado_app
         analisis_propio = {"existe": True, "content": contenido}
 

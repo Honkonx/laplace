@@ -78,13 +78,15 @@ def herramientas() -> dict:
 
 
 @router.get("/modelo")
-def ficha(db: Session = Depends(get_db)) -> dict:
+@limitar("60/minute")
+def ficha(request: Request, db: Session = Depends(get_db)) -> dict:
     """Ficha del modelo activo (model card en datos): versión, variables, ligas, mercados validados y huellas de reproducibilidad. Pública y sin datos sensibles."""
     return {"contrato": VERSION_CONTRATO, **servicio.ficha_modelo(db)}
 
 
 @router.get("/health")
-def salud(db: Session = Depends(get_db)) -> dict:
+@limitar("60/minute")
+def salud(request: Request, db: Session = Depends(get_db)) -> dict:
     activo = registro.modelo_vigente(db)
     return {"contrato": VERSION_CONTRATO, "modelo_activo": bool(activo), "version": activo.version if activo else None}
 

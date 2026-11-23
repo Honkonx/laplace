@@ -16,6 +16,9 @@ import json
 from collections.abc import Callable
 
 from backend.api.ml.laplace import servicio
+import logging
+
+log = logging.getLogger("laplace.lote")
 
 MAX_FILAS = 5000
 COLUMNAS_ENTRADA = ("local", "visitante", "liga", "pais", "liga_id", "cuota_local", "cuota_empate", "cuota_visitante")
@@ -98,6 +101,7 @@ def pronosticar_lote(filas: list[dict], pronosticar: Callable[..., dict] | None 
             bruto = pronosticar(None, entrada, "http")
             resultado = servicio.publico(bruto) if bruto.get("ok") else bruto  # `publico` quita los mercados de goles que no superaron a la tasa base
         except Exception as exc:  # noqa: BLE001 — una fila mala no detiene el lote
+            log.warning("pronosticar_lote: error ignorado a propósito (el flujo sigue)", exc_info=True)
             resultado = {"ok": False, "motivo": f"falló el cálculo: {type(exc).__name__}"}
         salida.append(aplanar(entrada, resultado))
     return salida

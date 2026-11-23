@@ -26,7 +26,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from backend.api.core.horario import DURACION_PARTIDO_MIN, a_texto_utc, fecha_chile
-from backend.api.ml import comparacion, metricas
+from backend.api.ml import comparacion, mercado, metricas
 from backend.api.ml.laplace import entrenamiento as ent, goles
 from backend.api.models.predicciones import PronosticoExperimental
 from backend.api.models.verificacion import Verificacion
@@ -37,7 +37,17 @@ EXPERIMENTO = "python_baseline"
 RESULTADOS = ("H", "D", "A")
 PICKS = ("local", "empate", "visitante")
 UMBRALES = (0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80)
+CLAVES_MERCADO = ("ci_pinnacle", "ci_prom", "ci_b365", "ap_pinnacle", "ap_prom", "ap_b365")   # primero el cierre del mercado más afilado (la misma referencia que `evaluar_modelo_historico.py`)
 BANDAS = (("BAJA", 0.0, 0.50), ("MEDIA", 0.50, 0.60), ("ALTA", 0.60, 1.01))   # etiquetas vigentes de `services/consenso.py` (PROB_CONFIANZA_MEDIA y PROB_CONFIANZA_ALTA)
+
+
+def mercado_de_partido(p: dict) -> tuple[float, float, float] | None:
+    """Probabilidad 1X2 del mercado SIN margen (método de Shin) con las primeras cuotas válidas de `CLAVES_MERCADO`; sin cuotas devuelve None (nunca se inventa)."""
+    for clave in CLAVES_MERCADO:
+        c = p.get(clave)
+        if c and mercado.cuotas_validas(*c):
+            return mercado.quitar_margen_shin(*c)
+    return None
 
 
 # ─────────────────────────────────────────────── el calendario y la verdad oculta
@@ -263,7 +273,7 @@ def _resultado(gl: int, gv: int) -> str:
     return "H" if gl > gv else "A" if gv > gl else "D"
 
 
-def casos_desde_base(db: Session, oraculo: dict[str, tuple] | None = None) -> list[dict]:
+def casos_desde_base(db: Session, oraculo: dict[str, tuple] | None = None, mercados: dict[str, tuple] | None = None) -> list[dict]:
     """Lo que QUEDÓ en la base tras la repetición: un caso por partido verificado (el último pronóstico anterior al inicio)."""
     filas = db.query(PronosticoExperimental).filter(PronosticoExperimental.variante == VARIANTE, PronosticoExperimental.goles_local_real.isnot(None)) \
         .order_by(PronosticoExperimental.corte_datos_en.asc(), PronosticoExperimental.id.asc()).all()
@@ -274,11 +284,11 @@ def casos_desde_base(db: Session, oraculo: dict[str, tuple] | None = None) -> li
         casos.append({"partido_id": f.partido_id, "liga": f.liga, "dia": d["dia"], "p": (f.prob_local, f.prob_empate, f.prob_visitante), "lam_h": f.goles_local_esperados,
                       "lam_a": f.goles_visitante_esperados, "base_h": d["base_h"], "base_a": d["base_a"], "tasa_base": tuple(d["tasa_base"]), "gl": f.goles_local_real,
                       "gv": f.goles_visitante_real, "resultado": _resultado(f.goles_local_real, f.goles_visitante_real), "sin_historia": d["sin_historia"],
-                      "oraculo": (oraculo or {}).get(f.partido_id)})
+                      "oraculo": (oraculo or {}).get(f.partido_id), "mercado": (mercados or {}).get(f.partido_id)})
     return casos
 
 
-def casos_directos(registros: list[dict], ocultos: dict[str, tuple[int, int]], oraculo: dict[str, tuple] | None = None) -> list[dict]:
+def casos_directos(registros: list[dict], ocultos: dict[str, tuple[int, int]], oraculo: dict[str, tuple] | None = None, mercados: dict[str, tuple] | None = None) -> list[dict]:
     """El mismo conjunto de casos sin pasar por la base: pronósticos en memoria + marcador oculto. Es la referencia contra la que se compara lo guardado."""
     ultimo = {r["partido_id"]: r for r in sorted(registros, key=lambda r: r["corte"])}
     casos = []
@@ -286,7 +296,7 @@ def casos_directos(registros: list[dict], ocultos: dict[str, tuple[int, int]], o
         gl, gv = ocultos[r["partido_id"]]
         casos.append({"partido_id": r["partido_id"], "liga": r["liga"], "dia": r["dia"], "p": tuple(r["p"]), "lam_h": r["lam_h"], "lam_a": r["lam_a"], "base_h": r["base_h"],
                       "base_a": r["base_a"], "tasa_base": tuple(r["tasa_base"]), "gl": gl, "gv": gv, "resultado": _resultado(gl, gv),
-                      "sin_historia": not (r["conoce_local"] and r["conoce_visitante"]), "oraculo": (oraculo or {}).get(r["partido_id"])})
+                      "sin_historia": not (r["conoce_local"] and r["conoce_visitante"]), "oraculo": (oraculo or {}).get(r["partido_id"]), "mercado": (mercados or {}).get(r["partido_id"])})
     return casos
 
 
@@ -335,6 +345,17 @@ def informe(casos: list[dict], n_boot: int = 300) -> dict:
         r = comparacion.comparar_perdidas(ll_m, ll_o, bloques, n_boot)    # positiva = el oráculo es mejor: es lo que le falta al modelo
         salida["frente_al_oraculo"] = {"log_loss_oraculo": r["perdida_b"], "log_loss_modelo": r["perdida_a"], "exceso_de_log_loss": r["diferencia_media"], "ic95_exceso": r["ic95"],
                                        "exceso_de_rps": sum(metricas.rps(c["p"], c["resultado"]) - metricas.rps(c["oraculo"], c["resultado"]) for c in casos) / n}
+    con = [c for c in casos if c.get("mercado")]
+    if len(con) >= 3:   # el mercado sin margen sobre los MISMOS partidos; positiva = el mercado es mejor (lo que le falta al modelo)
+        res, bl = [c["resultado"] for c in con], [c["dia"] // 7 for c in con]
+        ll_m, ll_k, ll_b = ([metricas.log_loss(c[k], r) for c, r in zip(con, res, strict=True)] for k in ("p", "mercado", "tasa_base"))
+        rp_m, rp_k = ([metricas.rps(c[k], r) for c, r in zip(con, res, strict=True)] for k in ("p", "mercado"))
+        r_ll, r_rps = comparacion.comparar_perdidas(ll_m, ll_k, bl, n_boot), comparacion.comparar_perdidas(rp_m, rp_k, bl, n_boot)
+        salida["frente_al_mercado"] = {"n_con_cuotas": len(con), "de": n, "log_loss_modelo": r_ll["perdida_a"], "log_loss_mercado": r_ll["perdida_b"], "log_loss_tasa_base": sum(ll_b) / len(con),
+                                       "exceso_de_log_loss": r_ll["diferencia_media"], "ic95_exceso_log_loss": r_ll["ic95"], "rps_modelo": r_rps["perdida_a"], "rps_mercado": r_rps["perdida_b"],
+                                       "exceso_de_rps": r_rps["diferencia_media"], "ic95_exceso_rps": r_rps["ic95"], "el_mercado_es_mejor": r_ll["diferencia_media"] > 0 and r_ll["ic95"][0] > 0}
+    else:
+        salida["frente_al_mercado"] = {"aviso": "sin cuotas", "n_con_cuotas": len(con), "de": n}
     return salida
 
 
@@ -415,24 +436,25 @@ def comparar_con_recorrido_directo(registros: list[dict], directo: dict[str, tup
 # ─────────────────────────────────────────────── repetición completa (una llamada)
 def repetir(por_liga: dict[str, list[dict]], ligas: list[str], desde: date, hasta: date, fabrica: Callable[[], Session], *, paso_min: int = 60,
             guion: dict | None = None, duplicar: set[str] | None = None, apagado: tuple[datetime, datetime] | None = None, oraculo_de: Callable[[dict], tuple] | None = None,
-            artefacto: tuple[dict, dict[str, int]] | None = None, n_boot: int = 300) -> dict:
+            artefacto: tuple[dict, dict[str, int]] | None = None, n_boot: int = 300, mercado_de: Callable[[dict], tuple | None] | None = mercado_de_partido) -> dict:
     """Entrena sin fuga, repite [desde, hasta] con reloj simulado y devuelve el informe, la comprobación independiente y la auditoría de fugas."""
     art, ultimo = artefacto or entrenar_sin_fuga(por_liga, desde, ligas)
     programados, ocultos = programar(por_liga, ligas, desde, hasta)
+    indice = {(p["dia"], p["local"], p["visitante"]): p for liga in ligas for p in por_liga.get(liga, [])}
+    mercados = {q.partido_id: m for q in programados if (m := mercado_de(indice[(q.dia, q.local, q.visitante)]))} if mercado_de else {}
     oraculo = None
     if oraculo_de is not None:
-        indice = {(p["dia"], p["local"], p["visitante"]): p for liga in ligas for p in por_liga.get(liga, [])}
         oraculo = {q.partido_id: oraculo_de(indice[(q.dia, q.local, q.visitante)]) for q in programados}
     fuente = FuenteOculta(programados, ocultos, guion)
     arnes = MaquinaDelTiempo(fabrica, Pronosticador(art, ultimo), programados, fuente, paso_min=paso_min, duplicar=duplicar, apagado=apagado)
     resumen = arnes.correr()
     db = fabrica()
     try:
-        base = casos_desde_base(db, oraculo)
+        base = casos_desde_base(db, oraculo, mercados)
         cola = verificacion.estado_cola(db, datetime.fromordinal(hasta.toordinal() + 30))
     finally:
         db.close()
-    directos = casos_directos(arnes.registros, ocultos, oraculo)
+    directos = casos_directos(arnes.registros, ocultos, oraculo, mercados)
     inf = informe(base, n_boot)
     resultado = {"ventana": [desde.isoformat(), hasta.isoformat()], "ligas": ligas, "programados": len(programados), "ocultos": len(ocultos), **resumen, "cola": cola,
                  "verificados": len(base), "informe": inf, "casos": base}

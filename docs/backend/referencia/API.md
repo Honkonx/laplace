@@ -2,7 +2,7 @@
 
 > Generado por `backend/scripts/generar_referencia_docs.py` a partir del código. No se edita a mano: se regenera con ese script (una prueba avisa si quedó desactualizado).
 
-114 rutas en 16 grupos. «Acceso» sale de las dependencias reales de cada ruta; la API interactiva está en `/docs` con el backend encendido.
+123 rutas en 16 grupos. «Acceso» sale de las dependencias reales de cada ruta; la API interactiva está en `/docs` con el backend encendido.
 
 ## (sin grupo)
 
@@ -12,7 +12,6 @@
 | GET | `/capabilities` | público | — |
 | GET | `/dependencies/agent` | público | Detecta el agente sin convertirlo en requisito del bot deportivo. |
 | GET | `/health` | público | Healthcheck mínimo del backend deportivo, independiente de Telegram y del agente. |
-| POST | `/webhook/kairos-app` | app Android (`x-kairos-key`) | — |
 
 ## admin
 
@@ -80,12 +79,6 @@
 | POST | `/api/v1/agent/tools/{tool_name:path}` | sesión (JWT) | — |
 | GET | `/api/v1/agent/usage` | sesión (JWT) | Cupo de IA restante del usuario (por minuto y por día) y tareas activas; solo lectura, no consume cupo. |
 
-## app
-
-| Método | Ruta | Acceso | Qué hace |
-|---|---|---|---|
-| POST | `/api/v1/deportivo` | app Android (`x-kairos-key`) | — |
-
 ## auth
 
 | Método | Ruta | Acceso | Qué hace |
@@ -101,17 +94,17 @@
 
 | Método | Ruta | Acceso | Qué hace |
 |---|---|---|---|
-| POST | `/api/v1/analisis` | público | Corre el motor completo (poisson + forma + h2h/odds/tabla si aplican + consenso) sobre un partido ya enriquecido con datos. |
-| GET | `/api/v1/analisis/{partido_id}` | público | Último análisis guardado para un partido — reemplaza el core de `check_job` de WF-A2 para el caso 'ya hay resultado' (la cola de jobs asíncrona en sí, con Telegram/… |
+| POST | `/api/v1/analisis` | admin (JWT con rol admin) | Solo administradores: sin sesión cualquiera podía escribir análisis inventados en la base (`guardar=True`) y sesgar el registro que se usa para evaluar el modelo;… |
+| GET | `/api/v1/analisis/{partido_id}` | admin (JWT con rol admin) | Solo administradores: entregaba a cualquiera el consenso guardado de un partido (el pronóstico es del producto, con sesión y cuota por plan). |
 
 ## modelo-laplace
 
 | Método | Ruta | Acceso | Qué hace |
 |---|---|---|---|
-| GET | `/api/v1/ml/cadena` | admin (JWT con rol admin) | Verifica la cadena de sellos de los pronósticos guardados (MP-5): `ok` o la primera ruptura (solo administradores). |
-| GET | `/api/v1/ml/deriva` | admin (JWT con rol admin) | Alerta de deriva de lo que produce el modelo activo (MP-12): PSI de las probabilidades de los últimos 30 días frente a los 120 anteriores (solo administradores). |
-| GET | `/api/v1/ml/equipo/{liga}/{equipo}` | público | Memoria compartida (MP-4): lo que el modelo activo sabe de un equipo (rating, goles, forma, partidos, fiabilidad, fecha y origen). |
-| GET | `/api/v1/ml/errores` | admin (JWT con rol admin) | Memoria de errores (MP-1): dónde falla el modelo activo, con n por segmento (solo administradores). |
+| GET | `/api/v1/ml/cadena` | admin (JWT con rol admin) | Verifica la cadena de sellos de los pronósticos guardados: `ok` o la primera ruptura (solo administradores). |
+| GET | `/api/v1/ml/deriva` | admin (JWT con rol admin) | Alerta de deriva de lo que produce el modelo activo: PSI de las probabilidades de los últimos 30 días frente a los 120 anteriores (solo administradores). |
+| GET | `/api/v1/ml/equipo/{liga}/{equipo}` | público | Memoria compartida: lo que el modelo activo sabe de un equipo (rating, goles, forma, partidos, fiabilidad, fecha y origen). |
+| GET | `/api/v1/ml/errores` | admin (JWT con rol admin) | Memoria de errores: dónde falla el modelo activo, con n por segmento (solo administradores). |
 | GET | `/api/v1/ml/health` | público | — |
 | GET | `/api/v1/ml/informe-semanal` | admin (JWT con rol admin) | Informe de lo pronosticado y verificado solo en los últimos `dias` (1 a 90): embudo de verificación, 1X2 frente a la tasa base, goles por equipo y por liga (solo… |
 | GET | `/api/v1/ml/modelo` | público | Ficha del modelo activo (model card en datos): versión, variables, ligas, mercados validados y huellas de reproducibilidad. |
@@ -131,6 +124,16 @@
 | POST | `/api/v2/ml/sim/temporada` | público | — |
 | GET | `/api/v2/ml/tools` | público | Herramientas del modelo en formato Anthropic (`input_schema`) y OpenAI (`function`). |
 | POST | `/api/v2/ml/verificar` | público | «La IA propone, el modelo calcula, la IA critica»: recalcula la cifra que afirmó una IA y dice si coincide. |
+
+## ops
+
+| Método | Ruta | Acceso | Qué hace |
+|---|---|---|---|
+| POST | `/api/v1/ops/acciones/{accion}` | admin (JWT con rol admin) | — |
+| GET | `/api/v1/ops/automatico` | admin (JWT con rol admin) | El interruptor del modo automático, el recorrido por etapas y lo guardado en las últimas 24 h (solo administrador). |
+| POST | `/api/v1/ops/automatico` | admin (JWT con rol admin) | Activa o pausa todos los trabajos programados que producen o gastan algo; la vigilancia sigue. |
+| GET | `/api/v1/ops/eventos` | admin (JWT con rol admin) | — |
+| GET | `/api/v1/ops/senales` | admin (JWT con rol admin) | — |
 
 ## partidos
 
@@ -179,6 +182,7 @@
 
 | Método | Ruta | Acceso | Qué hace |
 |---|---|---|---|
+| GET | `/api/v1/ligas/{liga_slug}` | público | Tabla de una liga con modelo propio, calculada con los resultados propios (la misma que usa el simulador, sin simular nada). |
 | GET | `/api/v1/simulador` | público | Qué ligas se pueden simular hoy y a partir de qué plan (público: es solo información; el cálculo exige plan). |
 | GET | `/api/v1/simulador/{liga_slug}` | público | Simula el resto de la temporada actual de `liga_slug` (uno de los slugs de `services/top_picks.py::LIGA_SLUG_POR_ID`, ej. |
 
@@ -187,6 +191,10 @@
 | Método | Ruta | Acceso | Qué hace |
 |---|---|---|---|
 | GET | `/api/v1/track-record` | público | Métricas reales del motor (winrate del pick final, Brier score y RPS del módulo Poisson, volumen real de datos verificados) — mismo cálculo honesto que `GET… |
+| GET | `/api/v1/track-record/calibracion` | público | calibración (predicho frente a real por tramo) con n e intervalo, «en vivo» e «histórico» por separado. |
+| GET | `/api/v1/track-record/por-liga` | público | acierto por liga con n e intervalo, «en vivo» e «histórico» por separado. |
+| GET | `/api/v1/track-record/pronosticos.csv` | sesión (JWT) | los últimos pronósticos del modelo propio ya verificados, en CSV. |
+| GET | `/api/v1/track-record/transparencia` | público | métricas del modelo propio con intervalo, curva riesgo-cobertura y rango plausible en sombra. |
 
 ## web-catalog
 
@@ -196,4 +204,5 @@
 | GET | `/api/v1/web/fixtures` | público | — |
 | GET | `/api/v1/web/history` | sesión (JWT) | — |
 | GET | `/api/v1/web/history/accuracy` | sesión (JWT) | "Mis picks": acierto real de los pronósticos que consultó el usuario (solo partidos terminados con marcador). |
+| GET | `/api/v1/web/partidos/{partido_id}/lecturas` | público | Las lecturas guardadas de un partido (modelo, bot, IA y referencias) y cómo le fue a cada una contra el resultado real. |
 | GET | `/api/v1/web/top-picks` | público | Devuelve solamente picks ya guardados; jamás genera ni publica desde una lectura. |

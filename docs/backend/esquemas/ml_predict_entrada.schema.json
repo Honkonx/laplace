@@ -1,0 +1,83 @@
+{
+  "$id": "laplace/ml/predict/entrada/ml-1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "cuotas": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Cuotas decimales local, empate, visitante (opcional): activa `p1x2_con_mercado`",
+      "title": "Cuotas"
+    },
+    "liga": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Liga",
+      "type": "string"
+    },
+    "liga_id": {
+      "anyOf": [
+        {
+          "maximum": 10000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Id de la competición en API-Football (opcional)",
+      "title": "Liga Id"
+    },
+    "local": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Local",
+      "type": "string"
+    },
+    "pais": {
+      "default": "",
+      "description": "País de la competición (opcional): desambigua ligas homónimas, como la Serie B de Brasil o de Italia",
+      "maxLength": 60,
+      "title": "Pais",
+      "type": "string"
+    },
+    "partido_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Partido Id"
+    },
+    "visitante": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Visitante",
+      "type": "string"
+    }
+  },
+  "required": [
+    "local",
+    "visitante"
+  ],
+  "title": "EntradaPronostico",
+  "type": "object"
+}

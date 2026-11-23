@@ -9,6 +9,9 @@ from sqlalchemy.orm import Session
 
 from backend.api.core.config import settings
 from backend.api.models.usuarios import Usuario
+import logging
+
+log = logging.getLogger("laplace.planes_seguimiento")
 
 LIMITES: dict[str, dict[str, int]] = {
     "free": {"equipos": 3, "ligas": 1, "partidos_24h": 3},
@@ -28,6 +31,7 @@ def plan_de(db: Session, user_id: str) -> str | None:
         fila = db.query(Usuario).filter(Usuario.device_id == _id_comun(user_id)).first()
         return fila.plan if fila is not None else None
     except Exception:  # noqa: BLE001 — accesorio: ante un fallo rige el límite de siempre
+        log.debug("plan_de: error ignorado a propósito (el flujo sigue)", exc_info=True)
         db.rollback()
         return None
 

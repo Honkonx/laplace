@@ -13,6 +13,9 @@ from sqlalchemy.orm import Session
 
 from backend.api.core.config import settings
 from backend.api.db import bot_memoria_repo, usuarios_repo
+import logging
+
+log = logging.getLogger("laplace.agent_seguimientos")
 
 PREFIJO_TELEGRAM = "telegram:"
 # Nombres que solos no identifican a nadie («Real», «Atlético»): se pide el nombre completo en vez de adivinar.
@@ -73,6 +76,7 @@ def seguidos(db: Session, user_id: str) -> dict[str, list[str]]:
     try:
         return {"equipos": bot_memoria_repo.equipos_favoritos(db, uid), "ligas": usuarios_repo.listar_favoritos_ligas(db, uid)}
     except Exception:  # noqa: BLE001
+        log.debug("seguidos: error ignorado a propósito (el flujo sigue)", exc_info=True)
         db.rollback()
         return {"equipos": [], "ligas": []}
 
@@ -140,6 +144,7 @@ def aplicar(db: Session, user_id: str, accion: str, nombre: str) -> str:
         r = usuarios_repo.agregar_favorito_liga(db, uid, visible)
         return f"Ahora sigues {visible}." if r.get("agregado") else r["mensaje"]
     except Exception:  # noqa: BLE001
+        log.debug("aplicar: error ignorado a propósito (el flujo sigue)", exc_info=True)
         db.rollback()
         return "No pude guardar eso ahora. Inténtalo de nuevo en un momento."
 

@@ -113,5 +113,5 @@ def test_fallo_de_fuente_se_cuenta_y_marca_no_ok(db_session):
 
 
 def test_lifespan_registra_el_job_de_refresco_de_cuotas():
-    fuente = inspect.getsource(main.lifespan)
+    fuente = inspect.getsource(main._registrar_trabajos)
     assert "_job_refresco_cuotas" in fuente and 'id="refresco_cuotas"' in fuente

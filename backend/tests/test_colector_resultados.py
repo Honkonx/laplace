@@ -316,7 +316,7 @@ def test_job_desactivado_por_entorno_no_hace_nada(sesion, monkeypatch):
 
 
 def test_el_lifespan_agenda_el_colector_dos_veces_al_dia_y_status_lo_conoce():
-    fuente = inspect.getsource(main.lifespan)
+    fuente = inspect.getsource(main._registrar_trabajos)
     assert 'id="colector_resultados"' in fuente and 'hour="2,12"' in fuente and "_job_colectar_resultados" in fuente
     assert scheduler_router.JOB_COLECTOR_RESULTADOS in scheduler_router.VENTANA_MINUTOS
     # La ventana cubre el hueco más largo entre corridas (02:30 -> 12:30 = 10h; 12:30 -> 02:30 = 14h).
@@ -335,3 +335,35 @@ def test_disparo_manual_exige_admin_y_rechaza_fechas_invalidas(sesion, monkeypat
     resumen = asyncio.run(scheduler_router.disparar_colector_resultados(fechas=["2026-02-30", "2026-10-06"], exportar=False, db=sesion))
     assert resumen["peticiones"] == 1 and len(resumen["fechas_rechazadas"]) == 1 and resumen["exportacion"] is None
     assert scheduler_repo.ultimo_run(sesion, scheduler_router.JOB_COLECTOR_RESULTADOS).detalle.startswith("disparo_manual")
+
+
+# ─── DT-017: una fuente sin clave no gasta del tope diario ────────────────────
+class SinClave(FuenteSimulada):
+    async def __call__(self, client, fecha_raw):
+        self.llamadas.append(fecha_raw)
+        raise colector.FuenteNoConfigurada("LIVESCORE6_KEY no configurada")
+
+
+def test_una_fuente_sin_clave_no_gasta_del_tope_diario_y_prueba_todas_las_fechas(sesion, monkeypatch):
+    monkeypatch.setenv(colector.ENV_MAX_PETICIONES, "2")
+    fuente = SinClave()
+    resumen = _ejecutar(sesion, fuente)
+    assert len(fuente.llamadas) == 5 and resumen["omitidas_por_tope"] == 0           # ninguna se saltó por «tope» agotado
+    assert resumen["peticiones"] == 0 and resumen["fallidas"] == 5 and resumen["ok"] is False
+    assert colector.consumo_colector_hoy(sesion, "2026-10-07").get("peticiones", 0) == 0   # y nada quedó contado
+
+
+def test_una_fuente_que_falla_estando_configurada_sigue_contando(sesion, monkeypatch):
+    """Contrapunto: la petición sí salió, así que cuenta (no se subestima el gasto)."""
+    monkeypatch.setenv(colector.ENV_MAX_PETICIONES, "2")
+    fuente = FuenteSimulada(falla_en={"20261006", "20261007", "20261008", "20261009", "20261010"})
+    resumen = _ejecutar(sesion, fuente)
+    assert resumen["peticiones"] == 2 and resumen["omitidas_por_tope"] == 3
+    assert colector.consumo_colector_hoy(sesion, "2026-10-07")["peticiones"] == 2
+
+
+def test_pedir_livescore6_sin_clave_lanza_la_excepcion_de_fuente_no_configurada(monkeypatch):
+    monkeypatch.setattr(colector.settings, "LIVESCORE6_KEY", "")
+    with pytest.raises(colector.FuenteNoConfigurada):
+        asyncio.run(colector.pedir_livescore6(None, "20261006"))
+    assert issubclass(colector.FuenteNoConfigurada, RuntimeError)          # compatible con quien ya capturaba RuntimeError

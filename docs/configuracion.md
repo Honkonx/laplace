@@ -5,7 +5,7 @@ El instalador crea `.env` a partir de `.env.example`. **Nunca se sube a git ni s
 ## Secretos propios (los genera el instalador)
 | Clave | Para qué |
 |---|---|
-| `KAIROS_AUTH_SECRET` | secreto compartido entre la app Android y el backend (cabecera `x-kairos-key`); nunca va en la web |
+| `KAIROS_AUTH_SECRET` | heredado de un cliente retirado (cabecera `x-kairos-key`): ninguna ruta viva la exige; `laplace doctor` solo comprueba que no quede el valor de ejemplo; nunca va en la web |
 | `WEB_JWT_SECRET` | firma las sesiones de la web (JWT) |
 
 ## Telegram

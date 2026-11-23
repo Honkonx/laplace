@@ -3,7 +3,7 @@
 Nuevo 2026-09-07 — no existía nada equivalente en el sistema anterior (n8n identificaba app
 por `device_id` automático, sin login real; Telegram se identifica por la plataforma misma).
 Esto es una vía de identidad ADICIONAL sobre la misma tabla `usuarios` — no reemplaza el flujo
-de `device_id` que ya usa `routers/app_gateway.py`.
+de `device_id` que ya usa `__archivado/backend-app/routers/app_gateway.py`.
 """
 from __future__ import annotations
 

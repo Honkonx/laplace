@@ -10,6 +10,7 @@ from backend.api.models.bot_memoria import BotConsentimiento, BotHistorialConsul
 from backend.api.models.jobs import Job
 from backend.api.models.ml_modelo import MlConjuntoDatos, MlEntrenamiento, MlEvaluacion, MlModelo, MlMuestra, MlPrediccion, MlSimulacion  # noqa: F401
 from backend.api.models.metricas import EstadoFuenteDeportiva, MetricaIaProveedor
+from backend.api.models.ops import OpsEstado, OpsEvento  # noqa: F401
 from backend.api.models.laplace_agents import LaplaceAgentMemoria
 from backend.api.models.partidos import (
     FixtureIdCache,

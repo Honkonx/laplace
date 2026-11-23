@@ -55,6 +55,7 @@ export function Simulador() {
           Simula el resto de la temporada con los resultados hasta hoy y el modelo propio: opciones de campeón,
           de copa continental y de descenso. Son estimaciones, no certezas.
         </p>
+        <Link to="/ligas" className="mt-2 inline-block text-sm font-semibold text-accent">Ver las ligas y sus tablas →</Link>
       </div>
 
       {!conAcceso && (

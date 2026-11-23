@@ -1,0 +1,14 @@
+# Plantilla de la unidad de respaldo de la base SQLite de Laplace (la dispara `laplace-backup.timer`). Los marcadores @…@ los rellena `instalar_servicios.sh`.
+# Respalda con la API en línea de SQLite (consistente con la base en uso), comprime, guarda la huella y conserva los 14 más recientes en @RAIZ@/backups/laplace.
+[Unit]
+Description=Laplace: respaldo de la base SQLite
+Documentation=file://@RAIZ@/docs/deploy/DEBIAN.md
+After=laplace-backend.service
+
+[Service]
+Type=oneshot
+UMask=0077
+WorkingDirectory=@RAIZ@
+ExecStart=@RAIZ@/runtime/venv/bin/python backend/scripts/backup_laplace.py --retencion 14
+SyslogIdentifier=laplace-backup
+@ENDURECIMIENTO@

@@ -92,7 +92,7 @@ export function TopPicks() {
         <button
           onClick={() => void calcular()}
           disabled={calculando || cargandoFixtures || candidatos.length === 0}
-          className="w-full rounded-xl bg-accent py-3 text-sm font-semibold text-white disabled:opacity-50"
+          className="w-full rounded-xl bg-accent py-3 text-sm font-semibold text-on-accent disabled:opacity-50"
         >
           {cargandoFixtures
             ? "Cargando partidos de hoy…"

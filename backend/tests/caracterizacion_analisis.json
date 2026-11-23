@@ -1,0 +1,1449 @@
+{
+ "completo_con_ia": {
+  "filas_analisis_comparativo": 1,
+  "salida": {
+   "calidad_datos": {
+    "ancla": true,
+    "detalle_mercado": [
+     "odds"
+    ],
+    "eligible": true,
+    "reason": null,
+    "source_count": 2,
+    "sources": [
+     "estadisticas_equipo",
+     "mercado"
+    ],
+    "tier": "completa"
+   },
+   "combinado": {
+    "confianza_final": "BAJA",
+    "formato_ia": "texto",
+    "nivel_ia": "SOLO_ESTADISTICO",
+    "pick_claude": "Indeterminado",
+    "pick_estadistico": "Club Fantasma",
+    "pick_unificado": "Club Fantasma",
+    "prompt_version": "analisis.v2-texto",
+    "score_consolidado": 39,
+    "texto_claude": "El local llega mejor en forma y el mercado lo respalda. Pick: Local. Confianza media."
+   },
+   "confianza_final": "BAJA",
+   "h2h_resumen": "",
+   "ia_llamada_real": true,
+   "odds_info": "Local 1.80 / Empate 3.50 / Visitante 4.50",
+   "pick_final": "Club Fantasma",
+   "resultado_motor": {
+    "calidad_datos": {
+     "ancla": true,
+     "detalle_mercado": [
+      "odds"
+     ],
+     "eligible": true,
+     "reason": null,
+     "source_count": 2,
+     "sources": [
+      "estadisticas_equipo",
+      "mercado"
+     ],
+     "tier": "completa"
+    },
+    "consenso": {
+     "bsd_ml_activo": false,
+     "coinciden": 1,
+     "confianza": "BAJA",
+     "confianza_final": "BAJA",
+     "contrato": "consenso.v1",
+     "criterio_pick": "probabilidad_ponderada",
+     "detalle": "Pick por probabilidad ponderada (40.7%): 1/1 modelos votan Local",
+     "modulos_disidentes": [],
+     "modulos_en_consenso": [
+      "forma"
+     ],
+     "nivel": "DEBIL",
+     "peso_efectivo": {
+      "bsd_ml": 0.0,
+      "forma": 1.0,
+      "h2h": 0.0,
+      "historico": 0.0,
+      "odds": 0.0,
+      "poisson": 0.0,
+      "tabla": 0.0
+     },
+     "pick": "Local",
+     "pick_final": "Local",
+     "prob_ponderada": {
+      "empate": 0.26,
+      "local": 0.407,
+      "visitante": 0.333
+     },
+     "procedencia": {
+      "contrato": "consenso.v1",
+      "modulos": [
+       {
+        "metodo": null,
+        "modulo": "forma",
+        "peso": 1.0,
+        "peso_modelo_propio": null,
+        "version_modelo_propio": null
+       }
+      ],
+      "modulos_sin_respuesta": [
+       "poisson",
+       "historico",
+       "h2h",
+       "odds",
+       "tabla",
+       "bsd_ml"
+      ],
+      "pesos_configurados": {
+       "bsd_ml": 0.0,
+       "forma": 0.02,
+       "h2h": 0.0,
+       "historico": 0.25,
+       "odds": 0.7,
+       "poisson": 0.0,
+       "tabla": 0.03
+      }
+     },
+     "score": 39,
+     "score_consenso": 39,
+     "total_modulos": 1,
+     "votos": {
+      "Empate": 0,
+      "Local": 1,
+      "Visitante": 0
+     },
+     "votos_peso": {
+      "Empate": 0.0,
+      "Local": 1.0,
+      "Visitante": 0.0
+     }
+    },
+    "liga": "Liga Fantasma",
+    "local": "Club Fantasma",
+    "modelo_laplace": null,
+    "modulos": {
+     "forma": {
+      "bonificaciones": [],
+      "btts_prob": null,
+      "confianza": "MEDIA",
+      "confianza_score": 50,
+      "forma_local_wins": 2,
+      "forma_visit_wins": 2,
+      "fuente": "form_recent",
+      "liga": "Liga Fantasma",
+      "local": "Club Fantasma",
+      "marcador_probable": null,
+      "ok": true,
+      "over25_prob": null,
+      "partido_id": "t-1",
+      "penalizaciones": [
+       "Formas equilibradas — cap 55"
+      ],
+      "pick": "Local",
+      "prob_empate": 0.26,
+      "prob_local": 0.407,
+      "prob_visitante": 0.333,
+      "score_para_claude": "Forma reciente: Club Fantasma 2W/5 | Atletico Inexistente 2W/5 | Prob forma: Local 40.7% Empate 26.0% Visitante 33.3% | Score forma: 50/100",
+      "value_bet": false,
+      "value_pct": 0.0,
+      "visitante": "Atletico Inexistente"
+     },
+     "poisson": {
+      "bonificaciones": [],
+      "btts_prob": 0.3947,
+      "confianza": "BAJA",
+      "confianza_score": 17,
+      "dixon_coles": {
+       "aplicado": true,
+       "rho": -0.13,
+       "tau_vals": {
+        "0-0": 1.1375,
+        "0-1": 0.8082,
+        "1-0": 0.9068,
+        "1-1": 1.13
+       }
+      },
+      "fuente": "poisson",
+      "goles_totales_esperados": 2.192,
+      "lambda_local": 1.475,
+      "lambda_visit": 0.717,
+      "liga": "Liga Fantasma",
+      "liga_avg_usado": 2.6,
+      "local": "Club Fantasma",
+      "marcador_probable": "1-0",
+      "motor": "scipy",
+      "odds_pick": 0.0,
+      "ok": true,
+      "over25_prob": 0.3751,
+      "partido_id": "t-1",
+      "penalizaciones": [
+       "Odds no disponibles: -10",
+       "Forma local pobre (0-1W): -8",
+       "H2H no disponible: -15"
+      ],
+      "pick": "Local",
+      "prob_empate": 0.2957,
+      "prob_empate_90": 0.2957,
+      "prob_local": 0.5382,
+      "prob_marcador_probable": 0.1494,
+      "prob_visitante": 0.1661,
+      "prorroga": {
+       "estimable": false,
+       "probabilidad": null,
+       "razon": "Requiere formato eliminatorio y contexto de serie; el motor solo estima 90 minutos."
+      },
+      "rango_goles_local": "0-2",
+      "rango_goles_total": "1-3",
+      "rango_goles_visitante": "0-1",
+      "score_para_claude": "Score estadístico: 17/100 | Motor: scipy+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
+      "value_bet": false,
+      "value_bet_validado": false,
+      "value_pct": 0.0,
+      "visitante": "Atletico Inexistente",
+      "xg_local_input": 0.0,
+      "xg_usado": false,
+      "xg_visit_input": 0.0
+     }
+    },
+    "modulos_skip": {
+     "bsd_ml": "BSD ML no disponible (sin match en BSD, sin API key, o la fuente falló)",
+     "h2h": "H2H no disponible (h2h_disponible=false)",
+     "historico": "Sin artefactos del modelo histórico (correr evaluar_modelo_historico.py)",
+     "odds": "Odd local inválida (0.0)",
+     "tabla": "Sin datos de tabla (ambas posiciones son default 10/10)"
+    },
+    "nivel_evidencia": {
+     "codigo": "DEBIL",
+     "etiqueta": "Señales débiles (tabla y forma)"
+    },
+    "partido_id": "t-1",
+    "visitante": "Atletico Inexistente"
+   },
+   "resumen_estadistico": "Probabilidad ponderada del consenso: Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%) | Pick: Local (score 39/100, nivel DEBIL) | Procedencia: forma 100% | Estas cifras son del sistema: no las cambies ni las recalcules | Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%",
+   "score_final": 39,
+   "standings_info": "",
+   "texto_estadistico": "🏆 Club Fantasma vs Atletico Inexistente\n📍 Liga Fantasma\n\nDATOS\n\n📈 Club Fantasma: Forma reciente: Club Fantasma 2W/5 | Atletico Inexistente 2W/5 | Prob forma: Local 40.7% Empate 26.0% Visitante 33.3% | Score forma: 50/100\n📈 Atletico Inexistente: ver forma reciente\n\n📜 H2H:\nSin historial directo disponible.\n\n💰 Sin odds disponibles — análisis estadístico puro.\n\n━━━━━━━━━━━━━━━━━━━━━━\n🎯 PICK: <b>Local</b>\n🔴 Confianza: BAJA (39/100)\n━━━━━━━━━━━━━━━━━━━━━━\n\n📐 Probabilidad del pick (consenso): Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%)\n   Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%\n📊 Evidencia DEBIL: Señales débiles (tabla y forma)\n\n🔒 Análisis IA disponible en plan Pro\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>",
+   "texto_final": "El local llega mejor en forma y el mercado lo respalda. Pick: Local. Confianza media.\n\n━━━━━━━━━━━━━━━━━━━━━━\n🎯 PICK: <b>Club Fantasma</b>\n🔴 Confianza: BAJA (39/100)\n━━━━━━━━━━━━━━━━━━━━━━\n\n📐 Probabilidad del pick (consenso): Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%)\n   Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%\n📊 Evidencia DEBIL: Señales débiles (tabla y forma)\n🧩 Fuentes: Poisson, forma · sin dato: H2H, cuotas, tabla, histórico, BSD\n📊 Forma: 40.7% | 33.3%\n🤖 IA: Indeterminado | 🔷 Solo estadístico\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>"
+  }
+ },
+ "completo_con_ia_que_falla": {
+  "filas_analisis_comparativo": 1,
+  "salida": {
+   "calidad_datos": {
+    "ancla": true,
+    "detalle_mercado": [
+     "odds"
+    ],
+    "eligible": true,
+    "reason": null,
+    "source_count": 2,
+    "sources": [
+     "estadisticas_equipo",
+     "mercado"
+    ],
+    "tier": "completa"
+   },
+   "combinado": null,
+   "confianza_final": "BAJA",
+   "h2h_resumen": "",
+   "ia_llamada_real": false,
+   "odds_info": "Local 1.80 / Empate 3.50 / Visitante 4.50",
+   "pick_final": "Local",
+   "resultado_motor": {
+    "calidad_datos": {
+     "ancla": true,
+     "detalle_mercado": [
+      "odds"
+     ],
+     "eligible": true,
+     "reason": null,
+     "source_count": 2,
+     "sources": [
+      "estadisticas_equipo",
+      "mercado"
+     ],
+     "tier": "completa"
+    },
+    "consenso": {
+     "bsd_ml_activo": false,
+     "coinciden": 1,
+     "confianza": "BAJA",
+     "confianza_final": "BAJA",
+     "contrato": "consenso.v1",
+     "criterio_pick": "probabilidad_ponderada",
+     "detalle": "Pick por probabilidad ponderada (40.7%): 1/1 modelos votan Local",
+     "modulos_disidentes": [],
+     "modulos_en_consenso": [
+      "forma"
+     ],
+     "nivel": "DEBIL",
+     "peso_efectivo": {
+      "bsd_ml": 0.0,
+      "forma": 1.0,
+      "h2h": 0.0,
+      "historico": 0.0,
+      "odds": 0.0,
+      "poisson": 0.0,
+      "tabla": 0.0
+     },
+     "pick": "Local",
+     "pick_final": "Local",
+     "prob_ponderada": {
+      "empate": 0.26,
+      "local": 0.407,
+      "visitante": 0.333
+     },
+     "procedencia": {
+      "contrato": "consenso.v1",
+      "modulos": [
+       {
+        "metodo": null,
+        "modulo": "forma",
+        "peso": 1.0,
+        "peso_modelo_propio": null,
+        "version_modelo_propio": null
+       }
+      ],
+      "modulos_sin_respuesta": [
+       "poisson",
+       "historico",
+       "h2h",
+       "odds",
+       "tabla",
+       "bsd_ml"
+      ],
+      "pesos_configurados": {
+       "bsd_ml": 0.0,
+       "forma": 0.02,
+       "h2h": 0.0,
+       "historico": 0.25,
+       "odds": 0.7,
+       "poisson": 0.0,
+       "tabla": 0.03
+      }
+     },
+     "score": 39,
+     "score_consenso": 39,
+     "total_modulos": 1,
+     "votos": {
+      "Empate": 0,
+      "Local": 1,
+      "Visitante": 0
+     },
+     "votos_peso": {
+      "Empate": 0.0,
+      "Local": 1.0,
+      "Visitante": 0.0
+     }
+    },
+    "liga": "Liga Fantasma",
+    "local": "Club Fantasma",
+    "modelo_laplace": null,
+    "modulos": {
+     "forma": {
+      "bonificaciones": [],
+      "btts_prob": null,
+      "confianza": "MEDIA",
+      "confianza_score": 50,
+      "forma_local_wins": 2,
+      "forma_visit_wins": 2,
+      "fuente": "form_recent",
+      "liga": "Liga Fantasma",
+      "local": "Club Fantasma",
+      "marcador_probable": null,
+      "ok": true,
+      "over25_prob": null,
+      "partido_id": "t-1",
+      "penalizaciones": [
+       "Formas equilibradas — cap 55"
+      ],
+      "pick": "Local",
+      "prob_empate": 0.26,
+      "prob_local": 0.407,
+      "prob_visitante": 0.333,
+      "score_para_claude": "Forma reciente: Club Fantasma 2W/5 | Atletico Inexistente 2W/5 | Prob forma: Local 40.7% Empate 26.0% Visitante 33.3% | Score forma: 50/100",
+      "value_bet": false,
+      "value_pct": 0.0,
+      "visitante": "Atletico Inexistente"
+     },
+     "poisson": {
+      "bonificaciones": [],
+      "btts_prob": 0.3947,
+      "confianza": "BAJA",
+      "confianza_score": 17,
+      "dixon_coles": {
+       "aplicado": true,
+       "rho": -0.13,
+       "tau_vals": {
+        "0-0": 1.1375,
+        "0-1": 0.8082,
+        "1-0": 0.9068,
+        "1-1": 1.13
+       }
+      },
+      "fuente": "poisson",
+      "goles_totales_esperados": 2.192,
+      "lambda_local": 1.475,
+      "lambda_visit": 0.717,
+      "liga": "Liga Fantasma",
+      "liga_avg_usado": 2.6,
+      "local": "Club Fantasma",
+      "marcador_probable": "1-0",
+      "motor": "scipy",
+      "odds_pick": 0.0,
+      "ok": true,
+      "over25_prob": 0.3751,
+      "partido_id": "t-1",
+      "penalizaciones": [
+       "Odds no disponibles: -10",
+       "Forma local pobre (0-1W): -8",
+       "H2H no disponible: -15"
+      ],
+      "pick": "Local",
+      "prob_empate": 0.2957,
+      "prob_empate_90": 0.2957,
+      "prob_local": 0.5382,
+      "prob_marcador_probable": 0.1494,
+      "prob_visitante": 0.1661,
+      "prorroga": {
+       "estimable": false,
+       "probabilidad": null,
+       "razon": "Requiere formato eliminatorio y contexto de serie; el motor solo estima 90 minutos."
+      },
+      "rango_goles_local": "0-2",
+      "rango_goles_total": "1-3",
+      "rango_goles_visitante": "0-1",
+      "score_para_claude": "Score estadístico: 17/100 | Motor: scipy+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
+      "value_bet": false,
+      "value_bet_validado": false,
+      "value_pct": 0.0,
+      "visitante": "Atletico Inexistente",
+      "xg_local_input": 0.0,
+      "xg_usado": false,
+      "xg_visit_input": 0.0
+     }
+    },
+    "modulos_skip": {
+     "bsd_ml": "BSD ML no disponible (sin match en BSD, sin API key, o la fuente falló)",
+     "h2h": "H2H no disponible (h2h_disponible=false)",
+     "historico": "Sin artefactos del modelo histórico (correr evaluar_modelo_historico.py)",
+     "odds": "Odd local inválida (0.0)",
+     "tabla": "Sin datos de tabla (ambas posiciones son default 10/10)"
+    },
+    "nivel_evidencia": {
+     "codigo": "DEBIL",
+     "etiqueta": "Señales débiles (tabla y forma)"
+    },
+    "partido_id": "t-1",
+    "visitante": "Atletico Inexistente"
+   },
+   "resumen_estadistico": "Probabilidad ponderada del consenso: Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%) | Pick: Local (score 39/100, nivel DEBIL) | Procedencia: forma 100% | Estas cifras son del sistema: no las cambies ni las recalcules | Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%",
+   "score_final": 39,
+   "standings_info": "",
+   "texto_estadistico": "🏆 Club Fantasma vs Atletico Inexistente\n📍 Liga Fantasma\n\nDATOS\n\n📈 Club Fantasma: Forma reciente: Club Fantasma 2W/5 | Atletico Inexistente 2W/5 | Prob forma: Local 40.7% Empate 26.0% Visitante 33.3% | Score forma: 50/100\n📈 Atletico Inexistente: ver forma reciente\n\n📜 H2H:\nSin historial directo disponible.\n\n💰 Sin odds disponibles — análisis estadístico puro.\n\n━━━━━━━━━━━━━━━━━━━━━━\n🎯 PICK: <b>Local</b>\n🔴 Confianza: BAJA (39/100)\n━━━━━━━━━━━━━━━━━━━━━━\n\n📐 Probabilidad del pick (consenso): Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%)\n   Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%\n📊 Evidencia DEBIL: Señales débiles (tabla y forma)\n\n🔒 Análisis IA disponible en plan Pro\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>",
+   "texto_final": "🏆 Club Fantasma vs Atletico Inexistente\n📍 Liga Fantasma\n\nDATOS\n\n📈 Club Fantasma: Forma reciente: Club Fantasma 2W/5 | Atletico Inexistente 2W/5 | Prob forma: Local 40.7% Empate 26.0% Visitante 33.3% | Score forma: 50/100\n📈 Atletico Inexistente: ver forma reciente\n\n📜 H2H:\nSin historial directo disponible.\n\n💰 Sin odds disponibles — análisis estadístico puro.\n\n━━━━━━━━━━━━━━━━━━━━━━\n🎯 PICK: <b>Local</b>\n🔴 Confianza: BAJA (39/100)\n━━━━━━━━━━━━━━━━━━━━━━\n\n📐 Probabilidad del pick (consenso): Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%)\n   Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%\n📊 Evidencia DEBIL: Señales débiles (tabla y forma)\n\n🔒 Análisis IA disponible en plan Pro\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>"
+  }
+ },
+ "completo_con_ia_validada_por_otros": {
+  "filas_analisis_comparativo": 1,
+  "salida": {
+   "calidad_datos": {
+    "ancla": true,
+    "detalle_mercado": [
+     "odds"
+    ],
+    "eligible": true,
+    "reason": null,
+    "source_count": 2,
+    "sources": [
+     "estadisticas_equipo",
+     "mercado"
+    ],
+    "tier": "completa"
+   },
+   "combinado": {
+    "confianza_final": "BAJA",
+    "nivel_ia": "SOLO_ESTADISTICO",
+    "pick_claude": "Indeterminado",
+    "pick_estadistico": "Club Fantasma",
+    "pick_unificado": "Club Fantasma",
+    "score_consolidado": 39,
+    "texto_claude": "El local llega mejor en forma y el mercado lo respalda. Pick: Local. Confianza media."
+   },
+   "confianza_final": "BAJA",
+   "h2h_resumen": "",
+   "ia_llamada_real": false,
+   "odds_info": "Local 1.80 / Empate 3.50 / Visitante 4.50",
+   "pick_final": "Club Fantasma",
+   "resultado_motor": {
+    "calidad_datos": {
+     "ancla": true,
+     "detalle_mercado": [
+      "odds"
+     ],
+     "eligible": true,
+     "reason": null,
+     "source_count": 2,
+     "sources": [
+      "estadisticas_equipo",
+      "mercado"
+     ],
+     "tier": "completa"
+    },
+    "consenso": {
+     "bsd_ml_activo": false,
+     "coinciden": 1,
+     "confianza": "BAJA",
+     "confianza_final": "BAJA",
+     "contrato": "consenso.v1",
+     "criterio_pick": "probabilidad_ponderada",
+     "detalle": "Pick por probabilidad ponderada (40.7%): 1/1 modelos votan Local",
+     "modulos_disidentes": [],
+     "modulos_en_consenso": [
+      "forma"
+     ],
+     "nivel": "DEBIL",
+     "peso_efectivo": {
+      "bsd_ml": 0.0,
+      "forma": 1.0,
+      "h2h": 0.0,
+      "historico": 0.0,
+      "odds": 0.0,
+      "poisson": 0.0,
+      "tabla": 0.0
+     },
+     "pick": "Local",
+     "pick_final": "Local",
+     "prob_ponderada": {
+      "empate": 0.26,
+      "local": 0.407,
+      "visitante": 0.333
+     },
+     "procedencia": {
+      "contrato": "consenso.v1",
+      "modulos": [
+       {
+        "metodo": null,
+        "modulo": "forma",
+        "peso": 1.0,
+        "peso_modelo_propio": null,
+        "version_modelo_propio": null
+       }
+      ],
+      "modulos_sin_respuesta": [
+       "poisson",
+       "historico",
+       "h2h",
+       "odds",
+       "tabla",
+       "bsd_ml"
+      ],
+      "pesos_configurados": {
+       "bsd_ml": 0.0,
+       "forma": 0.02,
+       "h2h": 0.0,
+       "historico": 0.25,
+       "odds": 0.7,
+       "poisson": 0.0,
+       "tabla": 0.03
+      }
+     },
+     "score": 39,
+     "score_consenso": 39,
+     "total_modulos": 1,
+     "votos": {
+      "Empate": 0,
+      "Local": 1,
+      "Visitante": 0
+     },
+     "votos_peso": {
+      "Empate": 0.0,
+      "Local": 1.0,
+      "Visitante": 0.0
+     }
+    },
+    "liga": "Liga Fantasma",
+    "local": "Club Fantasma",
+    "modelo_laplace": null,
+    "modulos": {
+     "forma": {
+      "bonificaciones": [],
+      "btts_prob": null,
+      "confianza": "MEDIA",
+      "confianza_score": 50,
+      "forma_local_wins": 2,
+      "forma_visit_wins": 2,
+      "fuente": "form_recent",
+      "liga": "Liga Fantasma",
+      "local": "Club Fantasma",
+      "marcador_probable": null,
+      "ok": true,
+      "over25_prob": null,
+      "partido_id": "t-1",
+      "penalizaciones": [
+       "Formas equilibradas — cap 55"
+      ],
+      "pick": "Local",
+      "prob_empate": 0.26,
+      "prob_local": 0.407,
+      "prob_visitante": 0.333,
+      "score_para_claude": "Forma reciente: Club Fantasma 2W/5 | Atletico Inexistente 2W/5 | Prob forma: Local 40.7% Empate 26.0% Visitante 33.3% | Score forma: 50/100",
+      "value_bet": false,
+      "value_pct": 0.0,
+      "visitante": "Atletico Inexistente"
+     },
+     "poisson": {
+      "bonificaciones": [],
+      "btts_prob": 0.3947,
+      "confianza": "BAJA",
+      "confianza_score": 17,
+      "dixon_coles": {
+       "aplicado": true,
+       "rho": -0.13,
+       "tau_vals": {
+        "0-0": 1.1375,
+        "0-1": 0.8082,
+        "1-0": 0.9068,
+        "1-1": 1.13
+       }
+      },
+      "fuente": "poisson",
+      "goles_totales_esperados": 2.192,
+      "lambda_local": 1.475,
+      "lambda_visit": 0.717,
+      "liga": "Liga Fantasma",
+      "liga_avg_usado": 2.6,
+      "local": "Club Fantasma",
+      "marcador_probable": "1-0",
+      "motor": "scipy",
+      "odds_pick": 0.0,
+      "ok": true,
+      "over25_prob": 0.3751,
+      "partido_id": "t-1",
+      "penalizaciones": [
+       "Odds no disponibles: -10",
+       "Forma local pobre (0-1W): -8",
+       "H2H no disponible: -15"
+      ],
+      "pick": "Local",
+      "prob_empate": 0.2957,
+      "prob_empate_90": 0.2957,
+      "prob_local": 0.5382,
+      "prob_marcador_probable": 0.1494,
+      "prob_visitante": 0.1661,
+      "prorroga": {
+       "estimable": false,
+       "probabilidad": null,
+       "razon": "Requiere formato eliminatorio y contexto de serie; el motor solo estima 90 minutos."
+      },
+      "rango_goles_local": "0-2",
+      "rango_goles_total": "1-3",
+      "rango_goles_visitante": "0-1",
+      "score_para_claude": "Score estadístico: 17/100 | Motor: scipy+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
+      "value_bet": false,
+      "value_bet_validado": false,
+      "value_pct": 0.0,
+      "visitante": "Atletico Inexistente",
+      "xg_local_input": 0.0,
+      "xg_usado": false,
+      "xg_visit_input": 0.0
+     }
+    },
+    "modulos_skip": {
+     "bsd_ml": "BSD ML no disponible (sin match en BSD, sin API key, o la fuente falló)",
+     "h2h": "H2H no disponible (h2h_disponible=false)",
+     "historico": "Sin artefactos del modelo histórico (correr evaluar_modelo_historico.py)",
+     "odds": "Odd local inválida (0.0)",
+     "tabla": "Sin datos de tabla (ambas posiciones son default 10/10)"
+    },
+    "nivel_evidencia": {
+     "codigo": "DEBIL",
+     "etiqueta": "Señales débiles (tabla y forma)"
+    },
+    "partido_id": "t-1",
+    "visitante": "Atletico Inexistente"
+   },
+   "resumen_estadistico": "Probabilidad ponderada del consenso: Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%) | Pick: Local (score 39/100, nivel DEBIL) | Procedencia: forma 100% | Estas cifras son del sistema: no las cambies ni las recalcules | Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%",
+   "score_final": 39,
+   "standings_info": "",
+   "texto_estadistico": "🏆 Club Fantasma vs Atletico Inexistente\n📍 Liga Fantasma\n\nDATOS\n\n📈 Club Fantasma: Forma reciente: Club Fantasma 2W/5 | Atletico Inexistente 2W/5 | Prob forma: Local 40.7% Empate 26.0% Visitante 33.3% | Score forma: 50/100\n📈 Atletico Inexistente: ver forma reciente\n\n📜 H2H:\nSin historial directo disponible.\n\n💰 Sin odds disponibles — análisis estadístico puro.\n\n━━━━━━━━━━━━━━━━━━━━━━\n🎯 PICK: <b>Local</b>\n🔴 Confianza: BAJA (39/100)\n━━━━━━━━━━━━━━━━━━━━━━\n\n📐 Probabilidad del pick (consenso): Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%)\n   Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%\n📊 Evidencia DEBIL: Señales débiles (tabla y forma)\n\n🔒 Análisis IA disponible en plan Pro\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>",
+   "texto_final": "El local llega mejor en forma y el mercado lo respalda. Pick: Local. Confianza media.\n\n━━━━━━━━━━━━━━━━━━━━━━\n🎯 PICK: <b>Club Fantasma</b>\n🔴 Confianza: BAJA (39/100)\n━━━━━━━━━━━━━━━━━━━━━━\n\n📐 Probabilidad del pick (consenso): Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%)\n   Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%\n📊 Evidencia DEBIL: Señales débiles (tabla y forma)\n🧩 Fuentes: Poisson, forma · sin dato: H2H, cuotas, tabla, histórico, BSD\n📊 Forma: 40.7% | 33.3%\n🤖 IA: Indeterminado | 🔷 Solo estadístico\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>"
+  }
+ },
+ "completo_sin_ia": {
+  "filas_analisis_comparativo": 1,
+  "salida": {
+   "calidad_datos": {
+    "ancla": true,
+    "detalle_mercado": [
+     "odds"
+    ],
+    "eligible": true,
+    "reason": null,
+    "source_count": 2,
+    "sources": [
+     "estadisticas_equipo",
+     "mercado"
+    ],
+    "tier": "completa"
+   },
+   "combinado": null,
+   "confianza_final": "BAJA",
+   "h2h_resumen": "",
+   "ia_llamada_real": false,
+   "odds_info": "Local 1.80 / Empate 3.50 / Visitante 4.50",
+   "pick_final": "Local",
+   "resultado_motor": {
+    "calidad_datos": {
+     "ancla": true,
+     "detalle_mercado": [
+      "odds"
+     ],
+     "eligible": true,
+     "reason": null,
+     "source_count": 2,
+     "sources": [
+      "estadisticas_equipo",
+      "mercado"
+     ],
+     "tier": "completa"
+    },
+    "consenso": {
+     "bsd_ml_activo": false,
+     "coinciden": 1,
+     "confianza": "BAJA",
+     "confianza_final": "BAJA",
+     "contrato": "consenso.v1",
+     "criterio_pick": "probabilidad_ponderada",
+     "detalle": "Pick por probabilidad ponderada (40.7%): 1/1 modelos votan Local",
+     "modulos_disidentes": [],
+     "modulos_en_consenso": [
+      "forma"
+     ],
+     "nivel": "DEBIL",
+     "peso_efectivo": {
+      "bsd_ml": 0.0,
+      "forma": 1.0,
+      "h2h": 0.0,
+      "historico": 0.0,
+      "odds": 0.0,
+      "poisson": 0.0,
+      "tabla": 0.0
+     },
+     "pick": "Local",
+     "pick_final": "Local",
+     "prob_ponderada": {
+      "empate": 0.26,
+      "local": 0.407,
+      "visitante": 0.333
+     },
+     "procedencia": {
+      "contrato": "consenso.v1",
+      "modulos": [
+       {
+        "metodo": null,
+        "modulo": "forma",
+        "peso": 1.0,
+        "peso_modelo_propio": null,
+        "version_modelo_propio": null
+       }
+      ],
+      "modulos_sin_respuesta": [
+       "poisson",
+       "historico",
+       "h2h",
+       "odds",
+       "tabla",
+       "bsd_ml"
+      ],
+      "pesos_configurados": {
+       "bsd_ml": 0.0,
+       "forma": 0.02,
+       "h2h": 0.0,
+       "historico": 0.25,
+       "odds": 0.7,
+       "poisson": 0.0,
+       "tabla": 0.03
+      }
+     },
+     "score": 39,
+     "score_consenso": 39,
+     "total_modulos": 1,
+     "votos": {
+      "Empate": 0,
+      "Local": 1,
+      "Visitante": 0
+     },
+     "votos_peso": {
+      "Empate": 0.0,
+      "Local": 1.0,
+      "Visitante": 0.0
+     }
+    },
+    "liga": "Liga Fantasma",
+    "local": "Club Fantasma",
+    "modelo_laplace": null,
+    "modulos": {
+     "forma": {
+      "bonificaciones": [],
+      "btts_prob": null,
+      "confianza": "MEDIA",
+      "confianza_score": 50,
+      "forma_local_wins": 2,
+      "forma_visit_wins": 2,
+      "fuente": "form_recent",
+      "liga": "Liga Fantasma",
+      "local": "Club Fantasma",
+      "marcador_probable": null,
+      "ok": true,
+      "over25_prob": null,
+      "partido_id": "t-1",
+      "penalizaciones": [
+       "Formas equilibradas — cap 55"
+      ],
+      "pick": "Local",
+      "prob_empate": 0.26,
+      "prob_local": 0.407,
+      "prob_visitante": 0.333,
+      "score_para_claude": "Forma reciente: Club Fantasma 2W/5 | Atletico Inexistente 2W/5 | Prob forma: Local 40.7% Empate 26.0% Visitante 33.3% | Score forma: 50/100",
+      "value_bet": false,
+      "value_pct": 0.0,
+      "visitante": "Atletico Inexistente"
+     },
+     "poisson": {
+      "bonificaciones": [],
+      "btts_prob": 0.3947,
+      "confianza": "BAJA",
+      "confianza_score": 17,
+      "dixon_coles": {
+       "aplicado": true,
+       "rho": -0.13,
+       "tau_vals": {
+        "0-0": 1.1375,
+        "0-1": 0.8082,
+        "1-0": 0.9068,
+        "1-1": 1.13
+       }
+      },
+      "fuente": "poisson",
+      "goles_totales_esperados": 2.192,
+      "lambda_local": 1.475,
+      "lambda_visit": 0.717,
+      "liga": "Liga Fantasma",
+      "liga_avg_usado": 2.6,
+      "local": "Club Fantasma",
+      "marcador_probable": "1-0",
+      "motor": "scipy",
+      "odds_pick": 0.0,
+      "ok": true,
+      "over25_prob": 0.3751,
+      "partido_id": "t-1",
+      "penalizaciones": [
+       "Odds no disponibles: -10",
+       "Forma local pobre (0-1W): -8",
+       "H2H no disponible: -15"
+      ],
+      "pick": "Local",
+      "prob_empate": 0.2957,
+      "prob_empate_90": 0.2957,
+      "prob_local": 0.5382,
+      "prob_marcador_probable": 0.1494,
+      "prob_visitante": 0.1661,
+      "prorroga": {
+       "estimable": false,
+       "probabilidad": null,
+       "razon": "Requiere formato eliminatorio y contexto de serie; el motor solo estima 90 minutos."
+      },
+      "rango_goles_local": "0-2",
+      "rango_goles_total": "1-3",
+      "rango_goles_visitante": "0-1",
+      "score_para_claude": "Score estadístico: 17/100 | Motor: scipy+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
+      "value_bet": false,
+      "value_bet_validado": false,
+      "value_pct": 0.0,
+      "visitante": "Atletico Inexistente",
+      "xg_local_input": 0.0,
+      "xg_usado": false,
+      "xg_visit_input": 0.0
+     }
+    },
+    "modulos_skip": {
+     "bsd_ml": "BSD ML no disponible (sin match en BSD, sin API key, o la fuente falló)",
+     "h2h": "H2H no disponible (h2h_disponible=false)",
+     "historico": "Sin artefactos del modelo histórico (correr evaluar_modelo_historico.py)",
+     "odds": "Odd local inválida (0.0)",
+     "tabla": "Sin datos de tabla (ambas posiciones son default 10/10)"
+    },
+    "nivel_evidencia": {
+     "codigo": "DEBIL",
+     "etiqueta": "Señales débiles (tabla y forma)"
+    },
+    "partido_id": "t-1",
+    "visitante": "Atletico Inexistente"
+   },
+   "resumen_estadistico": "Probabilidad ponderada del consenso: Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%) | Pick: Local (score 39/100, nivel DEBIL) | Procedencia: forma 100% | Estas cifras son del sistema: no las cambies ni las recalcules | Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%",
+   "score_final": 39,
+   "standings_info": "",
+   "texto_estadistico": "🏆 Club Fantasma vs Atletico Inexistente\n📍 Liga Fantasma\n\nDATOS\n\n📈 Club Fantasma: Forma reciente: Club Fantasma 2W/5 | Atletico Inexistente 2W/5 | Prob forma: Local 40.7% Empate 26.0% Visitante 33.3% | Score forma: 50/100\n📈 Atletico Inexistente: ver forma reciente\n\n📜 H2H:\nSin historial directo disponible.\n\n💰 Sin odds disponibles — análisis estadístico puro.\n\n━━━━━━━━━━━━━━━━━━━━━━\n🎯 PICK: <b>Local</b>\n🔴 Confianza: BAJA (39/100)\n━━━━━━━━━━━━━━━━━━━━━━\n\n📐 Probabilidad del pick (consenso): Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%)\n   Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%\n📊 Evidencia DEBIL: Señales débiles (tabla y forma)\n\n🔒 Análisis IA disponible en plan Pro\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>",
+   "texto_final": "🏆 Club Fantasma vs Atletico Inexistente\n📍 Liga Fantasma\n\nDATOS\n\n📈 Club Fantasma: Forma reciente: Club Fantasma 2W/5 | Atletico Inexistente 2W/5 | Prob forma: Local 40.7% Empate 26.0% Visitante 33.3% | Score forma: 50/100\n📈 Atletico Inexistente: ver forma reciente\n\n📜 H2H:\nSin historial directo disponible.\n\n💰 Sin odds disponibles — análisis estadístico puro.\n\n━━━━━━━━━━━━━━━━━━━━━━\n🎯 PICK: <b>Local</b>\n🔴 Confianza: BAJA (39/100)\n━━━━━━━━━━━━━━━━━━━━━━\n\n📐 Probabilidad del pick (consenso): Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%)\n   Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%\n📊 Evidencia DEBIL: Señales débiles (tabla y forma)\n\n🔒 Análisis IA disponible en plan Pro\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>"
+  }
+ },
+ "exploratoria_va_al_laboratorio": {
+  "filas_analisis_comparativo": 0,
+  "salida": {
+   "calidad_datos": {
+    "ancla": false,
+    "detalle_mercado": [],
+    "eligible": false,
+    "reason": "Análisis exploratorio: hay una fuente real, pero sin cuotas ni histórico completo; falta una segunda fuente para publicar o medir rendimiento.",
+    "source_count": 1,
+    "sources": [
+     "estadisticas_equipo"
+    ],
+    "tier": "exploratoria"
+   },
+   "combinado": null,
+   "confianza_final": "BAJA",
+   "h2h_resumen": "",
+   "ia_llamada_real": false,
+   "odds_info": "Sin odds",
+   "pick_final": "Local",
+   "resultado_motor": {
+    "calidad_datos": {
+     "ancla": false,
+     "detalle_mercado": [],
+     "eligible": false,
+     "reason": "Análisis exploratorio: hay una fuente real, pero sin cuotas ni histórico completo; falta una segunda fuente para publicar o medir rendimiento.",
+     "source_count": 1,
+     "sources": [
+      "estadisticas_equipo"
+     ],
+     "tier": "exploratoria"
+    },
+    "consenso": {
+     "bsd_ml_activo": false,
+     "coinciden": 1,
+     "confianza": "BAJA",
+     "confianza_final": "BAJA",
+     "contrato": "consenso.v1",
+     "criterio_pick": "probabilidad_ponderada",
+     "detalle": "Pick por probabilidad ponderada (40.7%): 1/1 modelos votan Local. Solo 1 fuente real: resultado exploratorio.",
+     "modulos_disidentes": [],
+     "modulos_en_consenso": [
+      "forma"
+     ],
+     "nivel": "DEBIL",
+     "peso_efectivo": {
+      "bsd_ml": 0.0,
+      "forma": 1.0,
+      "h2h": 0.0,
+      "historico": 0.0,
+      "odds": 0.0,
+      "poisson": 0.0,
+      "tabla": 0.0
+     },
+     "pick": "Local",
+     "pick_final": "Local",
+     "prob_ponderada": {
+      "empate": 0.26,
+      "local": 0.407,
+      "visitante": 0.333
+     },
+     "procedencia": {
+      "contrato": "consenso.v1",
+      "modulos": [
+       {
+        "metodo": null,
+        "modulo": "forma",
+        "peso": 1.0,
+        "peso_modelo_propio": null,
+        "version_modelo_propio": null
+       }
+      ],
+      "modulos_sin_respuesta": [
+       "poisson",
+       "historico",
+       "h2h",
+       "odds",
+       "tabla",
+       "bsd_ml"
+      ],
+      "pesos_configurados": {
+       "bsd_ml": 0.0,
+       "forma": 0.02,
+       "h2h": 0.0,
+       "historico": 0.25,
+       "odds": 0.7,
+       "poisson": 0.0,
+       "tabla": 0.03
+      }
+     },
+     "score": 39,
+     "score_consenso": 39,
+     "total_modulos": 1,
+     "votos": {
+      "Empate": 0,
+      "Local": 1,
+      "Visitante": 0
+     },
+     "votos_peso": {
+      "Empate": 0.0,
+      "Local": 1.0,
+      "Visitante": 0.0
+     }
+    },
+    "liga": "Liga Fantasma",
+    "local": "Club Fantasma",
+    "modelo_laplace": null,
+    "modulos": {
+     "forma": {
+      "bonificaciones": [],
+      "btts_prob": null,
+      "confianza": "MEDIA",
+      "confianza_score": 50,
+      "forma_local_wins": 2,
+      "forma_visit_wins": 2,
+      "fuente": "form_recent",
+      "liga": "Liga Fantasma",
+      "local": "Club Fantasma",
+      "marcador_probable": null,
+      "ok": true,
+      "over25_prob": null,
+      "partido_id": "t-1",
+      "penalizaciones": [
+       "Formas equilibradas — cap 55"
+      ],
+      "pick": "Local",
+      "prob_empate": 0.26,
+      "prob_local": 0.407,
+      "prob_visitante": 0.333,
+      "score_para_claude": "Forma reciente: Club Fantasma 2W/5 | Atletico Inexistente 2W/5 | Prob forma: Local 40.7% Empate 26.0% Visitante 33.3% | Score forma: 50/100",
+      "value_bet": false,
+      "value_pct": 0.0,
+      "visitante": "Atletico Inexistente"
+     },
+     "poisson": {
+      "bonificaciones": [],
+      "btts_prob": 0.3947,
+      "confianza": "BAJA",
+      "confianza_score": 17,
+      "dixon_coles": {
+       "aplicado": true,
+       "rho": -0.13,
+       "tau_vals": {
+        "0-0": 1.1375,
+        "0-1": 0.8082,
+        "1-0": 0.9068,
+        "1-1": 1.13
+       }
+      },
+      "fuente": "poisson",
+      "goles_totales_esperados": 2.192,
+      "lambda_local": 1.475,
+      "lambda_visit": 0.717,
+      "liga": "Liga Fantasma",
+      "liga_avg_usado": 2.6,
+      "local": "Club Fantasma",
+      "marcador_probable": "1-0",
+      "motor": "scipy",
+      "odds_pick": 0.0,
+      "ok": true,
+      "over25_prob": 0.3751,
+      "partido_id": "t-1",
+      "penalizaciones": [
+       "Odds no disponibles: -10",
+       "Forma local pobre (0-1W): -8",
+       "H2H no disponible: -15",
+       "Datos insuficientes (0 fuentes reales): cap 35"
+      ],
+      "pick": "Local",
+      "prob_empate": 0.2957,
+      "prob_empate_90": 0.2957,
+      "prob_local": 0.5382,
+      "prob_marcador_probable": 0.1494,
+      "prob_visitante": 0.1661,
+      "prorroga": {
+       "estimable": false,
+       "probabilidad": null,
+       "razon": "Requiere formato eliminatorio y contexto de serie; el motor solo estima 90 minutos."
+      },
+      "rango_goles_local": "0-2",
+      "rango_goles_total": "1-3",
+      "rango_goles_visitante": "0-1",
+      "score_para_claude": "Score estadístico: 17/100 | Motor: scipy+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
+      "value_bet": false,
+      "value_bet_validado": false,
+      "value_pct": 0.0,
+      "visitante": "Atletico Inexistente",
+      "xg_local_input": 0.0,
+      "xg_usado": false,
+      "xg_visit_input": 0.0
+     }
+    },
+    "modulos_skip": {
+     "bsd_ml": "BSD ML no disponible (sin match en BSD, sin API key, o la fuente falló)",
+     "h2h": "H2H no disponible (h2h_disponible=false)",
+     "historico": "Sin artefactos del modelo histórico (correr evaluar_modelo_historico.py)",
+     "odds": "Odds no disponibles (odds_disponibles=false)",
+     "tabla": "Sin datos de tabla (ambas posiciones son default 10/10)"
+    },
+    "nivel_evidencia": {
+     "codigo": "DEBIL",
+     "etiqueta": "Señales débiles (tabla y forma)"
+    },
+    "partido_id": "t-1",
+    "visitante": "Atletico Inexistente"
+   },
+   "resumen_estadistico": "Probabilidad ponderada del consenso: Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%) | Pick: Local (score 39/100, nivel DEBIL) | Procedencia: forma 100% | Estas cifras son del sistema: no las cambies ni las recalcules | Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%",
+   "score_final": 39,
+   "standings_info": "",
+   "texto_estadistico": "Análisis exploratorio con confianza baja: Análisis exploratorio: hay una fuente real, pero sin cuotas ni histórico completo; falta una segunda fuente para publicar o medir rendimiento.\n\n🏆 Club Fantasma vs Atletico Inexistente\n📍 Liga Fantasma\n\nDATOS\n\n📈 Club Fantasma: Forma reciente: Club Fantasma 2W/5 | Atletico Inexistente 2W/5 | Prob forma: Local 40.7% Empate 26.0% Visitante 33.3% | Score forma: 50/100\n📈 Atletico Inexistente: ver forma reciente\n\n📜 H2H:\nSin historial directo disponible.\n\n💰 Sin odds disponibles — análisis estadístico puro.\n\n━━━━━━━━━━━━━━━━━━━━━━\n🎯 PICK: <b>Local</b>\n🔴 Confianza: BAJA (39/100)\n━━━━━━━━━━━━━━━━━━━━━━\n\n📐 Probabilidad del pick (consenso): Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%)\n   Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%\n📊 Evidencia DEBIL: Señales débiles (tabla y forma)\n\n🔒 Análisis IA disponible en plan Pro\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>",
+   "texto_final": "Análisis exploratorio con confianza baja: Análisis exploratorio: hay una fuente real, pero sin cuotas ni histórico completo; falta una segunda fuente para publicar o medir rendimiento.\n\n🏆 Club Fantasma vs Atletico Inexistente\n📍 Liga Fantasma\n\nDATOS\n\n📈 Club Fantasma: Forma reciente: Club Fantasma 2W/5 | Atletico Inexistente 2W/5 | Prob forma: Local 40.7% Empate 26.0% Visitante 33.3% | Score forma: 50/100\n📈 Atletico Inexistente: ver forma reciente\n\n📜 H2H:\nSin historial directo disponible.\n\n💰 Sin odds disponibles — análisis estadístico puro.\n\n━━━━━━━━━━━━━━━━━━━━━━\n🎯 PICK: <b>Local</b>\n🔴 Confianza: BAJA (39/100)\n━━━━━━━━━━━━━━━━━━━━━━\n\n📐 Probabilidad del pick (consenso): Local 40.7% | Empate 26.0% | Visitante 33.3% (forma 100%)\n   Detalle Poisson (un módulo más): 53.8% | Empate 29.6% | 16.6%\n📊 Evidencia DEBIL: Señales débiles (tabla y forma)\n\n🔒 Análisis IA disponible en plan Pro\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>"
+  }
+ },
+ "sin_datos": {
+  "filas_analisis_comparativo": 0,
+  "salida": {
+   "calidad_datos": {
+    "ancla": false,
+    "detalle_mercado": [],
+    "eligible": false,
+    "reason": "Datos insuficientes para analizar el partido.",
+    "source_count": 0,
+    "sources": [],
+    "tier": "sin_datos"
+   },
+   "combinado": null,
+   "confianza_final": "SIN DATOS",
+   "h2h_resumen": "",
+   "ia_llamada_real": false,
+   "odds_info": "Sin odds",
+   "pick_final": "Sin pronóstico",
+   "resultado_motor": {
+    "calidad_datos": {
+     "ancla": false,
+     "detalle_mercado": [],
+     "eligible": false,
+     "reason": "Datos insuficientes para analizar el partido.",
+     "source_count": 0,
+     "sources": [],
+     "tier": "sin_datos"
+    },
+    "consenso": {
+     "coinciden": 0,
+     "confianza_final": "SIN DATOS",
+     "detalle": "Datos insuficientes para analizar el partido.",
+     "nivel": "DATOS_INSUFICIENTES",
+     "pick_final": "Sin pronóstico",
+     "score_consenso": 0,
+     "total_modulos": 0
+    },
+    "liga": "Liga Fantasma",
+    "local": "Club Fantasma",
+    "modulos": {},
+    "modulos_skip": {
+     "quality_gate": "Datos insuficientes para analizar el partido."
+    },
+    "motivos_sin_pronostico": [
+     "no hay cuotas reales de este partido",
+     "el modelo histórico no está disponible"
+    ],
+    "nivel_evidencia": {
+     "codigo": "N0",
+     "etiqueta": "Sin pronóstico propio: frecuencia de la liga como referencia"
+    },
+    "partido_id": "car-1",
+    "referencia_tasa_base": {
+     "datos_hasta": null,
+     "fuente": "promedio de las ligas con histórico medido",
+     "liga_codigo": null,
+     "nivel": "general",
+     "partidos": null,
+     "pct_empate": 26.3,
+     "pct_local": 44.1,
+     "pct_visitante": 29.6
+    },
+    "visitante": "Atletico Inexistente"
+   },
+   "resumen_estadistico": "No se publicó un pronóstico: faltan fuentes independientes.",
+   "score_final": 0,
+   "standings_info": "",
+   "texto_final": "🏆 Club Fantasma vs Atletico Inexistente\n📍 Liga Fantasma\n\n⚪ Sin pronóstico propio para este partido.\n• no hay cuotas reales de este partido\n• el modelo histórico no está disponible\n\n📏 Referencia, no pronóstico — en general (esta liga no tiene histórico): Local 44.1% | Empate 26.3% | Visitante 29.6%\nNo distingue a estos dos equipos.\n\nSe habilita con cuotas reales del partido o con ambos equipos en el histórico del bot.\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>"
+  }
+ },
+ "solo_estadisticas_de_equipo": {
+  "filas_analisis_comparativo": 0,
+  "salida": {
+   "calidad_datos": {
+    "ancla": false,
+    "detalle_mercado": [],
+    "eligible": false,
+    "reason": "Análisis exploratorio: hay una fuente real, pero sin cuotas ni histórico completo; falta una segunda fuente para publicar o medir rendimiento.",
+    "source_count": 1,
+    "sources": [
+     "estadisticas_equipo"
+    ],
+    "tier": "exploratoria"
+   },
+   "combinado": null,
+   "confianza_final": "SIN DATOS",
+   "h2h_resumen": "",
+   "ia_llamada_real": false,
+   "odds_info": "Sin odds",
+   "pick_final": "Sin pronóstico",
+   "resultado_motor": {
+    "calidad_datos": {
+     "ancla": false,
+     "detalle_mercado": [],
+     "eligible": false,
+     "reason": "Análisis exploratorio: hay una fuente real, pero sin cuotas ni histórico completo; falta una segunda fuente para publicar o medir rendimiento.",
+     "source_count": 1,
+     "sources": [
+      "estadisticas_equipo"
+     ],
+     "tier": "exploratoria"
+    },
+    "consenso": {
+     "coinciden": 0,
+     "confianza": "SIN DATOS",
+     "confianza_final": "SIN DATOS",
+     "contrato": "consenso.v1",
+     "detalle": "Ningún módulo devolvió resultado válido",
+     "modulos_disidentes": [],
+     "modulos_en_consenso": [],
+     "nivel": "SIN_MODULOS",
+     "peso_efectivo": {
+      "bsd_ml": 0.0,
+      "forma": 0.0,
+      "h2h": 0.0,
+      "historico": 0.0,
+      "odds": 0.0,
+      "poisson": 0.0,
+      "tabla": 0.0
+     },
+     "pick": "Sin pronóstico",
+     "pick_final": "Sin pronóstico",
+     "prob_ponderada": {
+      "empate": 0.3333,
+      "local": 0.3334,
+      "visitante": 0.3333
+     },
+     "score": 0,
+     "score_consenso": 0,
+     "total_modulos": 0,
+     "votos": {
+      "Empate": 0,
+      "Local": 0,
+      "Visitante": 0
+     }
+    },
+    "liga": "Liga Fantasma",
+    "local": "Club Fantasma",
+    "modelo_laplace": null,
+    "modulos": {
+     "poisson": {
+      "bonificaciones": [],
+      "btts_prob": 0.3947,
+      "confianza": "BAJA",
+      "confianza_score": 25,
+      "dixon_coles": {
+       "aplicado": true,
+       "rho": -0.13,
+       "tau_vals": {
+        "0-0": 1.1375,
+        "0-1": 0.8082,
+        "1-0": 0.9068,
+        "1-1": 1.13
+       }
+      },
+      "fuente": "poisson",
+      "goles_totales_esperados": 2.192,
+      "lambda_local": 1.475,
+      "lambda_visit": 0.717,
+      "liga": "Liga Fantasma",
+      "liga_avg_usado": 2.6,
+      "local": "Club Fantasma",
+      "marcador_probable": "1-0",
+      "motor": "scipy",
+      "odds_pick": 0.0,
+      "ok": true,
+      "over25_prob": 0.3751,
+      "partido_id": "t-1",
+      "penalizaciones": [
+       "Odds no disponibles: -10",
+       "H2H no disponible: -15",
+       "Datos insuficientes (0 fuentes reales): cap 35"
+      ],
+      "pick": "Local",
+      "prob_empate": 0.2957,
+      "prob_empate_90": 0.2957,
+      "prob_local": 0.5382,
+      "prob_marcador_probable": 0.1494,
+      "prob_visitante": 0.1661,
+      "prorroga": {
+       "estimable": false,
+       "probabilidad": null,
+       "razon": "Requiere formato eliminatorio y contexto de serie; el motor solo estima 90 minutos."
+      },
+      "rango_goles_local": "0-2",
+      "rango_goles_total": "1-3",
+      "rango_goles_visitante": "0-1",
+      "score_para_claude": "Score estadístico: 25/100 | Motor: scipy+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
+      "value_bet": false,
+      "value_bet_validado": false,
+      "value_pct": 0.0,
+      "visitante": "Atletico Inexistente",
+      "xg_local_input": 0.0,
+      "xg_usado": false,
+      "xg_visit_input": 0.0
+     }
+    },
+    "modulos_skip": {
+     "bsd_ml": "BSD ML no disponible (sin match en BSD, sin API key, o la fuente falló)",
+     "forma": "Sin forma reciente real para ambos equipos",
+     "h2h": "H2H no disponible (h2h_disponible=false)",
+     "historico": "Sin artefactos del modelo histórico (correr evaluar_modelo_historico.py)",
+     "odds": "Odds no disponibles (odds_disponibles=false)",
+     "tabla": "Sin datos de tabla (ambas posiciones son default 10/10)"
+    },
+    "motivos_sin_pronostico": [
+     "no hay cuotas reales de este partido",
+     "el modelo histórico no está disponible",
+     "hay estadísticas de los equipos, pero medidas contra el histórico rinden peor que la frecuencia de la liga"
+    ],
+    "nivel_evidencia": {
+     "codigo": "N0",
+     "etiqueta": "Sin pronóstico propio: frecuencia de la liga como referencia"
+    },
+    "partido_id": "t-1",
+    "referencia_tasa_base": {
+     "datos_hasta": null,
+     "fuente": "promedio de las ligas con histórico medido",
+     "liga_codigo": null,
+     "nivel": "general",
+     "partidos": null,
+     "pct_empate": 26.3,
+     "pct_local": 44.1,
+     "pct_visitante": 29.6
+    },
+    "visitante": "Atletico Inexistente"
+   },
+   "resumen_estadistico": "Motor estadístico no disponible.",
+   "score_final": 0,
+   "standings_info": "",
+   "texto_estadistico": "🏆 Club Fantasma vs Atletico Inexistente\n📍 Liga Fantasma\n\n⚪ Sin pronóstico propio para este partido.\n• no hay cuotas reales de este partido\n• el modelo histórico no está disponible\n• hay estadísticas de los equipos, pero medidas contra el histórico rinden peor que la frecuencia de la liga\n\n📏 Referencia, no pronóstico — en general (esta liga no tiene histórico): Local 44.1% | Empate 26.3% | Visitante 29.6%\nNo distingue a estos dos equipos.\n\nSe habilita con cuotas reales del partido o con ambos equipos en el histórico del bot.\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>",
+   "texto_final": "🏆 Club Fantasma vs Atletico Inexistente\n📍 Liga Fantasma\n\n⚪ Sin pronóstico propio para este partido.\n• no hay cuotas reales de este partido\n• el modelo histórico no está disponible\n• hay estadísticas de los equipos, pero medidas contra el histórico rinden peor que la frecuencia de la liga\n\n📏 Referencia, no pronóstico — en general (esta liga no tiene histórico): Local 44.1% | Empate 26.3% | Visitante 29.6%\nNo distingue a estos dos equipos.\n\nSe habilita con cuotas reales del partido o con ambos equipos en el histórico del bot.\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>"
+  }
+ },
+ "solo_mercado_con_ia": {
+  "filas_analisis_comparativo": 0,
+  "salida": {
+   "calidad_datos": {
+    "ancla": true,
+    "detalle_mercado": [
+     "odds"
+    ],
+    "eligible": true,
+    "reason": null,
+    "source_count": 1,
+    "sources": [
+     "mercado"
+    ],
+    "tier": "completa"
+   },
+   "combinado": null,
+   "confianza_final": "SIN DATOS",
+   "h2h_resumen": "",
+   "ia_llamada_real": false,
+   "odds_info": "Local 1.80 / Empate 3.50 / Visitante 4.50",
+   "pick_final": "Sin pronóstico",
+   "resultado_motor": {
+    "calidad_datos": {
+     "ancla": true,
+     "detalle_mercado": [
+      "odds"
+     ],
+     "eligible": true,
+     "reason": null,
+     "source_count": 1,
+     "sources": [
+      "mercado"
+     ],
+     "tier": "completa"
+    },
+    "consenso": {
+     "coinciden": 0,
+     "confianza": "SIN DATOS",
+     "confianza_final": "SIN DATOS",
+     "contrato": "consenso.v1",
+     "detalle": "Ningún módulo devolvió resultado válido",
+     "modulos_disidentes": [],
+     "modulos_en_consenso": [],
+     "nivel": "SIN_MODULOS",
+     "peso_efectivo": {
+      "bsd_ml": 0.0,
+      "forma": 0.0,
+      "h2h": 0.0,
+      "historico": 0.0,
+      "odds": 0.0,
+      "poisson": 0.0,
+      "tabla": 0.0
+     },
+     "pick": "Sin pronóstico",
+     "pick_final": "Sin pronóstico",
+     "prob_ponderada": {
+      "empate": 0.3333,
+      "local": 0.3334,
+      "visitante": 0.3333
+     },
+     "score": 0,
+     "score_consenso": 0,
+     "total_modulos": 0,
+     "votos": {
+      "Empate": 0,
+      "Local": 0,
+      "Visitante": 0
+     }
+    },
+    "liga": "Liga Fantasma",
+    "local": "Club Fantasma",
+    "modelo_laplace": null,
+    "modulos": {},
+    "modulos_skip": {
+     "bsd_ml": "BSD ML no disponible (sin match en BSD, sin API key, o la fuente falló)",
+     "forma": "Sin forma reciente real para ambos equipos",
+     "h2h": "H2H no disponible (h2h_disponible=false)",
+     "historico": "Sin artefactos del modelo histórico (correr evaluar_modelo_historico.py)",
+     "odds": "Odd local inválida (0.0)",
+     "poisson": "Sin goles específicos de los equipos (solo promedio genérico de liga)",
+     "tabla": "Sin datos de tabla (ambas posiciones son default 10/10)"
+    },
+    "motivos_sin_pronostico": [
+     "el modelo histórico no está disponible"
+    ],
+    "nivel_evidencia": {
+     "codigo": "N0",
+     "etiqueta": "Sin pronóstico propio: frecuencia de la liga como referencia"
+    },
+    "partido_id": "t-1",
+    "referencia_tasa_base": {
+     "datos_hasta": null,
+     "fuente": "promedio de las ligas con histórico medido",
+     "liga_codigo": null,
+     "nivel": "general",
+     "partidos": null,
+     "pct_empate": 26.3,
+     "pct_local": 44.1,
+     "pct_visitante": 29.6
+    },
+    "visitante": "Atletico Inexistente"
+   },
+   "resumen_estadistico": "Motor estadístico no disponible.",
+   "score_final": 0,
+   "standings_info": "",
+   "texto_estadistico": "🏆 Club Fantasma vs Atletico Inexistente\n📍 Liga Fantasma\n\n⚪ Sin pronóstico propio para este partido.\n• el modelo histórico no está disponible\n\n📏 Referencia, no pronóstico — en general (esta liga no tiene histórico): Local 44.1% | Empate 26.3% | Visitante 29.6%\nNo distingue a estos dos equipos.\n\nSe habilita con cuotas reales del partido o con ambos equipos en el histórico del bot.\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>",
+   "texto_final": "🏆 Club Fantasma vs Atletico Inexistente\n📍 Liga Fantasma\n\n⚪ Sin pronóstico propio para este partido.\n• el modelo histórico no está disponible\n\n📏 Referencia, no pronóstico — en general (esta liga no tiene histórico): Local 44.1% | Empate 26.3% | Visitante 29.6%\nNo distingue a estos dos equipos.\n\nSe habilita con cuotas reales del partido o con ambos equipos en el histórico del bot.\n\n📢 Canal: @canal_de_prueba\n💬 <a href=\"https://t.me/grupo_de_prueba\">Grupo de la comunidad</a>"
+  }
+ }
+}

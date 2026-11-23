@@ -78,3 +78,63 @@ def test_dia_sin_ligas_relevantes_usa_fallback_acotado_sin_basura(cliente, sesio
     assert r["scope"] == "fallback" and r["total"] == web_catalog.FALLBACK_MAX
     nombres = {f["league"]["name"] for f in r["fixtures"]}
     assert nombres == {"Eliteserien"}  # sin amistosos ni femenino
+
+
+def _con_fecha(match_id, fecha_guardada, inicio_utc, liga="La Liga"):
+    f = _fila(match_id, liga, f"L{match_id}", f"V{match_id}")
+    f.fecha, f.kick_off_utc = fecha_guardada, inicio_utc
+    return f
+
+
+def test_un_partido_pertenece_al_dia_de_chile_de_su_inicio_no_a_la_fecha_del_proveedor(cliente, sesion):
+    # 22:45 UTC del 16 = 19:45 en Chile (UTC-3) del 16, aunque el proveedor lo guardó con la fecha del 17 (caso medido: 40 de 113 partidos).
+    sesion.add_all([_con_fecha("A", "2026-11-17", "2026-11-16T22:45:00"),        # Chile: 16
+                    _con_fecha("B", "2026-11-17", "2026-11-17T18:00:00"),        # Chile: 17
+                    _con_fecha("C", "2026-11-16", "2026-11-16T15:00:00")])       # Chile: 16
+    sesion.commit()
+    dia17 = cliente.get("/api/v1/web/fixtures?date=20261117&scope=all").json()
+    dia16 = cliente.get("/api/v1/web/fixtures?date=20261116&scope=all").json()
+    assert [f["id"] for f in dia17["fixtures"]] == ["B"]                         # el partido del 16 ya no aparece bajo «hoy 17»
+    assert sorted(f["id"] for f in dia16["fixtures"]) == ["A", "C"]              # y sí bajo el 16, aunque venga guardado con otra fecha
+    assert all(f["date"] == "2026-11-16" for f in dia16["fixtures"])             # la fecha que se muestra es la de Chile
+    assert sum(liga["count"] for liga in dia16["leagues"]) == 2 and sum(liga["count"] for liga in dia17["leagues"]) == 1
+
+
+def test_sin_hora_de_inicio_vale_la_fecha_guardada(cliente, sesion):
+    f = _con_fecha("S", "2026-11-17", None)
+    f.kick_off_utc = None
+    relleno = _con_fecha("R", "2026-11-16", "2026-11-16T15:00:00")      # la fecha 16 ya está en la caché: así el endpoint no sale a consultar fuentes reales
+    sesion.add_all([f, relleno]); sesion.commit()
+    assert [x["id"] for x in cliente.get("/api/v1/web/fixtures?date=20261117&scope=all").json()["fixtures"]] == ["S"]
+    assert [x["id"] for x in cliente.get("/api/v1/web/fixtures?date=20261116&scope=all").json()["fixtures"]] == ["R"]
+
+
+def test_una_fecha_lejana_sin_cache_no_dispara_la_cascada_de_fuentes_externas(cliente, sesion, monkeypatch):
+    """SEC-1: la ruta es publica; pedir fechas lejanas una por una gastaba cuota de pago."""
+    from datetime import timedelta
+
+    from backend.api.core import horario
+    from backend.api.core.horario import utc_a_chile
+    from backend.api.core.tiempo import utc_ahora
+
+    llamadas = []
+
+    async def falsa(db, client, date):
+        llamadas.append(date)
+
+    monkeypatch.setattr(web_catalog, "obtener_fixtures_cascada", falsa)
+    assert cliente.get("/api/v1/web/fixtures?date=20300101&scope=all").json()["fixtures"] == []
+    assert cliente.get("/api/v1/web/fixtures?date=19990101&scope=all").status_code == 200
+    assert llamadas == []                                                          # ninguna consulta externa fuera de la ventana
+    hoy = utc_a_chile(utc_ahora()).date()
+    cliente.get(f"/api/v1/web/fixtures?date={hoy:%Y%m%d}&scope=all")
+    cliente.get(f"/api/v1/web/fixtures?date={hoy + timedelta(days=horario.VENTANA_FUENTES_DIAS_ADELANTE):%Y%m%d}&scope=all")
+    assert len(llamadas) == 2                                                      # dentro de la ventana sí
+    cliente.get(f"/api/v1/web/fixtures?date={hoy + timedelta(days=horario.VENTANA_FUENTES_DIAS_ADELANTE + 1):%Y%m%d}&scope=all")
+    assert len(llamadas) == 2                                                      # un dia mas alla, no
+
+
+def test_fixtures_tiene_limite_de_peticiones():
+    from backend.api.core.rate_limit import limiter
+
+    assert [str(x.limit) for x in limiter._route_limits["backend.api.routers.web_catalog.fixtures"]] == ["60 per 1 minute"]

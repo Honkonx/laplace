@@ -2,14 +2,16 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import pytest
 
+from backend.api.core.tiempo import utc_ahora
 from backend.api.models.predicciones import ExperimentoPronostico
 from backend.api.services import informe_semanal as inf, laboratorio_pronosticos as lab, verificacion as v
 
-AHORA = datetime(2026, 11, 20, 12, 0)
+# Relativo al reloj real: las filas del laboratorio se guardan con `creado_en` real, así que un «ahora» fijo en el pasado las dejaba fuera de la ventana (falló desde 2026-11-20 00:00 UTC).
+AHORA = utc_ahora().replace(tzinfo=None) + timedelta(days=1)
 
 
 @pytest.fixture()
@@ -45,7 +47,7 @@ def _jornada(db, n=40):
         _registrar(db, f"M{i}", (0.55, 0.25, 0.20), (1.7, 0.9))
         resultados[f"M{i}"] = (2, 0) if i % 3 else (0, 1)       # 2/3 locales, 1/3 visitantes
     db.commit()
-    asyncio.run(v.procesar_vencidas(db, None, ahora=datetime(2026, 11, 20, 0, 0), fuente=Fuente(resultados), limite=500))
+    asyncio.run(v.procesar_vencidas(db, None, ahora=AHORA, fuente=Fuente(resultados), limite=500))
     return resultados
 
 
@@ -72,7 +74,7 @@ def test_el_informe_compara_los_goles_de_cada_equipo_con_la_media_de_la_ventana(
 def test_con_poca_muestra_el_informe_dice_que_es_pronto_y_no_inventa(db):
     _registrar(db, "A", (0.5, 0.3, 0.2), (1.5, 1.0))
     db.commit()
-    asyncio.run(v.procesar_vencidas(db, None, ahora=datetime(2026, 11, 20, 0, 0), fuente=Fuente({"A": (1, 0)})))
+    asyncio.run(v.procesar_vencidas(db, None, ahora=AHORA, fuente=Fuente({"A": (1, 0)})))
     r = inf.generar(db, dias=7, ahora=AHORA)
     assert "pronto" in r["lectura"] and r["goles"] is None and r["por_variante"] == {}
 

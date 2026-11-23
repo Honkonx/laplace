@@ -43,6 +43,34 @@ def _lanzar_simulacion(*args):
 router = APIRouter(prefix="/api/v1", tags=["simulador"])
 
 
+@router.get("/ligas/{liga_slug}")
+@limitar("60/minute")
+async def tabla_de_liga(request: Request, liga_slug: str, temporada: str | None = Query(None, max_length=12)) -> dict:
+    """Tabla de una liga con modelo propio, calculada con los resultados propios (la misma que usa el simulador, sin simular nada). Sin `temporada` es la actual; con ella, la de esa temporada ya jugada.
+
+    Público y de solo lectura (no gasta cuota ni exige plan: el cálculo costoso es el de `/simulador/{slug}`). Si la liga no tiene datos suficientes, responde `ok: false` con el motivo en `razon`.
+    `codigo` es el código de la liga en el modelo (sirve para `/api/v1/ml/equipo/{codigo}/{equipo}`) y `temporadas` lista las que se pueden pedir, de la más reciente a la más antigua."""
+    if liga_slug not in simulador_propio.SLUGS:
+        raise HTTPException(status_code=404, detail="liga desconocida")
+    codigo, nombre = simulador_propio.SLUGS[liga_slug]
+    temporadas = await asyncio.to_thread(simulador_propio.temporadas_de_liga, codigo)
+    cabecera = {"slug": liga_slug, "nombre": nombre, "codigo": codigo, "temporadas": temporadas}
+    if temporada is not None and temporada not in temporadas:
+        raise HTTPException(status_code=404, detail="temporada desconocida")
+    if temporada is not None and temporada != temporadas[0]:
+        r = await asyncio.to_thread(simulador_propio.tabla_de_temporada, codigo, temporada)
+        orden = sorted(r["tabla"], key=lambda f: (-f["pts"], -(f["gf"] - f["gc"]), -f["gf"], f["equipo"]))
+        return {**cabecera, "ok": True, "temporada": temporada, "completa": r["completa"], "datos_hasta": r["datos_hasta"], "partidos_jugados": r["partidos_jugados"],
+                "partidos_pendientes": 0 if r["completa"] else None, "tabla": [{"posicion": i + 1, **f, "dg": f["gf"] - f["gc"]} for i, f in enumerate(orden)], "equipos_poca_historia": []}
+    base = await asyncio.to_thread(simulador_propio.preparar, codigo)
+    if not base.get("ok"):
+        return {**cabecera, "ok": False, "razon": base.get("razon")}
+    orden = sorted(base["tabla"], key=lambda f: (-f["pts"], -(f["gf"] - f["gc"]), -f["gf"], f["equipo"]))
+    return {**cabecera, "ok": True, "temporada": base["temporada"], "completa": False, "datos_hasta": base["datos_hasta"],
+            "partidos_jugados": base["partidos_jugados"], "partidos_pendientes": len(base["pendientes"]),
+            "tabla": [{"posicion": i + 1, **f, "dg": f["gf"] - f["gc"]} for i, f in enumerate(orden)], "equipos_poca_historia": base.get("equipos_poca_historia", [])}
+
+
 @router.get("/simulador")
 @limitar("30/minute")
 async def ligas_del_simulador(request: Request) -> dict:

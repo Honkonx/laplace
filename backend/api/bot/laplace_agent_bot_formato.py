@@ -37,6 +37,7 @@ COMANDOS_PUBLICOS = [
 ]
 COMANDOS_ADMIN = [
     ("panel", "Estado del sistema (admin)"),
+    ("sistema", "Eventos abiertos del coordinador (admin)"),
     ("fuentes", "Salud de las fuentes de datos (admin)"),
     ("resultados", "Verificar resultados pendientes (admin)"),
     ("toppicks", "Generar Top Picks sin publicar (admin)"),

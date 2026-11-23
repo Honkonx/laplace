@@ -37,6 +37,7 @@ async def cmd_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             try:
                 conteos[etiqueta] = int(db.execute(text(f"SELECT COUNT(*) FROM {tabla}")).scalar() or 0)  # tabla fija, no input
             except Exception:
+                log.debug("cmd_panel: error ignorado a propósito (el flujo sigue)", exc_info=True)
                 conteos[etiqueta] = -1
         evaluados = db.execute(text("SELECT variante, COUNT(*), SUM(resultado_real IS NOT NULL) FROM pronosticos_experimentales GROUP BY 1")).fetchall()
     lineas = ["🛠 Panel Laplace", *(f"• {k}: {v if v >= 0 else 'n/d'}" for k, v in conteos.items()), "", "Laboratorio (evaluados / total):"]
@@ -53,6 +54,7 @@ async def cmd_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         for job in trabajos[:12]:
             lineas.append(f"• {job.get('job') or job.get('nombre')}: {job.get('estado') or ('ok' if job.get('ok') else 'revisar')}")
     except Exception as exc:
+        log.debug("cmd_panel: error ignorado a propósito (el flujo sigue)", exc_info=True)
         lineas += ["", f"Scheduler: no disponible ({type(exc).__name__})"]
     await _enviar(update, "\n".join(lineas))
 

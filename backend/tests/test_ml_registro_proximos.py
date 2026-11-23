@@ -46,7 +46,7 @@ def _variantes(db, pid):
 def test_registra_el_modelo_y_dixon_coles_sobre_el_mismo_partido_futuro(db):
     _partido(db, "m1", "2026-11-10", "15:00")   # 19:00 UTC: 7 h después de AHORA
     r = lab.registrar_proximos(db, AHORA)
-    assert r["registrados"] == 1 and _variantes(db, "m1") == ["dixon_coles_historico", "laplace_modelo"]
+    assert r["registrados"] == 1 and _variantes(db, "m1") == ["dixon_coles_historico", "laplace_dc_ensamble", "laplace_modelo"]   # incluye el ensamble en sombra (MJ-2)
     assert db.query(MlPrediccion).filter_by(partido_id="m1").count() == 1
 
 
@@ -54,7 +54,7 @@ def test_es_idempotente_y_no_repite_un_partido(db):
     _partido(db, "m1", "2026-11-10", "15:00")
     lab.registrar_proximos(db, AHORA)
     lab.registrar_proximos(db, AHORA)
-    assert len(_variantes(db, "m1")) == 2 and db.query(MlPrediccion).filter_by(partido_id="m1").count() == 1
+    assert len(_variantes(db, "m1")) == 3 and db.query(MlPrediccion).filter_by(partido_id="m1").count() == 1
 
 
 @pytest.mark.parametrize("hora,motivo", [("07:00", "pasado"), ("08:20", "en menos de 30 min")])

@@ -38,8 +38,7 @@ existente) — motivo de más para chequear ANTES del primer push, no después.
   (`pip install git-filter-repo`) con `--replace-text` apuntando solo al secreto exacto (no
   borrar el archivo completo del historial si tiene contenido real más allá del secreto) —
   siempre hacer un `git bundle create <ruta>.bundle --all` de respaldo antes de correrlo (una
-  reescritura de historial es una operación destructiva real, ver `.claude/rules/global-rules.md`
-  sobre operaciones irreversibles).
+  reescritura de historial es una operación destructiva real).
 - Si el secreto YA se pusheó alguna vez (a cualquier remoto, aunque sea privado): limpiar el
   historial no alcanza — el valor real debe rotarse/revocarse en el servicio que lo emitió (esto
   el usuario lo hace directo, nunca asumir que reescribir el historial local "arregla" un
@@ -47,3 +46,7 @@ existente) — motivo de más para chequear ANTES del primer push, no después.
 - Esta regla no reemplaza `.claude/rules/secrets-never-revealed.md` (esa es sobre nunca REVELAR
   un secreto ya guardado desde una UI/endpoint) — son complementarias: esta es sobre nunca dejar
   que un secreto real llegue a un commit pusheado en primer lugar.
+
+## Patrones y nombres extra
+- Se añaden al escaneo `glpat-[A-Za-z0-9_-]{20,}` (GitLab) y `-----BEGIN [A-Z ]*PRIVATE KEY-----` (claves privadas).
+- Antes del commit se revisan también los **nombres** de los archivos preparados: `.env*`, `*.pem`, `*.key`, bases de datos (`*.db`, `*.sqlite`) y respaldos no deben aparecer en `git diff --cached --name-only`.

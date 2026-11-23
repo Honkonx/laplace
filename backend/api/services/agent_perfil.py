@@ -16,6 +16,9 @@ from sqlalchemy.orm import Session
 from backend.api.db import bot_memoria_repo
 from backend.api.models.bot_memoria import BotPerfilUsuario
 from backend.api.services.agent_seguimientos import id_comun
+import logging
+
+log = logging.getLogger("laplace.agent_perfil")
 
 ESTILOS = {"corto": "corto", "breve": "corto", "resumido": "corto", "tecnico": "tecnico", "detallado": "tecnico", "normal": "normal"}
 MERCADOS = {"1x2": "1x2", "resultado": "1x2", "goles": "goles", "gol": "goles", "ambos marcan": "ambos marcan", "btts": "ambos marcan", "mas de 2,5": "mas de 2,5", "mas de 2.5": "mas de 2,5", "over": "mas de 2,5"}
@@ -85,6 +88,7 @@ def perfil(db: Session, user_id: str) -> BotPerfilUsuario | None:
     try:
         return db.get(BotPerfilUsuario, id_comun(user_id))
     except Exception:  # noqa: BLE001 — accesorio: nunca rompe el chat
+        log.debug("perfil: error ignorado a propósito (el flujo sigue)", exc_info=True)
         db.rollback()
         return None
 
@@ -129,6 +133,7 @@ def aplicar(db: Session, user_id: str, accion: str, valor: str) -> str:
         db.commit()
         return respuesta
     except Exception:  # noqa: BLE001
+        log.debug("aplicar: error ignorado a propósito (el flujo sigue)", exc_info=True)
         db.rollback()
         return "No pude guardar eso ahora. Inténtalo de nuevo en un momento."
 

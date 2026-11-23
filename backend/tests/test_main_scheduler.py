@@ -88,7 +88,7 @@ def test_job_reset_jobs_colgados_no_toca_jobs_recientes(monkeypatch):
 def test_lifespan_registra_el_job_de_mantenimiento_de_jobs_colgados():
     """Verifica por código fuente que el job periódico queda cableado al scheduler — evita
     correr el `lifespan` completo (ver docstring del módulo)."""
-    fuente = inspect.getsource(main.lifespan)
+    fuente = inspect.getsource(main._registrar_trabajos)
     assert "_job_reset_jobs_colgados" in fuente
     assert 'id="mantenimiento_jobs_colgados"' in fuente
     assert 'minute="*/15"' in fuente
@@ -132,7 +132,7 @@ def test_job_purga_datos_viejos_borra_partido_viejo_y_cache_expirado(monkeypatch
 def test_lifespan_registra_el_job_de_purga_de_datos_viejos():
     """Mismo patrón que el test de `mantenimiento_jobs_colgados` arriba — verifica por código
     fuente que el job de purga diario queda cableado, sin arrancar el `lifespan` completo."""
-    fuente = inspect.getsource(main.lifespan)
+    fuente = inspect.getsource(main._registrar_trabajos)
     assert "_job_purga_datos_viejos" in fuente
     assert 'id="purga_datos_viejos"' in fuente
     assert "hour=4" in fuente
@@ -168,7 +168,7 @@ def test_job_laplace_agents_registra_run_exitoso(monkeypatch):
 def test_lifespan_registra_el_job_de_laplace_agents():
     """Mismo patrón que los tests de cableado de arriba — verifica por código fuente que el
     job de auto-evaluación diaria queda registrado, sin arrancar el `lifespan` completo."""
-    fuente = inspect.getsource(main.lifespan)
+    fuente = inspect.getsource(main._registrar_trabajos)
     assert "_job_laplace_agents" in fuente
     assert 'id="laplace_agents_autoeval"' in fuente
     assert "hour=8" in fuente
@@ -293,7 +293,7 @@ def test_lifespan_no_deja_que_un_fallo_del_bot_tumbe_toda_la_api():
     api.telegram.org), el fallo no debe propagarse y tumbar el `lifespan` completo (lo que
     tumbaría TODA la API HTTP: web, app, admin, scheduler — por un componente que debería ser
     una extensión, no una dependencia dura)."""
-    fuente = inspect.getsource(main.lifespan)
+    fuente = inspect.getsource(main._arrancar_bot_telegram)
     assert "start_polling" in fuente
     # El try debe envolver el arranque real del bot, y el except no debe re-lanzar (sin
     # `raise` dentro del bloque except de esta sección específica).

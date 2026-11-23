@@ -14,17 +14,19 @@ la app arranca igual (útil para tests o para correr solo el gateway de la app/w
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import sys
+import time
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -43,144 +45,40 @@ from backend.api.core.logging_config import configurar_logging  # noqa: E402
 from backend.api.core.rate_limit import limiter  # noqa: E402
 from backend.api.db.session import SessionLocal  # noqa: E402
 from fastapi.exceptions import RequestValidationError  # noqa: E402
+from backend.api.core.rate_limit import limitar  # noqa: E402
 
 from backend.api.core.errores_validacion import manejador_validacion  # noqa: E402
-from backend.api.routers import admin, agent, app_gateway, auth, deportivo, ml_capacidades, ml_modelo, partidos, prediccion_web, resultados, scheduler, seguimientos, simulador, track_record, web, web_catalog  # noqa: E402
+from backend.api.routers import admin, agent, auth, deportivo, ml_capacidades, ml_modelo, ops, partidos, prediccion_web, resultados, scheduler, seguimientos, simulador, track_record, web, web_catalog  # noqa: E402
 
 log = logging.getLogger("laplace.main")
 
 TZ_CHILE = ZoneInfo("America/Santiago")
 
 
-async def _job_top_picks() -> None:
-    """Calcula y publica el informe diario de Top Picks en el canal.
-
-    Reemplaza el cron 9AM Chile de WF-D y publica el informe diario.
-
-    Solo los picks que pasan el umbral estadístico llegan al canal. Si ningún partido lo pasa,
-    el canal recibe el informe de transparencia correspondiente, nunca un pick inventado.
-
-    2026-09-09 — registra cada corrida en `scheduler_runs` (ver `db/scheduler_repo.py` y
-    `GET /api/v1/scheduler/status`), para poder confirmar que el cron sigue vivo sin ir a
-    revisar logs a mano."""
-    from backend.api.db import scheduler_repo
-    from backend.api.routers.scheduler import JOB_TOP_PICKS
-
-    # Bug real encontrado 2026-09-09 (mientras se testeaba `_job_laplace_agents`, que copiaba
-    # este mismo patrón): `async with httpx.AsyncClient() as client, SessionLocal() as db:`
-    # combina un context manager ASYNC con uno SÍNCRONO en un solo `async with` — Python exige
-    # que TODOS los items de un `async with a, b:` soporten `__aenter__`/`__aexit__`, y
-    # `Session` (SQLAlchemy síncrono) no lo soporta (`TypeError: 'Session' object does not
-    # support the asynchronous context manager protocol`, confirmado con un test real). Esto
-    # significa que el cron automático de Top Picks (9am Chile) tiraba esa excepción en CADA
-    # disparo desde que existe este código — nunca llegó a ejecutar nada real. Los disparos
-    # MANUALES (`routers/scheduler.py`) nunca tuvieron este bug porque reciben `db` vía
-    # `Depends(get_db)`, un camino totalmente distinto. Fix: `with SessionLocal() as db:`
-    # (síncrono) anidado DENTRO del `async with` del cliente HTTP, nunca combinados en la
-    # misma sentencia.
-    async with httpx.AsyncClient() as client:
-        from backend.api.services import top_picks
-
-        with SessionLocal() as db:
-            try:
-                resultado = await top_picks.generar_top_picks_dia(db, client)
-                publicado = await top_picks.publicar_top_picks(db, client, resultado)
-                detalle = "publicado" if publicado else "ya_publicado_o_error_telegram"
-                if resultado.get("sin_candidatos"):
-                    detalle = f"sin_candidatos:{detalle}"
-                elif resultado.get("sin_picks_validos"):
-                    detalle = f"sin_picks_validos:{detalle}"
-                scheduler_repo.registrar_run(db, JOB_TOP_PICKS, ok=publicado, detalle=detalle)
-            except Exception:
-                log.exception("Fallo _job_top_picks")
-                scheduler_repo.registrar_run(db, JOB_TOP_PICKS, ok=False)
-                raise
-
-
-async def _job_resultados() -> None:
-    """Verifica los resultados finales y califica los pronósticos pendientes y las observaciones del laboratorio.
-
-    Reemplaza el cron cada 2h + 07:00 de WF-E. Registra cada corrida en `scheduler_runs`
-    (ver docstring de `_job_top_picks`) — WF-E corre bajo dos ids de cron (`wfe_resultados_2h`/
-    `wfe_resultados_7am`) que comparten la misma lógica, así que ambos se registran bajo el
-    mismo `job_name` lógico (`JOB_RESULTADOS`)."""
-    from backend.api.db import scheduler_repo
-    from backend.api.routers.scheduler import JOB_RESULTADOS
-
-    # Mismo bug real y mismo fix que `_job_top_picks` — ver esa docstring/comentario.
-    async with httpx.AsyncClient() as client:
-        from backend.api.services import resultados_scheduler
-
-        with SessionLocal() as db:
-            try:
-                await resultados_scheduler.ejecutar_ciclo_resultados(db, client)
-            except Exception:
-                log.exception("Fallo _job_resultados")
-                scheduler_repo.registrar_run(db, JOB_RESULTADOS, ok=False)
-                raise
-            scheduler_repo.registrar_run(db, JOB_RESULTADOS, ok=True)
-
-
-async def _job_verificar_partidos() -> None:
-    """Verifica solo cada pronóstico emitido: a inicio + 140 min del partido busca el resultado, lo guarda y califica todo lo enlazado (AU-2/AU-3).
-
-    Corre cada 10 min y al arrancar (recupera lo que venció mientras el backend estaba apagado). Rescata antes a la cola lo que quedó sin resultado
-    de antes de que existiera. Una fuente caída solo cuenta como intento; no detiene a las demás."""
-    from backend.api.db import scheduler_repo
-    from backend.api.routers.scheduler import JOB_VERIFICACION
-    from backend.api.services import verificacion
-
-    async with httpx.AsyncClient() as client:
-        with SessionLocal() as db:
-            try:
-                verificacion.sembrar_pendientes(db)
-                db.commit()
-                resumen = await verificacion.procesar_vencidas(db, client)
-            except Exception:
-                log.exception("Fallo _job_verificar_partidos")
-                scheduler_repo.registrar_run(db, JOB_VERIFICACION, ok=False)
-                raise
-            scheduler_repo.registrar_run(db, JOB_VERIFICACION, ok=True, detalle=f"revisadas={resumen['revisadas']} finales={resumen['final']} atrasadas={resumen['atrasadas']}")
-            await _avisar_verificaciones_atrasadas(db, client, resumen["atrasadas"])
-
-
-UMBRAL_ATRASADAS_AVISO = 5
-
-
-async def _avisar_verificaciones_atrasadas(db, client, atrasadas: int) -> None:
-    """Avisa al administrador UNA vez al día si hay varias verificaciones vencidas hace más de 90 min (el verificador no avanza: fuente caída o cuota agotada)."""
-    from backend.api.db.cache import guardar_stats_cache, leer_stats_cache
-    from backend.api.services.telegram_client import enviar_mensaje
-
-    if atrasadas < UMBRAL_ATRASADAS_AVISO or not settings.SPORTS_ADMIN_ID:
-        return
-    clave = f"verificacion:aviso:{datetime.now(TZ_CHILE).strftime('%Y-%m-%d')}"
-    if leer_stats_cache(db, clave) is not None:
-        return
-    guardar_stats_cache(db, clave, "aviso", {"atrasadas": atrasadas}, ttl_horas_override=30)
-    await enviar_mensaje(client, settings.SPORTS_ADMIN_ID, f"⚠️ {atrasadas} verificaciones llevan más de 90 min vencidas: revisa las fuentes de resultados y la cuota (GET /health).")
-
-
-async def _job_informe_semanal() -> None:
-    """Domingo por la noche: el informe de aciertos de la semana (solo lo verificado solo), guardado y enviado al administrador (AU-6)."""
-    from backend.api.db import scheduler_repo
-    from backend.api.db.cache import guardar_stats_cache
-    from backend.api.routers.scheduler import JOB_INFORME_SEMANAL
-    from backend.api.services import informe_semanal
-    from backend.api.services.telegram_client import enviar_mensaje
-
-    async with httpx.AsyncClient() as client:
-        with SessionLocal() as db:
-            try:
-                informe = informe_semanal.generar(db, dias=7)
-                guardar_stats_cache(db, f"informe_semanal:{informe['ventana']['hasta'][:10]}", "informe_semanal", informe, ttl_horas_override=24 * 365)
-                if settings.SPORTS_ADMIN_ID:
-                    await enviar_mensaje(client, settings.SPORTS_ADMIN_ID, informe_semanal.texto(informe))
-            except Exception:
-                log.exception("Fallo _job_informe_semanal")
-                scheduler_repo.registrar_run(db, JOB_INFORME_SEMANAL, ok=False)
-                raise
-            scheduler_repo.registrar_run(db, JOB_INFORME_SEMANAL, ok=True, detalle=f"cerrados={informe['embudo']['cerrados']}")
+# Los trabajos programados viven en `jobs_programados.py` (ING-1); se exponen aquí con los mismos nombres para el ciclo de vida y para las pruebas.
+from backend.api.jobs_programados import (  # noqa: E402,F401
+    _avisar_verificaciones_atrasadas,
+    _job_actualizar_resultados_actuales,
+    _job_avisos_favoritos,
+    _job_avisos_resultados,
+    _job_ciclo_agente,
+    _job_colectar_resultados,
+    _job_estado_vivo,
+    _job_informe_semanal,
+    _job_laplace_agents,
+    _job_latido,
+    _job_modelo_laplace,
+    _job_purga_datos_viejos,
+    _job_reajustar_modelos,
+    _job_reentreno_laplace,
+    _job_refresco_cuotas,
+    _job_reset_jobs_colgados,
+    _job_resultados,
+    _job_revision_modelo,
+    _job_top_picks,
+    _job_verificar_fuentes,
+    _job_verificar_partidos,
+)
 
 
 def _alertar_creditos_odds(db) -> None:
@@ -194,318 +92,8 @@ def _alertar_creditos_odds(db) -> None:
         emitir_alerta("odds_creditos_bajos", {"restante": restante})
 
 
-async def _job_actualizar_resultados_actuales() -> None:
-    """06:15 (Chile): resultados de la temporada en curso desde football-data.co.uk → capa `actual` del conjunto de datos; el simulador y el modelo usan datos de hoy, no de la última descarga."""
-    if not settings.RESULTADOS_ACTUALES_AUTOMATICO:
-        return
-    try:
-        import asyncio
-
-        from backend.api.services import simulador_propio
-
-        try:
-            from backend.scripts import actualizar_resultados_actuales as act
-        except ImportError:  # la instalación pública no trae el actualizador (descarga de fuentes con licencia propia): se omite sin ruido
-            log.info("el actualizador de resultados actuales no está en esta instalación: se omite")
-            return
-
-        r = await asyncio.to_thread(act.actualizar)
-        simulador_propio.limpiar_cache()
-        log.info("resultados actuales: %d partidos, escrito=%s", r["total"], r["escrito"])
-    except Exception:  # noqa: BLE001 — sin red o la fuente caída: se sigue con lo que ya hay
-        log.exception("no se pudieron actualizar los resultados actuales")
-
-
-async def _job_estado_vivo() -> None:
-    """06:40 y 13:40 (Chile): reconstruye en la base la memoria del modelo (estado por equipo de cada liga) con maestro + capa en vivo + capa actual, después de que entren los resultados nuevos."""
-    if not settings.ESTADO_VIVO_AUTOMATICO:
-        return
-    try:
-        import asyncio
-
-        from backend.api.ml.laplace import estado_vivo
-
-        def _reconstruir() -> dict:
-            with SessionLocal() as db:
-                return estado_vivo.reconstruir(db)
-
-        r = await asyncio.to_thread(_reconstruir)
-        log.info("estado vivo del modelo: %s", r)
-    except Exception:  # noqa: BLE001 — sin esto el modelo sigue con el estado del artefacto
-        log.exception("no se pudo reconstruir el estado vivo del modelo")
-
-
-async def _job_avisos_favoritos() -> None:
-    """Aviso de las 08:30 (Chile) con los partidos de hoy de los favoritos, solo a quien lo activó; apagado por defecto."""
-    if not settings.AVISOS_FAVORITOS:
-        return
-    from backend.api.services import avisos_favoritos
-
-    async with httpx.AsyncClient() as client:
-        with SessionLocal() as db:
-            try:
-                from datetime import datetime
-
-                ahora = datetime.now(TZ_CHILE)
-                resumen = await avisos_favoritos.enviar_avisos(db, client, ahora.strftime("%Y-%m-%d"), pronostico=avisos_favoritos.pronostico_del_modelo, ahora=ahora)
-                log.info("avisos de favoritos: %s", resumen)
-            except Exception:  # noqa: BLE001 — un aviso fallido no debe afectar al resto del planificador
-                log.exception("avisos de favoritos falló")
-
-
-async def _job_avisos_resultados() -> None:
-    """Final de los partidos ya avisados (MS-4): varias veces al día, solo en horario activo y solo si hay un final nuevo; apagado por defecto igual que los avisos."""
-    if not settings.AVISOS_FAVORITOS:
-        return
-    from datetime import datetime
-
-    from backend.api.services import avisos_favoritos
-
-    async with httpx.AsyncClient() as client:
-        with SessionLocal() as db:
-            try:
-                resumen = await avisos_favoritos.enviar_resultados(db, client, ahora=datetime.now(TZ_CHILE))
-                if resumen["enviados"] or resumen["fallidos"]:
-                    log.info("avisos de resultado: %s", resumen)
-            except Exception:  # noqa: BLE001 — un aviso fallido no debe afectar al resto del planificador
-                log.exception("avisos de resultado falló")
-
-
-async def _job_verificar_fuentes() -> None:
-    """Registra la salud de fuentes antes de los ciclos que consumen datos.
-
-    Solo prueba proveedores gratuitos o de cuota diaria. La comprobación de The Odds API se
-    mantiene manual porque una consulta de salud consume créditos mensuales.
-    """
-    from backend.api.db import scheduler_repo
-    from backend.api.routers.scheduler import JOB_FUENTES_DEPORTIVAS
-    from backend.api.services.source_health import verificar_fuentes
-
-    async with httpx.AsyncClient() as client:
-        with SessionLocal() as db:
-            try:
-                fuentes = await verificar_fuentes(db, client)
-                configuradas = [f for f in fuentes if f["configurada"]]
-                saludables = [f for f in configuradas if f["saludable"]]
-                ok_todas = len(configuradas) == len(saludables)
-                scheduler_repo.registrar_run(
-                    db,
-                    JOB_FUENTES_DEPORTIVAS,
-                    ok=ok_todas,
-                    detalle=f"{len(saludables)}/{len(configuradas)} fuentes configuradas saludables",
-                )
-                if configuradas and not ok_todas:
-                    from backend.api.services.alerting import emitir_alerta
-
-                    fallidas = [
-                        {"fuente": f["fuente"], "detalle": f.get("detalle")}
-                        for f in configuradas
-                        if not f["saludable"]
-                    ]
-                    emitir_alerta(
-                        "fuentes_deportivas_degradadas",
-                        {
-                            "saludables": len(saludables),
-                            "configuradas": len(configuradas),
-                            "fallidas": fallidas,
-                        },
-                    )
-                _alertar_creditos_odds(db)
-            except Exception:
-                log.exception("Fallo _job_verificar_fuentes")
-                scheduler_repo.registrar_run(db, JOB_FUENTES_DEPORTIVAS, ok=False)
-
-
-async def _job_refresco_cuotas() -> None:
-    """Refresca las cuotas (The Odds API) y las tablas de posiciones (football-data) de los partidos de hoy y mañana, dentro de un tope diario.
-
-    Refresca odds (The Odds API) y standings (football-data) de los partidos de hoy/mañana
-    dentro de un tope diario de peticiones — ver `services/refresco_cuotas.py`. Antes nada
-    renovaba esa caché fuera de un análisis de usuario: la auditoría 2026-10-06 encontró las 79
-    odds y las 9 standings cacheadas expiradas (la última del 2026-09-28)."""
-    from backend.api.db import scheduler_repo
-    from backend.api.routers.scheduler import JOB_REFRESCO_CUOTAS
-    from backend.api.services import refresco_cuotas
-
-    async with httpx.AsyncClient() as client:
-        with SessionLocal() as db:
-            try:
-                resumen = await refresco_cuotas.ejecutar_refresco_cuotas(db, client)
-                scheduler_repo.registrar_run(
-                    db, JOB_REFRESCO_CUOTAS, ok=resumen["ok"], detalle=refresco_cuotas.detalle_corto(resumen)
-                )
-            except Exception:
-                log.exception("Fallo _job_refresco_cuotas")
-                scheduler_repo.registrar_run(db, JOB_REFRESCO_CUOTAS, ok=False)
-
-
-async def _job_colectar_resultados() -> None:
-    """Guarda los marcadores finales recientes y los partidos programados para que la capa en vivo de los modelos crezca sola.
-
-    Colector diario de resultados (02:30 y 12:30 hora Chile), independiente del tráfico de usuarios:
-    guarda los marcadores finales de los últimos 3 días y los programados de hoy/mañana para que la capa
-    en vivo de los modelos hispanohablantes crezca sola — ver `services/colector_resultados.py`.
-
-    Tope diario de peticiones (`LAPLACE_COLECTOR_MAX_PETICIONES_DIA`), apagable con
-    `LAPLACE_COLECTOR_ACTIVO=0`. Tras colectar exporta la capa en vivo (solo librería estándar, sin
-    numpy/scipy); el reentrenamiento queda en `_job_reajustar_modelos`. Nunca rompe el backend."""
-    from backend.api.db import scheduler_repo
-    from backend.api.routers.scheduler import JOB_COLECTOR_RESULTADOS
-    from backend.api.services import colector_resultados
-
-    if not colector_resultados.colector_activo():
-        log.info("_job_colectar_resultados desactivado (LAPLACE_COLECTOR_ACTIVO)")
-        return
-    async with httpx.AsyncClient() as client:
-        with SessionLocal() as db:
-            try:
-                resumen = await colector_resultados.ejecutar_colector(db, client)
-                exportacion = await asyncio.to_thread(colector_resultados.exportar_capa_vivo)
-                scheduler_repo.registrar_run(
-                    db, JOB_COLECTOR_RESULTADOS, ok=resumen["ok"] and exportacion["ok"],
-                    detalle=f"{colector_resultados.detalle_corto(resumen)}; {exportacion['detalle']}"[:500],
-                )
-            except Exception:
-                log.exception("Fallo _job_colectar_resultados")
-                scheduler_repo.registrar_run(db, JOB_COLECTOR_RESULTADOS, ok=False, detalle="excepcion inesperada")
-
-
-async def _job_reajustar_modelos() -> None:
-    """Reajusta cada semana los modelos Dixon-Coles con los resultados verificados y reemplaza el artefacto solo si la validación pasa.
-
-    Reajuste semanal de los Dixon-Coles con los resultados que el propio bot verifica (capa en vivo):
-    exporta `resultados_partidos`/`partidos_dia` terminados, reentrena las ligas afectadas, VALIDA y
-    reemplaza el artefacto de forma atómica solo si la validación pasa — ver `ml/reajuste.py`.
-
-    Corre en un subproceso con el Python de `LAPLACE_PYTHON_ML` (el servidor no tiene numpy/scipy) y
-    degrada con ok=False si faltan; nunca rompe el backend. `LAPLACE_REAJUSTE_AUTOMATICO=0` lo apaga.
-    El `modelo_historico` en ejecución recoge el artefacto nuevo sin reiniciar (firma de archivos)."""
-    from backend.api.db import scheduler_repo
-    from backend.api.ml import job_reajuste
-    from backend.api.routers.scheduler import JOB_REAJUSTE_MODELOS
-
-    if not job_reajuste.reajuste_activo():
-        log.info("_job_reajustar_modelos desactivado (LAPLACE_REAJUSTE_AUTOMATICO)")
-        return
-    with SessionLocal() as db:
-        try:
-            resultado = await asyncio.to_thread(job_reajuste.ejecutar_reajuste)
-            scheduler_repo.registrar_run(db, JOB_REAJUSTE_MODELOS, ok=resultado["ok"], detalle=resultado["detalle"])
-        except Exception:
-            log.exception("Fallo _job_reajustar_modelos")
-            scheduler_repo.registrar_run(db, JOB_REAJUSTE_MODELOS, ok=False, detalle="excepcion inesperada")
-
-
-async def _job_modelo_laplace() -> None:
-    """Evalúa cada día el modelo Laplace (sombra y activo) contra los resultados verificados y avisa al reunir evidencia. La lógica vive en `ml/laplace/jobs.py`."""
-    from backend.api.ml.laplace import jobs
-
-    await jobs.evaluar_modelo_diario(SessionLocal)
-
-
-async def _job_reentreno_laplace() -> None:
-    """Reentrena cada semana el modelo Laplace en un subproceso y lo promueve solo si pasa las guardas. La lógica vive en `ml/laplace/jobs.py`."""
-    from backend.api.ml.laplace import jobs
-
-    await jobs.reentrenar_semanal(SessionLocal)
-
-
-async def _job_reset_jobs_colgados() -> None:
-    """Marca como error los análisis que quedaron en «procesando» porque el proceso murió a mitad.
-
-    Recuperación de jobs huérfanos: si el proceso muere a mitad de un análisis (crash, OOM,
-    redeploy) el job queda en 'procesando' para siempre — nada lo reintentaba ni lo marcaba
-    como error. `db/jobs_repo.py::reset_jobs_colgados` ya existía pero ningún cron ni router la
-    llamaba (hallazgo real de la auditoría 2026-09-09 — ver el registro de decisiones del proyecto). Corre
-    cada 15 min."""
-    from backend.api.db import jobs_repo
-
-    with SessionLocal() as db:
-        resultado = jobs_repo.reset_jobs_colgados(db, timeout_min=15)
-        if resultado["reseteados"]:
-            from backend.api.services import jobs_recuperacion
-
-            async with httpx.AsyncClient() as client:
-                await jobs_recuperacion.notificar_interrumpidos(client, resultado["detalle"])
-            log.warning(
-                "reset_jobs_colgados: %d job(s) huérfano(s) marcados como error: %s",
-                resultado["reseteados"], [d["job_id"] for d in resultado["detalle"]],
-            )
-
-
-async def _job_purga_datos_viejos() -> None:
-    """Purga `partidos_dia` de más de 90 días y la caché de estadísticas vencida.
-
-    Purga `partidos_dia` > 90 días (`db/partidos_repo.py::limpiar_partidos_dia_viejos`) y
-    `stats_cache` expirado (`db/cache.py::limpiar_stats_cache_expirado`) — ninguna de las dos
-    corría automática desde que se migró de n8n (sin cron) a FastAPI: existían pero ningún
-    router ni scheduler las llamaba (hallazgo real de la auditoría 2026-09-09, ver
-    el registro de decisiones del proyecto, mismo patrón que `_job_reset_jobs_colgados`). Corre una vez al día
-    de madrugada (hora Chile) para que las tablas no crezcan sin límite.
-
-    Verificado contra la BD real antes de cablear este job (`.claude/rules/database-safety.md`):
-    hoy `partidos_dia` solo tiene ~3 días de histórico (0 filas superan los 90 días) y
-    `stats_cache` tiene 31 filas totales — no es una purga masiva sorpresiva la primera vez que
-    corre."""
-    from backend.api.db import cache, partidos_repo
-
-    with SessionLocal() as db:
-        n_partidos = partidos_repo.limpiar_partidos_dia_viejos(db)
-        n_cache = cache.limpiar_stats_cache_expirado(db)
-        log.info(
-            "purga_datos_viejos: %d fila(s) de partidos_dia (>90 días) + %d fila(s) de "
-            "stats_cache (expiradas) borradas",
-            n_partidos, n_cache,
-        )
-
-
-async def _job_laplace_agents() -> None:
-    """Auto-evaluación diaria del motor: el sistema se analiza a sí mismo sin depender del tráfico de usuarios.
-
-    Auto-evaluación diaria (2026-09-09, reubicado 2026-09-10 a `laplace-agents/` — ver
-    `laplace_agents/core.py` y su README): el sistema se analiza a sí mismo, sin depender de
-    que un usuario real pida algo — antes de esto, la calibración del motor dependía 100% del
-    tráfico de usuarios (hallazgo real de la auditoría, ver el registro de decisiones del proyecto). Corre a
-    las 8am Chile, antes del cron de Top Picks (9am) — para cuando un usuario real pregunte por
-    un partido de liga conocida más tarde en el día, la mayoría ya está pre-analizado y
-    cacheado.
-
-    2026-09-10 — respeta `settings.LAPLACE_AGENTS_ACTIVO` (default `True`, no cambia el
-    comportamiento actual): si está en `False`, se saltea el ciclo real y solo loguea — no
-    cuenta como error (no llama a `scheduler_repo.registrar_run`, para no ensuciar
-    `GET /api/v1/scheduler/status` con corridas que nunca ocurrieron de verdad)."""
-    if not settings.LAPLACE_AGENTS_ACTIVO:
-        log.info("_job_laplace_agents: saltado — LAPLACE_AGENTS_ACTIVO=False en la config")
-        return
-
-    from backend.api.db import scheduler_repo
-    from backend.api.routers.scheduler import JOB_LAPLACE_AGENTS
-
-    import laplace_agents
-
-    # Mismo bug real y mismo fix que `_job_top_picks` — ver esa docstring/comentario.
-    async with httpx.AsyncClient() as client:
-        with SessionLocal() as db:
-            try:
-                resumen = await laplace_agents.ejecutar_ciclo_autoevaluacion(db, client)
-                scheduler_repo.registrar_run(
-                    db, JOB_LAPLACE_AGENTS, ok=True,
-                    detalle=f"{resumen['analizados']}/{resumen['candidatos_liga_conocida']} analizados, {resumen['errores']} errores",
-                )
-            except Exception:
-                log.exception("Fallo _job_laplace_agents")
-                scheduler_repo.registrar_run(db, JOB_LAPLACE_AGENTS, ok=False)
-                raise
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    configurar_logging()
-    validar_secretos_arranque(settings)
-    from backend.api.core.esquema import asegurar_esquema
-
-    asegurar_esquema()  # incidente 2026-11-11: código nuevo contra una base sin migrar
-    app.state.http_client = httpx.AsyncClient()
+async def _recuperar_estado_al_arrancar(app: FastAPI) -> None:
+    """Lo que un proceso anterior dejó a medias: análisis en vuelo (H-010), tareas del agente y su conocimiento. Nada de esto tumba el arranque."""
     try:  # H-010: los análisis que quedaron en vuelo de un proceso anterior se cierran y se avisa a quien los pidió
         from backend.api.services import jobs_recuperacion
 
@@ -526,6 +114,13 @@ async def lifespan(app: FastAPI):
     except Exception:
         log.exception("No se pudo inicializar el estado del agente al arrancar; main.py continúa")
 
+
+# Esperas (segundos) entre reintentos de arranque del bot; la última se repite sin fin. Prueba larga en Windows (2026-11-20): un ConnectError transitorio justo tras un reinicio dejaba el bot apagado hasta el siguiente reinicio.
+ESPERAS_REINTENTO_BOT = (15, 30, 60, 120, 300)
+
+
+async def _arrancar_bot_telegram(app: FastAPI):
+    """El bot de Telegram es una extensión, no una dependencia dura: si no arranca se registra el error y la API sigue. Devuelve la aplicación del bot o None."""
     # Bug real encontrado 2026-09-10 (Telegram inalcanzable en la red real durante una
     # verificación de rutina): si `bot_app.updater.start_polling()` falla (red, DNS, Telegram
     # caído), la excepción se propagaba sin atrapar y el `lifespan` entero fallaba —
@@ -551,17 +146,35 @@ async def lifespan(app: FastAPI):
         except Exception:
             log.exception(
                 "El bot de Telegram no pudo arrancar (red/Telegram inalcanzable) — la API "
-                "HTTP sigue corriendo sin el bot, no es una dependencia dura"
+                "HTTP sigue corriendo sin el bot y se reintenta en segundo plano"
             )
+            with contextlib.suppress(Exception):
+                await bot_app.shutdown()  # suelta lo que el intento fallido dejó a medias
             bot_app = None
     else:
         log.warning("TELEGRAM_BOT_TOKEN no configurado — el bot de Telegram no arranca")
+    return bot_app
 
-    # APScheduler reemplaza los cron triggers de n8n (WF-D 9AM Chile, WF-E cada 2h + 07:00) —
-    # antes solo invocables a mano vía routers/scheduler.py; ahora corren automáticos, igual
-    # que en producción hoy con n8n.
-    # Tolerancia a corridas perdidas (reinicio, suspensión de la máquina): una hora de gracia y, si se acumularon varias, una sola (`coalesce`); nunca dos a la vez.
-    ap_scheduler = AsyncIOScheduler(timezone=TZ_CHILE, job_defaults={"misfire_grace_time": 3600, "coalesce": True, "max_instances": 1})
+
+async def _reintentar_bot_telegram(app: FastAPI) -> None:
+    """Reintenta el arranque del bot con espera creciente hasta lograrlo; deja el resultado en `app.state.bot_app` para que el cierre lo detenga."""
+    intento = 0
+    while True:
+        await asyncio.sleep(ESPERAS_REINTENTO_BOT[min(intento, len(ESPERAS_REINTENTO_BOT) - 1)])
+        intento += 1
+        bot_app = await _arrancar_bot_telegram(app)
+        if bot_app is not None:
+            app.state.bot_app = bot_app
+            log.info("El bot de Telegram arrancó en el intento %d", intento + 1)
+            return
+
+
+def _registrar_trabajos(ap_scheduler: AsyncIOScheduler) -> None:
+    """Los trabajos programados (ids, horarios en hora de Chile): los mismos que antes, en el mismo orden.
+
+    Los de «cada N minutos» y «cada hora» van en UTC a propósito: con `timezone=America/Santiago`, en el fin del horario de verano (la hora de las 23:00 locales se repite)
+    APScheduler compara horas locales sin mirar el desfase y el trabajo deja de dispararse cerca de una hora (medido en `test_planificador_reloj_virtual.py`). La cadencia es la
+    misma porque los desfases de Chile son horas enteras (−3 y −4)."""
     ap_scheduler.add_job(_job_verificar_fuentes, CronTrigger(hour=7, minute=30, timezone=TZ_CHILE), id="fuentes_deportivas_health")
     ap_scheduler.add_job(_job_actualizar_resultados_actuales, CronTrigger(hour=6, minute=15, timezone=TZ_CHILE), id="resultados_actuales")
     ap_scheduler.add_job(_job_estado_vivo, CronTrigger(hour="6,13", minute=40, timezone=TZ_CHILE), id="estado_vivo_modelo")
@@ -578,8 +191,14 @@ async def lifespan(app: FastAPI):
     ap_scheduler.add_job(_job_resultados, CronTrigger(hour="*/2", minute=0, timezone=TZ_CHILE), id="wfe_resultados_2h")
     ap_scheduler.add_job(_job_resultados, CronTrigger(hour=7, minute=0, timezone=TZ_CHILE), id="wfe_resultados_7am")
     # Verificación por hora de partido (AU-2): cada 10 min, y 45 s después de arrancar para recuperar lo vencido con el backend apagado.
-    ap_scheduler.add_job(_job_verificar_partidos, CronTrigger(minute="*/10", timezone=TZ_CHILE), id="verificar_partidos")
+    ap_scheduler.add_job(_job_verificar_partidos, CronTrigger(minute="*/10", timezone=timezone.utc), id="verificar_partidos")
     ap_scheduler.add_job(_job_informe_semanal, CronTrigger(day_of_week="sun", hour=21, minute=30, timezone=TZ_CHILE), id="informe_semanal")
+    if settings.AGENTE_CICLO_ACTIVO:
+        ap_scheduler.add_job(_job_ciclo_agente, CronTrigger(minute="*/30", timezone=timezone.utc), id="ciclo_agente")
+        ap_scheduler.add_job(_job_ciclo_agente, "date", run_date=datetime.now(TZ_CHILE) + timedelta(seconds=150), id="ciclo_agente_arranque")
+    ap_scheduler.add_job(_job_latido, CronTrigger(minute="*", timezone=timezone.utc), id="ops_latido")
+    ap_scheduler.add_job(_job_revision_modelo, CronTrigger(minute=5, timezone=timezone.utc), id="ops_revision_modelo")
+    ap_scheduler.add_job(_job_revision_modelo, "date", run_date=datetime.now(TZ_CHILE) + timedelta(seconds=90), id="ops_revision_modelo_arranque")
     ap_scheduler.add_job(_job_verificar_partidos, "date", run_date=datetime.now(TZ_CHILE) + timedelta(seconds=45), id="verificar_partidos_arranque")
     # Refresco de cuotas/tablas de hoy y mañana, con tope diario de peticiones (ver
     # `_job_refresco_cuotas`). Dos pasadas al día: antes de Top Picks/auto-evaluación no hace falta
@@ -593,32 +212,69 @@ async def lifespan(app: FastAPI):
     ap_scheduler.add_job(_job_reajustar_modelos, CronTrigger(day_of_week="sun", hour=3, minute=30, timezone=TZ_CHILE), id="reajuste_modelos")
     # Mantenimiento: recupera jobs huérfanos colgados en 'procesando' — ver
     # `_job_reset_jobs_colgados` arriba (hallazgo real de la auditoría 2026-09-09).
-    ap_scheduler.add_job(_job_reset_jobs_colgados, CronTrigger(minute="*/15", timezone=TZ_CHILE), id="mantenimiento_jobs_colgados")
+    ap_scheduler.add_job(_job_reset_jobs_colgados, CronTrigger(minute="*/15", timezone=timezone.utc), id="mantenimiento_jobs_colgados")
     # Purga de datos viejos (partidos_dia > 90 días + stats_cache expirado) — ver
     # `_job_purga_datos_viejos` arriba (hallazgo real de la auditoría 2026-09-09). Corre a las
     # 4am hora Chile, madrugada de baja actividad.
     ap_scheduler.add_job(_job_purga_datos_viejos, CronTrigger(hour=4, minute=0, timezone=TZ_CHILE), id="purga_datos_viejos")
-    ap_scheduler.start()
-    # Expuesto en app.state para que GET /api/v1/scheduler/status pueda confirmar en vivo si
-    # sigue corriendo (healthcheck real, ver routers/scheduler.py) — antes no era accesible
-    # fuera de este scope de función.
-    app.state.ap_scheduler = ap_scheduler
 
+
+def _crear_planificador() -> AsyncIOScheduler:
+    """Planificador con tolerancia a corridas perdidas, los trabajos registrados, la compuerta del modo automático y ya iniciado."""
+    # APScheduler reemplaza los cron triggers de n8n (WF-D 9AM Chile, WF-E cada 2h + 07:00) —
+    # antes solo invocables a mano vía routers/scheduler.py; ahora corren automáticos, igual
+    # que en producción hoy con n8n.
+    # Tolerancia a corridas perdidas (reinicio, suspensión de la máquina): una hora de gracia y, si se acumularon varias, una sola (`coalesce`); nunca dos a la vez.
+    ap_scheduler = AsyncIOScheduler(timezone=TZ_CHILE, job_defaults={"misfire_grace_time": 3600, "coalesce": True, "max_instances": 1})
+    _registrar_trabajos(ap_scheduler)
+    # Interruptor maestro (modo automático): con el modo en pausa los trabajos que producen o gastan algo no hacen nada; la vigilancia sigue (`services/modo_automatico.py`).
+    from backend.api.services import modo_automatico
+
+    log.info("modo automático: %d trabajos con puerta", modo_automatico.instalar_compuerta(ap_scheduler))
+    ap_scheduler.start()
+    return ap_scheduler
+
+
+async def _detener(app: FastAPI, ap_scheduler: AsyncIOScheduler, bot_app) -> None:
+    ap_scheduler.shutdown(wait=False)
+    tarea = getattr(app.state, "tarea_reintento_bot", None)
+    if tarea is not None:
+        tarea.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await tarea
+    bot_app = bot_app or getattr(app.state, "bot_app", None)
+    if bot_app is not None:
+        await bot_app.updater.stop()
+        await bot_app.stop()
+        await bot_app.shutdown()
+    await app.state.http_client.aclose()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    configurar_logging()
+    validar_secretos_arranque(settings)
+    from backend.api.core.esquema import asegurar_esquema
+
+    asegurar_esquema()  # incidente 2026-11-11: código nuevo contra una base sin migrar
+    app.state.http_client = httpx.AsyncClient()
+    await _recuperar_estado_al_arrancar(app)
+    bot_app = await _arrancar_bot_telegram(app)
+    if bot_app is None and settings.TELEGRAM_BOT_TOKEN:
+        app.state.tarea_reintento_bot = asyncio.create_task(_reintentar_bot_telegram(app))
+    ap_scheduler = _crear_planificador()
+    # Expuesto en app.state para que GET /api/v1/scheduler/status pueda confirmar en vivo si sigue corriendo (healthcheck real, ver routers/scheduler.py).
+    app.state.ap_scheduler = ap_scheduler
     try:
         yield
     finally:
-        ap_scheduler.shutdown(wait=False)
-        if bot_app is not None:
-            await bot_app.updater.stop()
-            await bot_app.stop()
-            await bot_app.shutdown()
-        await app.state.http_client.aclose()
+        await _detener(app, ap_scheduler, bot_app)
 
 
 app = FastAPI(
     title="Laplace API",
     description="Motor de predicciones deportivas + bot Telegram + gateway app — backend FastAPI",
-    version="0.2.0",
+    version="0.3.0",
     lifespan=lifespan,
 )
 
@@ -651,7 +307,6 @@ app.include_router(ml_capacidades.router)
 app.include_router(partidos.router)
 app.include_router(resultados.router)
 app.include_router(scheduler.router)
-app.include_router(app_gateway.router)
 app.include_router(auth.router)
 app.include_router(simulador.router)
 app.include_router(web.router)
@@ -660,15 +315,10 @@ app.include_router(admin.router)
 app.include_router(track_record.router)
 app.include_router(agent.router)
 app.include_router(seguimientos.router)
+app.include_router(ops.router)
 app.include_router(web_catalog.router)
 
-# Alias de compatibilidad — la app Android instalada hoy (LaplaceApi.kt) llama a
-# `POST /webhook/kairos-app`, el path real del webhook de WF-A2 en n8n. `app_gateway.deportivo`
-# ya expone la misma lógica en `/api/v1/deportivo` (path nuevo, consistente con el resto de la
-# API) — se registra la MISMA función acá también para no depender de actualizar la app ya
-# instalada antes de que el backend nuevo esté detrás del túnel. Encontrado 2026-09-08 auditando
-# la conexión app↔backend — ver el registro de decisiones del proyecto.
-app.add_api_route("/webhook/kairos-app", app_gateway.deportivo, methods=["POST"])
+# El gateway de la app Android (`POST /api/v1/deportivo` y el alias `POST /webhook/kairos-app`) se archivó en `__archivado/backend-app/` (plan D, PEND-9, DT-010).
 
 
 def _estado_verificacion() -> dict:
@@ -679,17 +329,38 @@ def _estado_verificacion() -> dict:
         with SessionLocal() as db:
             return {"disponible": True, **verificacion.estado_cola(db)}
     except Exception as exc:  # noqa: BLE001
+        log.debug("_estado_verificacion: error ignorado a propósito (el flujo sigue)", exc_info=True)
         return {"disponible": False, "motivo": type(exc).__name__}
 
 
+PLAZO_HEALTH_S = 10.0
+_cache_health: dict = {"hasta": 0.0, "valor": None}
+
+
+def limpiar_cache_health() -> None:
+    _cache_health.update(hasta=0.0, valor=None)
+
+
+def _partes_caras_de_health(reloj=time.monotonic) -> tuple[dict, dict]:
+    """(cola de verificación, estado del esquema). Cada una abre la base y la segunda lee las migraciones con Alembic (y deja líneas INFO en el registro): se calculan como mucho una vez cada
+    `PLAZO_HEALTH_S` segundos, no en cada llamada (DT-8). Un cambio de esquema se ve pasado el plazo."""
+    ahora = reloj()
+    if _cache_health["valor"] is None or ahora >= _cache_health["hasta"]:
+        from backend.api.core import esquema as _esquema
+
+        _cache_health.update(valor=(_estado_verificacion(), _esquema.estado_esquema()), hasta=ahora + PLAZO_HEALTH_S)
+    return _cache_health["valor"]
+
+
 @app.get("/health")
-def health() -> dict:
+@limitar("120/minute")   # público y con trabajo por llamada (base, esquema y cola): sin límite servía para cargar el servidor (SEC-1); un monitor lo consulta mucho menos
+def health(request: Request) -> dict:
     """Healthcheck mínimo del backend deportivo, independiente de Telegram y del agente."""
-    from backend.api.core.esquema import estado_esquema
     from backend.api.services import consenso as _consenso
 
-    return {"status": "ok", "component": "sports-bot", "version": app.version, "verificacion": _estado_verificacion(),
-            "consenso": {"contrato": _consenso.CONTRATO_CONSENSO, "pesos": dict(_consenso.PESOS_BASE)}, "esquema": estado_esquema()}  # MB-44: el agente registra esto como estado de la pieza «bot»
+    verificacion, esquema = _partes_caras_de_health()
+    return {"status": "ok", "component": "sports-bot", "version": app.version, "verificacion": verificacion,
+            "consenso": {"contrato": _consenso.CONTRATO_CONSENSO, "pesos": dict(_consenso.PESOS_BASE)}, "esquema": esquema}  # MB-44: el agente registra esto como estado de la pieza «bot»
 
 
 @app.get("/api/v1/health")
@@ -703,7 +374,8 @@ def capabilities() -> dict:
 
 
 @app.get("/dependencies/agent")
-async def agent_dependency() -> dict:
+@limitar("30/minute")
+async def agent_dependency(request: Request) -> dict:
     """Detecta el agente sin convertirlo en requisito del bot deportivo."""
     try:
         async with httpx.AsyncClient(timeout=2.0) as client:
@@ -711,6 +383,7 @@ async def agent_dependency() -> dict:
             response.raise_for_status()
             return {"available": True, "url": settings.AGENT_URL, "capabilities": response.json()}
     except Exception as exc:
+        log.debug("agent_dependency: error ignorado a propósito (el flujo sigue)", exc_info=True)
         return {"available": False, "url": settings.AGENT_URL, "reason": type(exc).__name__}
 
 

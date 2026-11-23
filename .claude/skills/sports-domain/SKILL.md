@@ -1,6 +1,6 @@
 ---
 name: sports-domain
-description: "Dominio estadístico y de pronósticos deportivos. Activar cuando la tarea involucre: diseñar o modificar el prompt de predicción de Claude, ajustar pesos del consenso, cambiar mercados (1X2/Over-Under/BTTS), calibrar confianza, interpretar xG o divergencia de odds, crear templates para nuevos deportes, entender la lógica de Poisson/Dixon-Coles, o evaluar si un pick tiene value real."
+description: Usar cuando se toca el dominio de pronósticos deportivos de Laplace, prompt de predicción, pesos del consenso, mercados 1X2, Over Under y BTTS, calibración de confianza, xG, divergencia de cuotas, Poisson o Dixon-Coles, o si un pick tiene valor real.
 allowed-tools: [Read, Write]
 ---
 

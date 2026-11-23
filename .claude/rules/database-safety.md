@@ -42,3 +42,7 @@ llevar, en el código (no solo en el docstring):
 2. Confirmación explícita para operaciones irreversibles.
 3. Indicar en el mensaje de ayuda cuántas filas afecta y si es idempotente (re-ejecutarlo dos
    veces no debería duplicar datos, salvo que se documente lo contrario).
+
+## Dos puntos del kit universal (2026-11-17)
+- **Una base bajada de producción trae también la conexión con lo real** (tokens, claves de integraciones): antes de arrancar nada con ella se desconecta de todo servicio externo (tokens de Telegram vacíos, claves de fuentes fuera). Hoy se aplica a las copias de `bot_deportivo.db` que se usan para probar.
+- **La suite corre también contra el motor real cuando exista:** hoy es SQLite local con las migraciones reales (`base_migrada`); el día que `DATABASE_URL` apunte a PostgreSQL, el recorrido de migraciones y la suite de acceso a datos se corren contra ese motor antes del commit.

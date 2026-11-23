@@ -28,7 +28,7 @@ from zoneinfo import ZoneInfo  # noqa: F401
 import httpx  # noqa: F401
 from sqlalchemy import text  # noqa: F401
 from telegram import BotCommand, BotCommandScopeChat, Update  # noqa: F401
-from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
+from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
 from backend.api.bot.laplace_agent_bot_acceso import (  # noqa: F401
     MSG_ERROR,
@@ -54,6 +54,7 @@ from backend.api.bot.laplace_agent_bot_admin import (  # noqa: F401
     cmd_resultados,
     cmd_toppicks,
 )
+from backend.api.bot.laplace_agent_bot_ops import cmd_sistema, decidir_boton
 from backend.api.bot.laplace_agent_bot_comandos import (  # noqa: F401
     _buscar_partido,
     _responder,
@@ -132,10 +133,11 @@ def construir_app() -> Application:
         ("start", cmd_start), ("ayuda", cmd_ayuda), ("ia", cmd_ia), ("estado", cmd_estado), ("partidos", cmd_partidos),
         ("predecir", cmd_predecir), ("top", cmd_top), ("ligas", cmd_ligas), ("panel", cmd_panel), ("fuentes", cmd_fuentes),
         ("resultados", cmd_resultados), ("toppicks", cmd_toppicks), ("publicar", cmd_publicar),
-        ("aprobaciones", cmd_aprobaciones), ("decidir", cmd_decidir_aprobacion),
+        ("aprobaciones", cmd_aprobaciones), ("decidir", cmd_decidir_aprobacion), ("sistema", cmd_sistema),
         ("nuevo", cmd_nuevo), ("incognito", cmd_incognito), ("olvidar", cmd_olvidar), ("sesiones", cmd_sesiones), ("retomar", cmd_retomar), ("marcador", cmd_marcador), ("simular", cmd_simular),
     ):
         app.add_handler(CommandHandler(nombre, funcion))
+    app.add_handler(CallbackQueryHandler(decidir_boton, pattern=r"^ops:(si|no):\d+$"))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, _responder))
     app.add_error_handler(_error_global)
     return app

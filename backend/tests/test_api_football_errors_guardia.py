@@ -17,7 +17,7 @@ LLAMA_A_APIFOOTBALL = re.compile(r"v3\.football\.api-sports\.io|APIF_BASE|x-apis
 # `gateway.py` es solo la fachada que reexporta `APIF_BASE`. `gateway_fuentes.py` heredó de `gateway.py` la lectura con `r.json()` de
 # `_apifootball_stages` (antes la prueba pasaba porque el mismo archivo también tenía `cuerpo_api_football` para otra función): es una brecha previa,
 # no una lectura nueva; arreglarla cambia comportamiento y queda fuera de la división del archivo.
-EXENTOS = {"source_health.py", "gateway.py"}  # source_health solo consulta `/status`; gateway.py es una fachada que reexporta (la lógica está en gateway_*.py, que sí se revisan)
+EXENTOS = {"source_health.py", "gateway.py", "top_picks_config.py"}  # source_health solo consulta `/status`; gateway.py es una fachada que reexporta (la lógica está en gateway_*.py, que sí se revisan); top_picks_config.py solo guarda constantes (la URL base): no hace llamadas
 
 
 def _servicios_que_llaman():

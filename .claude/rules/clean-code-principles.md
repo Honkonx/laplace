@@ -37,8 +37,7 @@
 
 ## Tamaño de archivos
 - Si un archivo supera ~400 líneas, considerar dividirlo en varios — señal de que está haciendo
-  más de una cosa (aplica tanto a scripts Python como a componentes de `frontend/` o pantallas
-  Compose de `app-android/`)
+  más de una cosa (aplica tanto a scripts Python como a componentes de `frontend/` o pantallas de `pwa/`)
 
 ## Comentarios
 - Preferir código autoexplicativo sobre comentarios

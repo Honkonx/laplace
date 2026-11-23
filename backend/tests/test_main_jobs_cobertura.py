@@ -343,7 +343,8 @@ def test_job_laplace_agents_ok_y_error(sesion, monkeypatch):
 JOBS_ESPERADOS = {
     "fuentes_deportivas_health", "laplace_agents_autoeval", "wfd_top_picks", "wfe_resultados_2h",
     "wfe_resultados_7am", "refresco_cuotas", "colector_resultados", "reajuste_modelos",
-    "mantenimiento_jobs_colgados", "purga_datos_viejos", "modelo_laplace_sombra", "avisos_favoritos", "avisos_resultados", "resultados_actuales", "estado_vivo_modelo", "modelo_laplace_reentreno", "verificar_partidos", "verificar_partidos_arranque", "informe_semanal",
+    "mantenimiento_jobs_colgados", "purga_datos_viejos", "modelo_laplace_sombra", "avisos_favoritos", "avisos_resultados", "resultados_actuales", "estado_vivo_modelo", "modelo_laplace_reentreno", "verificar_partidos", "verificar_partidos_arranque", "informe_semanal", "ops_latido", "ops_revision_modelo", "ops_revision_modelo_arranque",
+    "ciclo_agente", "ciclo_agente_arranque",   # el agente orquesta el ciclo cada 30 min (agente_ciclo)
 }
 
 
@@ -447,7 +448,7 @@ def test_endpoints_de_salud_y_capacidades():
     assert caps["independent"] is True and "results" in caps["capabilities"]
 
 
-def test_dependencia_agente_disponible_y_no_disponible(monkeypatch):
+def test_dependencia_agente_disponible_y_no_disponible(monkeypatch, peticion):
     class _Resp:
         def raise_for_status(self):
             pass
@@ -474,9 +475,9 @@ def test_dependencia_agente_disponible_y_no_disponible(monkeypatch):
     monkeypatch.setattr(main.httpx, "AsyncClient", _Cliente)
 
     _Cliente.falla = False
-    ok = _correr(main.agent_dependency())
+    ok = _correr(main.agent_dependency(peticion))
     assert ok == {"available": True, "url": "http://agente.local/", "capabilities": {"component": "agent"}}
 
     _Cliente.falla = True
-    caido = _correr(main.agent_dependency())
+    caido = _correr(main.agent_dependency(peticion))
     assert caido["available"] is False and caido["reason"] == "ConnectError"

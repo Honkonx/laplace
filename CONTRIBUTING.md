@@ -16,7 +16,6 @@ Al enviar un aporte aceptas que queda bajo AGPL-3.0, como el resto del proyecto.
 | `backend/` | `python -m ruff check backend` y `python -m pytest backend/tests backend/agents/tests` (con el venv de `runtime/venv`; `ruff` está en `backend/requirements-dev.txt`) |
 | `frontend/` o `pwa/` | `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm exec tsc -b`, `pnpm test`, `pnpm build` |
 | `install/` | `instalar.bat`/`instalar.sh` en una carpeta limpia y `laplace doctor` |
-| `app-android/` | `gradlew assembleDebug` con tus propiedades (`docs/web-pwa-y-android.md`) |
 
 Usa **pnpm**, no npm. No subas `.env`, bases de datos, claves ni datos con licencia restringida.
 

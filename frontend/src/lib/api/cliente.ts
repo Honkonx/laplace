@@ -50,3 +50,26 @@ export async function requestAt<T>(baseUrl: string, path: string, options: Reque
   }
   return res.json() as Promise<T>;
 }
+
+/** Baja un archivo de la API con la sesión (un enlace directo no manda el JWT): lo pide con fetch y lo entrega como descarga del navegador. */
+export async function descargarArchivo(path: string, nombre: string): Promise<void> {
+  const token = localStorage.getItem("laplace_web_token");
+  const res = await fetch(`${BASE_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) {
+    let mensaje = `Error ${res.status}`;
+    try {
+      mensaje = (await res.json()).detail ?? mensaje;
+    } catch {
+      // respuesta sin JSON — nos quedamos con el mensaje genérico
+    }
+    throw new ApiError(res.status, mensaje);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const enlace = document.createElement("a");
+  enlace.href = url;
+  enlace.download = nombre;
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+  URL.revokeObjectURL(url);
+}

@@ -6,11 +6,9 @@ import importlib.util
 import sqlite3
 from pathlib import Path
 
-import pydantic
 import pytest
 
 from backend.api.db import partidos_repo
-from backend.api.schemas.app_gateway import GuardarPartidosParams, JuegosParams, PrediccionParams
 from backend.api.services.fechas_bd import FechaBdInvalida, normalizar_fecha_bd
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "reparar_fechas_partidos_dia.py"
@@ -45,16 +43,6 @@ def test_repo_rechaza_fecha_basura_y_no_guarda(db_session):
     assert partidos_repo.guardar_ligas_cache(db_session, "20260927", [{"match_id": "1", "local": "A", "visitante": "B"}]) == 1
     assert db_session.query(PartidoDia).one().fecha == "2026-09-27"
 
-
-def test_esquema_rechaza_fecha_basura_pero_tolera_vacia_y_formatos_validos():
-    assert JuegosParams(date="").date == ""
-    assert JuegosParams(date="2026-09-27").date == "2026-09-27"
-    assert GuardarPartidosParams(fecha="20260927").fecha == "20260927"
-    for modelo, campo in ((JuegosParams, "date"), (GuardarPartidosParams, "fecha")):
-        with pytest.raises(pydantic.ValidationError):
-            modelo(**{campo: "2026--0-9-"})
-    with pytest.raises(pydantic.ValidationError):
-        PrediccionParams(match_id="1", date="2026-13-40")
 
 
 def _bd_con_filas(ruta: Path) -> None:

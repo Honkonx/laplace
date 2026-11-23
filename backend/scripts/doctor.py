@@ -147,7 +147,7 @@ def revisar_modelo() -> tuple[str, str]:
 
 def revisar_web() -> tuple[str, str]:
     if (RAIZ / "frontend" / "dist" / "index.html").is_file():
-        return "ok", "web compilada en frontend/dist (se sirve desde el puerto 9001)"
+        return "ok", f"web compilada en frontend/dist (se sirve desde el puerto {PUERTO_BACKEND})"
     return "aviso", "no hay frontend/dist: la web no se sirve (el instalador la compila si hay Node, o usa el paquete ya compilado)"
 
 

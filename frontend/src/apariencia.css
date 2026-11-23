@@ -1,0 +1,121 @@
+/* Apariencia de Laplace: dos estilos (Atardecer y Boletín) × dos modos (claro y oscuro) = cuatro paletas.
+   Las elige lib/tema.ts con tres atributos en <html>: data-estilo, data-modo y data-theme. Este archivo es el mismo en frontend/ y pwa/.
+   - Atardecer oscuro: cristal sobre un estadio al anochecer (con fondo animado).   - Atardecer claro: el «amanecer» del mismo estilo.
+   - Boletín claro: editorial de datos, cobalto y naranja.                          - Boletín oscuro: los colores del logo (negro, grafito y plata cromada).
+   Contraste medido contra AA con .qa/contraste_paletas.py (texto 4,5:1; acentos y barras 3:1). */
+
+/* ── Valores por omisión: Boletín claro (si el JavaScript no corre, la página sigue siendo legible) */
+:root,
+:root[data-estilo="boletin"][data-modo="light"] {
+  color-scheme: light;
+  --t-bg: #eceff6; --t-surface: #ffffff; --t-surface-light: #f1f4fa; --t-surface-hover: #e3e8f5; --t-border: #d2d8e8;
+  --t-text: #0b1020; --t-text-muted: #4b5470; --t-text-dim: #586179;
+  --t-accent: #1f3dff; --t-on-accent: #ffffff; --t-accent-2: #ff5a1f;
+  --t-alta: #08795a; --t-media: #8f5200; --t-baja: #c0281c;
+  --t-local: #1f3dff; --t-draw: #9aa3bd; --t-away: #c2410c; --t-focus: #1f3dff;
+  --t-body-bg: #eceff6; --t-bar-bg: rgba(236, 239, 246, 0.9); --t-panel-bg: #ffffff; --t-blur: none;
+  --t-radius: 14px; --t-radius-s: 10px;
+  --t-shadow: 0 1px 2px rgba(11, 16, 32, 0.06), 0 10px 28px rgba(11, 16, 32, 0.06);
+  --t-btn-primary: #1f3dff;
+  --t-font-display: "Archivo", ui-sans-serif, system-ui, sans-serif; --t-font-body: "Archivo", ui-sans-serif, system-ui, sans-serif; --t-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --t-titulo-ancho: 86%; --t-titulo-peso: 800;
+}
+
+:root[data-estilo="boletin"][data-modo="dark"] {
+  color-scheme: dark;
+  --t-bg: #07080c; --t-surface: #0f1218; --t-surface-light: #171b24; --t-surface-hover: #1f2430; --t-border: #272d39;
+  --t-text: #eceff4; --t-text-muted: #aab2bf; --t-text-dim: #8e97a6;
+  --t-accent: #d7dce6; --t-on-accent: #0a0c10; --t-accent-2: #9db4d6;
+  --t-alta: #62d09b; --t-media: #e6b04e; --t-baja: #f58778;
+  --t-local: #e7ebf2; --t-draw: #596273; --t-away: #86a3cf; --t-focus: #e7ebf2;
+  --t-body-bg: radial-gradient(900px 520px at 50% -12%, rgba(205, 214, 232, 0.1), transparent 62%), #07080c;
+  --t-bar-bg: rgba(7, 8, 12, 0.86); --t-panel-bg: linear-gradient(180deg, #121620, #0d1017); --t-blur: none;
+  --t-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --t-btn-primary: linear-gradient(180deg, #f4f6fa, #b9c1ce);
+}
+
+:root[data-estilo="atardecer"][data-modo="dark"] {
+  color-scheme: dark;
+  --t-bg: #1b1340; --t-surface: #261a52; --t-surface-light: #31236a; --t-surface-hover: #3b2c7a; --t-border: rgba(255, 255, 255, 0.2);
+  --t-text: #ffffff; --t-text-muted: #d4cde9; --t-text-dim: #b8afd6;
+  --t-accent: #ffd166; --t-on-accent: #2b1a00; --t-accent-2: #7ef0c4;
+  --t-alta: #7ef0c4; --t-media: #ffd166; --t-baja: #ff9a85;
+  --t-local: #ffd166; --t-draw: #e9e4ff; --t-away: #ff8a6b; --t-focus: #ffd166;
+  --t-body-bg: linear-gradient(180deg, #150e36 0%, #2c1858 38%, #6a2f7c 70%, #c55a6c 92%, #ff7a59 100%);
+  --t-bar-bg: rgba(27, 19, 64, 0.62); --t-panel-bg: rgba(38, 26, 82, 0.62); --t-blur: blur(14px) saturate(1.15);
+  --t-radius: 20px; --t-radius-s: 12px;
+  --t-shadow: 0 14px 40px rgba(8, 4, 28, 0.35);
+  --t-btn-primary: #ffd166;
+  --t-font-display: "Sora", ui-sans-serif, system-ui, sans-serif; --t-font-body: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --t-titulo-ancho: 100%; --t-titulo-peso: 700;
+}
+
+:root[data-estilo="atardecer"][data-modo="light"] {
+  color-scheme: light;
+  --t-bg: #f7f0fb; --t-surface: #ffffff; --t-surface-light: #f1e7f8; --t-surface-hover: #eadcf4; --t-border: #ddcfe9;
+  --t-text: #241846; --t-text-muted: #54487a; --t-text-dim: #625782;
+  --t-accent: #c9432a; --t-on-accent: #ffffff; --t-accent-2: #5b2fb8;
+  --t-alta: #0b7a55; --t-media: #8f5200; --t-baja: #b3261e;
+  --t-local: #5b2fb8; --t-draw: #a99bc2; --t-away: #c9432a; --t-focus: #5b2fb8;
+  --t-body-bg: linear-gradient(180deg, #fdeee3 0%, #f6ecfa 55%, #efe4fb 100%);
+  --t-bar-bg: rgba(247, 240, 251, 0.82); --t-panel-bg: rgba(255, 255, 255, 0.78); --t-blur: blur(10px);
+  --t-radius: 20px; --t-radius-s: 12px;
+  --t-shadow: 0 10px 30px rgba(91, 47, 184, 0.1);
+  --t-btn-primary: #c9432a;
+  --t-font-display: "Sora", ui-sans-serif, system-ui, sans-serif; --t-font-body: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --t-titulo-ancho: 100%; --t-titulo-peso: 700;
+}
+
+:root { --ease: cubic-bezier(0.22, 0.8, 0.3, 1); --t-dur: 260ms; }
+
+/* ── Base */
+html { background-color: var(--t-bg); }
+body {
+  background: var(--t-body-bg); background-attachment: fixed; background-color: var(--t-bg);
+  color: var(--t-text); font-family: var(--t-font-body);
+}
+#root { position: relative; z-index: 1; }
+h1, h2, h3 { font-family: var(--t-font-display); font-weight: var(--t-titulo-peso); font-stretch: var(--t-titulo-ancho); letter-spacing: -0.02em; }
+.num { font-family: var(--t-font-mono); }
+#fondo-atardecer { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+/* El armazón deja ver el fondo; las barras fijas son de cristal o de papel según el estilo */
+div.bg-bg { background-color: transparent; }
+header.bg-bg, nav.bg-bg { background-color: var(--t-bar-bg); -webkit-backdrop-filter: var(--t-blur); backdrop-filter: var(--t-blur); }
+:root[data-estilo="boletin"][data-modo="dark"] header.bg-bg { border-image: linear-gradient(90deg, transparent, rgba(231, 235, 242, 0.55), transparent) 1; }
+:root[data-estilo="boletin"][data-modo="dark"] .marca-destello { filter: drop-shadow(0 0 8px rgba(205, 214, 232, 0.35)); }
+
+/* ── Componentes con la forma y la sombra del estilo */
+.panel { background: var(--t-panel-bg); border-radius: var(--t-radius); box-shadow: var(--t-shadow); -webkit-backdrop-filter: var(--t-blur); backdrop-filter: var(--t-blur); }
+.btn { border-radius: var(--t-radius-s); }
+.field { border-radius: var(--t-radius-s); }
+.btn-primary { background: var(--t-btn-primary); border-color: transparent; color: var(--t-on-accent); font-weight: 600; }
+:root[data-estilo="atardecer"][data-modo="dark"] .btn-primary { box-shadow: 0 8px 24px rgba(255, 209, 102, 0.28); }
+:root[data-estilo="boletin"][data-modo="dark"] .btn-primary { box-shadow: 0 6px 22px rgba(205, 214, 232, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+:root[data-estilo="atardecer"][data-modo="dark"] .field { background: rgba(255, 255, 255, 0.08); }
+.chip { border-radius: 999px; }
+.bg-accent { background: var(--t-btn-primary); }
+a.panel:hover, .panel.tarjeta:hover { border-color: var(--t-accent); }
+
+/* ── Suavidad: todo cambia con transiciones cortas y con la misma curva */
+a, button, .btn, .panel, .chip, .field, input, select, textarea, .bg-surface, .bg-surface-light {
+  transition: background-color var(--t-dur) var(--ease), border-color var(--t-dur) var(--ease), color var(--t-dur) var(--ease),
+    box-shadow 320ms var(--ease), transform var(--t-dur) var(--ease), opacity var(--t-dur) var(--ease), filter var(--t-dur) var(--ease);
+}
+.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn:active:not(:disabled) { transform: translateY(0) scale(0.985); }
+a.panel:hover, .panel.tarjeta:hover { transform: translateY(-2px); }
+/* Al cambiar de estilo o de modo, todo se funde en vez de saltar */
+html.cambiando-tema *, html.cambiando-tema *::before, html.cambiando-tema *::after {
+  transition: background-color 450ms ease, color 450ms ease, border-color 450ms ease, fill 450ms ease, stroke 450ms ease, box-shadow 450ms ease !important;
+}
+/* Cada pantalla entra con un leve ascenso y sus bloques lo hacen en cascada */
+@keyframes pagina-entra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.pagina-entra { animation: pagina-entra 420ms var(--ease) both; }
+.pagina-entra > * { animation: pagina-entra 520ms var(--ease) both; }
+.pagina-entra > *:nth-child(2) { animation-delay: 50ms; } .pagina-entra > *:nth-child(3) { animation-delay: 100ms; }
+.pagina-entra > *:nth-child(4) { animation-delay: 150ms; } .pagina-entra > *:nth-child(5) { animation-delay: 200ms; } .pagina-entra > *:nth-child(n+6) { animation-delay: 240ms; }
+@media (prefers-reduced-motion: reduce) {
+  .pagina-entra, .pagina-entra > * { animation: none; }
+  .btn:hover:not(:disabled), a.panel:hover, .panel.tarjeta:hover { transform: none; }
+}

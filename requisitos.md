@@ -70,6 +70,5 @@ Ni datos históricos ni modelos entrenados. Sin modelo propio el motor usa las c
 | Backend y pruebas | lo que instala el propio instalador (Python 3.13 en `runtime/venv`) + `requirements-dev.txt` |
 | Web y PWA | **pnpm** (no npm). El instalador trae Node y pnpm con `-ConNode` / `--con-node` |
 | Entrenar el modelo | `-ConML` / `--con-ml` (numpy, scipy y scikit-learn) y tus propios datos históricos |
-| App Android | Android Studio o el SDK de Android (compileSdk 36, minSdk 24) y un JDK compatible con el Gradle del proyecto; propiedades en [docs/web-pwa-y-android.md](docs/web-pwa-y-android.md) |
 
 ¿Listo? Sigue la **[guía](guia.md)**.

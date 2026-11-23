@@ -3,7 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var a = localStorage, s = a.getItem("laplace_pwa_estilo"), t = a.getItem("laplace_pwa_tema"), d = document.documentElement;
+        s = s === "boletin" ? "boletin" : "atardecer";
+        var m = t === "claro" ? "light" : t === "oscuro" ? "dark" : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        d.setAttribute("data-estilo", s); d.setAttribute("data-modo", m); d.setAttribute("data-theme", m);
+      } catch (e) {}
+    </script>
     <title>Laplace — Pronóstico deportivo</title>
     <meta name="description" content="Pronóstico de fútbol con motor estadístico Poisson/Dixon-Coles + consenso ponderado. Honesto, verificable — nunca casa de apuestas." />
 

@@ -40,7 +40,8 @@ def test_la_referencia_de_la_api_cubre_todas_las_rutas_y_dice_quien_puede_llamar
     texto = generador.referencia_api()
     rutas = {r.path for r in app.routes if hasattr(r, "dependant") and getattr(r, "include_in_schema", True)}
     assert all(f"`{ruta}`" in texto for ruta in rutas)
-    assert "admin (JWT con rol admin)" in texto and "público" in texto and "app Android" in texto
+    assert "admin (JWT con rol admin)" in texto and "público" in texto
+    assert "app Android" not in texto   # el gateway de la app se archivó (plan D, PEND-9): ninguna ruta viva se autentica con `x-kairos-key`
 
 
 def test_la_referencia_de_trabajos_lista_todos_los_trabajos_del_planificador(generador):

@@ -159,6 +159,7 @@ async def enviar_avisos(db: Session, client: httpx.AsyncClient, fecha_bd: str, e
                     try:
                         cache[p["match_id"]] = pronostico(db, p)
                     except Exception:  # noqa: BLE001 — el modelo caído deja el aviso sin pronóstico
+                        log.warning("enviar_avisos: error ignorado a propósito (el flujo sigue)", exc_info=True)
                         db.rollback()
                         cache[p["match_id"]] = None
                 if cache[p["match_id"]]:

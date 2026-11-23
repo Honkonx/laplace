@@ -21,6 +21,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
+from backend.api.core.auth_deps import requerir_admin
 from backend.api.core.tiempo import utc_ahora
 from backend.api.core.rate_limit import limitar
 from backend.api.db.session import get_db
@@ -105,8 +106,11 @@ def _persistir_analisis(db: Session, resultado: dict) -> None:
 
 @router.post("/analisis")
 @limitar("20/minute")
-def crear_analisis(request: Request, payload: AnalisisInput, guardar: bool = True, db: Session = Depends(get_db)) -> dict:
-    """Corre el motor completo (poisson + forma + h2h/odds/tabla si aplican + consenso)
+def crear_analisis(request: Request, payload: AnalisisInput, guardar: bool = True, db: Session = Depends(get_db), _admin: dict = Depends(requerir_admin)) -> dict:
+    """Solo administradores (revisión de superficie pública, SEC-1, 2026-11-18): sin sesión cualquiera podía escribir análisis inventados en la base (`guardar=True`) y sesgar
+    el registro que se usa para evaluar el modelo; ningún cliente vivo (web, PWA, bots) usa esta ruta.
+
+    Corre el motor completo (poisson + forma + h2h/odds/tabla si aplican + consenso)
     sobre un partido ya enriquecido con datos. Reemplaza el núcleo de la acción
     `prediccion` de WF-A2 — sin Claude todavía (Parte 2) y sin la cascada de fuentes
     externas de gateway_unificado.py (también Parte 2) — el caller debe pasar los datos
@@ -118,8 +122,10 @@ def crear_analisis(request: Request, payload: AnalisisInput, guardar: bool = Tru
 
 
 @router.get("/analisis/{partido_id}")
-def leer_analisis(partido_id: str, db: Session = Depends(get_db)) -> dict:
-    """Último análisis guardado para un partido — reemplaza el core de `check_job` de
+def leer_analisis(partido_id: str, db: Session = Depends(get_db), _admin: dict = Depends(requerir_admin)) -> dict:
+    """Solo administradores: entregaba a cualquiera el consenso guardado de un partido (el pronóstico es del producto, con sesión y cuota por plan).
+
+    Último análisis guardado para un partido — reemplaza el core de `check_job` de
     WF-A2 para el caso 'ya hay resultado' (la cola de jobs asíncrona en sí, con Telegram/
     push, es Parte 2)."""
     fila = (

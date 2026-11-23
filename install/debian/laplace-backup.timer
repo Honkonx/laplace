@@ -1,0 +1,13 @@
+# Respaldo diario de la base de Laplace. No se activa solo: `instalar_servicios.sh --con-respaldo` lo habilita.
+# Persistent=true: si el equipo estaba apagado a la hora, el respaldo se hace al encender.
+[Unit]
+Description=Laplace: respaldo diario de la base
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=10min
+Unit=laplace-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -57,6 +57,34 @@ def _temporada_completa(ps: list[dict]) -> int | None:
     return n if n >= 8 and len({(p["local"], p["visitante"]) for p in ps}) == len(ps) == n * (n - 1) else None
 
 
+def _tabla_de(jugados: list[dict]) -> dict[str, dict]:
+    """Puntos, goles y partidos de cada equipo con los partidos jugados dados (3 por victoria, 1 por empate)."""
+    tabla: dict[str, dict] = defaultdict(lambda: {"pj": 0, "pts": 0, "gf": 0, "gc": 0})
+    for p in jugados:
+        for eq, gf, gc in ((p["local"], p["gl"], p["gv"]), (p["visitante"], p["gv"], p["gl"])):
+            f = tabla[eq]
+            f["pj"] += 1
+            f["gf"] += gf
+            f["gc"] += gc
+            f["pts"] += 3 if gf > gc else 1 if gf == gc else 0
+    return tabla
+
+
+def temporadas_de_liga(codigo: str, partidos: list[dict] | None = None) -> list[str]:
+    """Las temporadas con partidos propios de la liga, de la más reciente a la más antigua."""
+    return sorted({p["temporada"] for p in (partidos if partidos is not None else _partidos()) if p["liga"] == codigo}, reverse=True)
+
+
+def tabla_de_temporada(codigo: str, temporada: str, partidos: list[dict] | None = None) -> dict:
+    """La tabla de una temporada ya jugada (o en curso) tal como la dejan los resultados propios; `completa` dice si fue un todos contra todos entero, y no se deduce nada que falte."""
+    ps = [p for p in (partidos if partidos is not None else _partidos()) if p["liga"] == codigo and p["temporada"] == temporada]
+    if not ps:
+        return {"ok": False, "razon": "No hay partidos propios de esa temporada."}
+    tabla = _tabla_de(ps)
+    return {"ok": True, "temporada": temporada, "completa": _temporada_completa(ps) is not None, "partidos_jugados": len(ps),
+            "datos_hasta": date.fromordinal(max(p["dia"] for p in ps)).isoformat(), "tabla": [{"equipo": eq, **f} for eq, f in tabla.items()]}
+
+
 def preparar(codigo: str, partidos: list[dict] | None = None) -> dict:
     """Tabla actual, partidos pendientes, estado del modelo y metadatos de la temporada en curso de `codigo`; `{"ok": False, "razon": …}` si no se puede estimar con honestidad."""
     todos = [p for p in (partidos if partidos is not None else _partidos()) if p["liga"] == codigo]
@@ -80,14 +108,7 @@ def preparar(codigo: str, partidos: list[dict] | None = None) -> dict:
     if len(pares_jugados) != len(jugados):
         return {"ok": False, "razon": "La liga no es de todos contra todos a ida y vuelta (hay partidos repetidos): no se puede deducir lo que falta."}
     pendientes = [{"local": a, "visitante": b} for a in equipos for b in equipos if a != b and (a, b) not in pares_jugados]
-    tabla: dict[str, dict] = defaultdict(lambda: {"pj": 0, "pts": 0, "gf": 0, "gc": 0})
-    for p in jugados:
-        for eq, gf, gc in ((p["local"], p["gl"], p["gv"]), (p["visitante"], p["gv"], p["gl"])):
-            f = tabla[eq]
-            f["pj"] += 1
-            f["gf"] += gf
-            f["gc"] += gc
-            f["pts"] += 3 if gf > gc else 1 if gf == gc else 0
+    tabla = _tabla_de(jugados)
     estado = e.EstadoLiga(k_elo=e.HIPER_DEFECTO["k_elo"], alfa=e.HIPER_DEFECTO["alfa"], extras=tuple(e.HIPER_DEFECTO["extras"]))
     for p in todos:
         estado.actualizar(p["local"], p["visitante"], p["gl"], p["gv"], e.tiros_de(p))

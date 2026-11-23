@@ -10,22 +10,20 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import re
-import uuid
 from datetime import datetime
 
 from sqlalchemy.orm import Session
 
 from backend.api.core.config import settings
-from backend.api.models.agent_runtime import AgentMemory, AgentMessage, AgentRun, AgentSession, AgentTask, AgentToolInvocation
+from backend.api.models.agent_runtime import AgentMessage
 from backend.api.models.predicciones import PrediccionVarianteAgente
 from backend.api.services.agent_guard import LimiteExcedido, autorizacion_sports, estimar_tokens, registrar_tokens, tokens_disponibles
 from backend.api.services.agent_knowledge import recuperar_conocimiento, seleccionar_conocimiento, sincronizar_conocimiento_json  # noqa: F401  (re-export para router/bot)
 from backend.api.services.agent_intencion_conocimiento import consulta_conocimiento
 from backend.api.services.agent_learning import politicas_activas, tema_bloqueado
-from backend.api.services import agent_campeonato, agent_jerga, agent_modelo_equipo, agent_perfil, agent_guardia_chat, agent_ia_herramientas, agent_dialogo, agent_marcador, agent_privacidad, agent_seguimientos, agent_tools_extra
-from backend.api.services import agent_sesiones
-from backend.api.services.agent_sesiones import historial_reciente, resumen_para_retomar
+from backend.api.services import agent_campeonato, agent_jerga, agent_modelo_equipo, agent_perfil, agent_guardia_chat, agent_ia_herramientas, agent_dialogo, agent_marcador, agent_privacidad, agent_seguimientos
+from backend.api.services import agent_sesiones, ops_coordinador
+from backend.api.services.agent_sesiones import historial_reciente
 from backend.api.services.agent_runtime_memoria import _ahora, _contexto, _extraer_memoria_espontanea, _una_linea  # noqa: F401
 from backend.api.services.agent_runtime_partidos import _fecha_natural, _normalizar_fixture, _seleccionar_fixture, _similitud_equipo  # noqa: F401
 from backend.api.services.agent_runtime_prompts import (  # noqa: F401
@@ -39,24 +37,13 @@ from backend.api.services.agent_runtime_reglas import (  # noqa: F401
 from backend.api.services.agent_tools import consultar_capacidades_deportivas, ejecutar_herramienta_deportiva, resumir_prediccion
 from backend.api.services.ai_client import AnalisisIAError, generar_texto_ia_con_meta
 from backend.api.services.conocimiento_texto import linea_forma, oferta_perfiles
+from backend.api.services.agent_runtime_pasos import _Contexto, _Turno, _cerrar_turno, _eleccion_prediccion_pendiente, _herramientas_de_cuenta, _iniciar_turno, _sesion  # noqa: F401 — se reexponen (plan D, PEND-6)
 
 log = logging.getLogger("laplace.agent_runtime")
 KNOWLEDGE_TOOLS = ("knowledge.team_profile", "knowledge.league_profile", "knowledge.glossary")
 # Herramientas cuya respuesta es determinista: la IA nunca la reemplaza.
 RESPUESTAS_DETERMINISTAS = {"agent.campeonato", "agent.perfil", "agent.seguimiento", "agent.simulate_league", "agent.search_history", "sports.recent_results", "knowledge.compare_teams", "agent.security_refusal", "agent.admin_only", "agent.policy_block", "agent.prediction_choice", "knowledge.team_profile", "knowledge.league_profile", "knowledge.glossary",
                           "agent.resume", "agent.no_apuestas", "agent.sin_datos_jugadores", "agent.tabla_no_disponible"}
-
-
-def _sesion(db: Session, user_id: str, session_id: str | None, channel: str) -> AgentSession:
-    if session_id:
-        encontrada = db.get(AgentSession, session_id)
-        if encontrada and encontrada.user_id == user_id:
-            return encontrada
-    ahora = _ahora()
-    nueva = AgentSession(id=str(uuid.uuid4()), user_id=user_id, channel=channel, status="active", creado_en=ahora, actualizado_en=ahora)
-    db.add(nueva)
-    db.flush()
-    return nueva
 
 
 async def _respaldo_sin_bot(equipos: tuple[str, str], usar_ia: bool, es_admin: bool, motivo: str) -> dict:
@@ -81,41 +68,14 @@ async def _respaldo_sin_bot(equipos: tuple[str, str], usar_ia: bool, es_admin: b
             "resumen": None, "herramienta": "sports.predict", "solo_ia": False, "fallo": True}
 
 
-def _eleccion_prediccion_pendiente(db: Session, sesion: AgentSession, mensaje: str) -> str | None:
-    """Resuelve una elección breve tras una consulta `Equipo A vs Equipo B` ambigua."""
-    choice = _texto_normalizado(mensaje).strip().strip(".")
-    if choice not in {"bot", "prediccion bot", "ia", "solo ia", "prediccion ia", "prediccion solo ia"}:
-        return None
-    anterior = db.query(AgentMessage).filter(AgentMessage.session_id == sesion.id, AgentMessage.role == "user").order_by(AgentMessage.id.desc()).first()
-    partido = _partido_desde_mensaje(anterior.content) if anterior is not None else None
-    if partido is None:
-        return None
-    via = "solo IA" if "ia" in choice else "bot"
-    fecha = " mañana" if re.search(r"mañana|manana", anterior.content, re.I) else ""
-    return f"predicción {via} {partido[0]} vs {partido[1]}{fecha}"
-
-
 async def _buscar_partido(equipos: tuple[str, str], mensaje: str, es_admin: bool) -> dict:
     fixtures = await ejecutar_herramienta_deportiva("sports.list_fixtures", {"date": _fecha_natural(mensaje), "limit": 200}, es_admin=es_admin)
     return _normalizar_fixture(_seleccionar_fixture(fixtures.get("fixtures", []), equipos[0], equipos[1]) or {})
 
 
-async def procesar_mensaje(db: Session, user_id: str, mensaje: str, session_id: str | None, channel: str, usar_ia: bool, es_admin: bool, sports_authorization: str | None = None, incognito: bool = False) -> dict:
-    if not mensaje.strip():
-        raise ValueError("El mensaje no puede estar vacío")
-    incognito = incognito or agent_privacidad.en_incognito(user_id)
-    mensaje, _enmascarados = agent_privacidad.redactar(mensaje)  # MA-42: ni se guarda ni llega al proveedor de IA un secreto o dato personal
-    sesion = _sesion(db, user_id, session_id, channel)
-    ahora = _ahora()
-    # Resolver antes de persistir la respuesta breve. Así `anterior` es inequívocamente el
-    # partido que abrió la elección, sin depender del autoflush de SQLAlchemy.
-    mensaje_enrutado = _eleccion_prediccion_pendiente(db, sesion, mensaje) or agent_dialogo.seguimiento(db, sesion, mensaje) or mensaje  # MA-31: «¿y mañana?» hereda el último partido
-    mensaje_para_router = _normalizar_humano(mensaje_enrutado)
-    historial = historial_reciente(db, sesion.id)  # antes de guardar el mensaje actual: son solo los turnos previos
-    db.add(AgentMessage(session_id=sesion.id, user_id=user_id, role="user", content=mensaje, modo="entrada", creado_en=ahora))
-    if not incognito:
-        _extraer_memoria_espontanea(db, user_id, mensaje)
-    politicas = politicas_activas(db, user_id)
+def _enrutar_por_reglas(c: _Contexto):
+    """Primer enrutado del turno: política que bloquea, reglas, seguimientos, perfil o estado del sistema."""
+    db, user_id, mensaje_para_router, es_admin, incognito, politicas = c.db, c.user_id, c.mensaje_para_router, c.es_admin, c.incognito, c.politicas
     if tema_bloqueado(mensaje_para_router, politicas):
         respuesta, modo, herramienta = ("Esa consulta queda fuera de mi alcance según las políticas activas de Laplace.", "politica", "agent.policy_block")
     else:
@@ -129,18 +89,18 @@ async def procesar_mensaje(db: Session, user_id: str, mensaje: str, session_id: 
             perfil_dicho = agent_perfil.intentar(db, user_id, mensaje_para_router, incognito)  # MS-6: «estoy en Chile», «responde corto», «mi perfil»
             if perfil_dicho is not None:
                 respuesta, modo, herramienta = perfil_dicho, "reglas", "agent.perfil"
-    herramienta_inicial = herramienta
-    raw_ia: str | None = None
-    fallo_herramienta = False
-    ia_degradada = False
-    resumen_prediccion: dict | None = None
-    liga_consulta = ""
-    prediccion_solo_ia = herramienta == "agent.ai_prediction"
-    if prediccion_solo_ia and not usar_ia:
-        respuesta = "La predicción solo IA es experimental. Activa «Permitir IA en este turno» o pide «predicción bot Equipo A vs Equipo B» para usar el motor estadístico."
-        modo = "reglas"
-    elif prediccion_solo_ia:
-        respuesta = "Prepararé una hipótesis experimental solo IA. No sustituye el análisis estadístico del bot y quedará identificada como IA."
+            else:
+                estado_sistema = ops_coordinador.consulta_estado(db, es_admin, _texto_normalizado(mensaje_para_router))  # OP-8: «¿cómo va el sistema?» (solo administrador; sin IA)
+                if estado_sistema is not None:
+                    respuesta, modo, herramienta = estado_sistema, "reglas", "ops.estado"
+
+    return _Turno(respuesta=respuesta, modo=modo, herramienta=herramienta)
+
+
+async def _listado_de_ligas(c: _Contexto, t: _Turno):
+    """Ligas configuradas y ligas con partidos en una fecha."""
+    mensaje, es_admin = c.mensaje, c.es_admin
+    respuesta, herramienta, fallo_herramienta = t.respuesta, t.herramienta, t.fallo_herramienta
     if herramienta == "sports.list_leagues":
         try:
             resultado = await ejecutar_herramienta_deportiva(herramienta, {}, es_admin=es_admin)
@@ -170,7 +130,14 @@ async def procesar_mensaje(db: Session, user_id: str, mensaje: str, session_id: 
             log.exception("Fallo sports.list_playing_leagues")
             fallo_herramienta = True
             respuesta = "No pude consultar las ligas con actividad ahora; el bot deportivo sigue siendo opcional."
-    elif herramienta == "sports.list_fixtures":
+    t.respuesta, t.herramienta, t.fallo_herramienta = respuesta, herramienta, fallo_herramienta
+
+
+async def _listado_de_partidos(c: _Contexto, t: _Turno):
+    """Partidos de una fecha y Top Picks ya publicados."""
+    mensaje, mensaje_enrutado, es_admin = c.mensaje, c.mensaje_enrutado, c.es_admin
+    respuesta, herramienta, fallo_herramienta = t.respuesta, t.herramienta, t.fallo_herramienta
+    if herramienta == "sports.list_fixtures":
         try:
             resultado = await ejecutar_herramienta_deportiva(herramienta, {"date": _fecha_natural(mensaje)}, es_admin=es_admin)  # MS-7: «mañana», «el sábado» o «este finde» piden ESA fecha (antes siempre salía hoy)
             respuesta = f"Encontré {len(resultado.get('fixtures', []))} partidos para la fecha {resultado.get('date', 'solicitada')}. Puedes pedirme una liga, equipo o partido concreto."
@@ -192,7 +159,14 @@ async def procesar_mensaje(db: Session, user_id: str, mensaje: str, session_id: 
             log.exception("Fallo sports.list_top_picks")
             fallo_herramienta = True
             respuesta = "No pude consultar los Top Picks publicados ahora."
-    elif herramienta in {"sports.predict", "sports.get_odds"}:
+    t.respuesta, t.fallo_herramienta = respuesta, fallo_herramienta
+
+
+async def _herramienta_de_prediccion(c: _Contexto, t: _Turno):
+    """Pronóstico o cuotas de un partido concreto (con el respaldo del modelo si el bot no responde)."""
+    db, user_id, mensaje_enrutado, es_admin, usar_ia, sports_authorization = c.db, c.user_id, c.mensaje_enrutado, c.es_admin, c.usar_ia, c.sports_authorization
+    respuesta, herramienta, fallo_herramienta, resumen_prediccion, liga_consulta, prediccion_solo_ia = t.respuesta, t.herramienta, t.fallo_herramienta, t.resumen_prediccion, t.liga_consulta, t.prediccion_solo_ia
+    if herramienta in {"sports.predict", "sports.get_odds"}:
         equipos = _partido_desde_mensaje(mensaje_enrutado)
         if not equipos:
             respuesta = "Indícame el partido con el formato equipo local vs equipo visitante para poder analizarlo."
@@ -235,7 +209,14 @@ async def procesar_mensaje(db: Session, user_id: str, mensaje: str, session_id: 
                 else:
                     fallo_herramienta = True
                     respuesta = "No pude completar el análisis del partido; el bot deportivo sigue siendo opcional y no invento un resultado."
-    elif herramienta == "sports.route":
+    t.respuesta, t.herramienta, t.fallo_herramienta, t.resumen_prediccion, t.liga_consulta, t.prediccion_solo_ia = respuesta, herramienta, fallo_herramienta, resumen_prediccion, liga_consulta, prediccion_solo_ia
+
+
+async def _herramientas_de_conocimiento(c: _Contexto, t: _Turno):
+    """Capacidades del bot, conocimiento, campeonato, simulador e historial."""
+    db, user_id, mensaje_para_router, es_admin = c.db, c.user_id, c.mensaje_para_router, c.es_admin
+    respuesta, herramienta = t.respuesta, t.herramienta
+    if herramienta == "sports.route":
         sports = await consultar_capacidades_deportivas()
         if sports.get("available"):
             capabilities = sports.get("capabilities", {}).get("capabilities", ["fútbol"])
@@ -271,28 +252,29 @@ async def procesar_mensaje(db: Session, user_id: str, mensaje: str, session_id: 
         tema = agent_sesiones.tema_de_busqueda(_texto_normalizado(mensaje_para_router)) or ""
         hallado = agent_sesiones.buscar_en_historial(db, user_id, tema)
         respuesta = ("Esto es lo que encontré en tus conversaciones:\n" + "\n".join(f"• {h['cuando']} ({'tú' if h['rol'] == 'user' else 'yo'}): {h['texto']}" for h in hallado)) if hallado else f"No encontré nada sobre «{tema}» en tus conversaciones guardadas."
-    elif herramienta == "sports.recent_results":
-        equipo = agent_tools_extra.equipo_de_resultados(_texto_normalizado(mensaje_para_router)) or ""
-        respuesta = agent_tools_extra.resultados_recientes(db, equipo)["texto"]
-    elif herramienta == "knowledge.compare_teams":
-        par = agent_tools_extra.equipos_a_comparar(_texto_normalizado(mensaje_para_router))
-        respuesta = agent_tools_extra.comparar_perfiles(*par)["texto"] if par else "Dime los dos equipos: «compara el perfil de Boca y River»."
-    elif herramienta == "agent.resume":
-        respuesta = resumen_para_retomar(db, user_id, sesion.id, mensaje)
-    elif herramienta == "agent.tasks":
-        tareas = db.query(AgentTask).filter(AgentTask.user_id == user_id).order_by(AgentTask.creado_en.desc()).limit(5).all()
-        if tareas:
-            resumen = "; ".join(f"{item.kind}: {item.status}" for item in tareas)
-            respuesta = f"Tus últimas {len(tareas)} tareas: {resumen}."
-        else:
-            respuesta = "Todavía no tienes tareas persistidas. Puedes programar una desde la futura vista de tareas o pedir una acción compatible en el chat."
-    elif herramienta == "agent.memory":
-        recuerdos = db.query(AgentMemory).filter(AgentMemory.owner_id == user_id, AgentMemory.activo == 1, AgentMemory.sensibilidad == "normal").order_by(AgentMemory.actualizado_en.desc()).limit(5).all()
-        if recuerdos:
-            resumen = "; ".join(f"{item.topic_key}: {item.content[:80]}" for item in recuerdos)
-            respuesta = f"Tus recuerdos recientes: {resumen}."
-        else:
-            respuesta = "Aún no tengo recuerdos personales guardados para esta cuenta. Los recuerdos se guardan solo dentro de tu perfil."
+    t.respuesta, t.herramienta = respuesta, herramienta
+
+
+async def _ejecutar_herramienta(c: _Contexto, t: _Turno) -> None:
+    """Ejecuta la herramienta que eligió el enrutado (cada familia en su paso; lo que no coincide con ninguna no hace nada, igual que antes)."""
+    h = t.herramienta
+    if h in ("sports.list_leagues", "sports.list_playing_leagues"):
+        await _listado_de_ligas(c, t)
+    elif h in ("sports.list_fixtures", "sports.list_top_picks"):
+        await _listado_de_partidos(c, t)
+    elif h in {"sports.predict", "sports.get_odds"}:
+        await _herramienta_de_prediccion(c, t)
+    elif h == "sports.route" or h in KNOWLEDGE_TOOLS or h in ("agent.campeonato", "agent.simulate_league", "agent.search_history"):
+        await _herramientas_de_conocimiento(c, t)
+    else:
+        await _herramientas_de_cuenta(c, t)
+
+
+
+def _cuando_responde_la_ia(c: _Contexto, t: _Turno) -> tuple[bool, bool, bool, str]:
+    """Decide si la IA interviene en este turno (presupuesto, nivel de permisividad, alcance) y cuál es la respuesta verificada de partida."""
+    user_id, mensaje_enrutado, es_admin, usar_ia = c.user_id, c.mensaje_enrutado, c.es_admin, c.usar_ia
+    respuesta, herramienta, herramienta_inicial, fallo_herramienta, resumen_prediccion, prediccion_solo_ia = t.respuesta, t.herramienta, t.herramienta_inicial, t.fallo_herramienta, t.resumen_prediccion, t.prediccion_solo_ia
     # Las herramientas deportivas devuelven la fuente de verdad: la IA solo interviene (a) para
     # redactar una predicción sobre su JSON verificado o (b) en conversación libre. Ninguna otra
     # herramienta deportiva gasta una llamada al modelo cuyo resultado se descartaría.
@@ -305,6 +287,15 @@ async def procesar_mensaje(db: Session, user_id: str, mensaje: str, session_id: 
     chat_libre = resumen_prediccion is None and not (prediccion_solo_ia and _partido_desde_mensaje(mensaje_enrutado))
     if ia_aplica and chat_libre and settings.AGENT_PERMISIVIDAD == "estricto":  # MA-35: en modo estricto la IA no conversa libremente
         ia_aplica = False
+    t.respuesta = respuesta
+    return ia_aplica, chat_libre, es_herramienta_deportiva, respuesta_verificada
+
+
+async def _contestar_con_ia(c: _Contexto, t: _Turno, ia_aplica, chat_libre, es_herramienta_deportiva, respuesta_verificada):
+    """La IA redacta una predicción verificada, da una hipótesis experimental o conversa, con las guardas de cifras de cada caso."""
+    db, user_id, mensaje, mensaje_enrutado, es_admin, sesion, politicas, historial = c.db, c.user_id, c.mensaje, c.mensaje_enrutado, c.es_admin, c.sesion, c.politicas, c.historial
+    respuesta, modo, herramienta, ia_degradada, resumen_prediccion, liga_consulta, prediccion_solo_ia, raw_ia = t.respuesta, t.modo, t.herramienta, t.ia_degradada, t.resumen_prediccion, t.liga_consulta, t.prediccion_solo_ia, t.raw_ia
+    raw_ia: str | None = None
     if ia_aplica and (not es_herramienta_deportiva or resumen_prediccion is not None):
         equipos_ia = _partido_desde_mensaje(mensaje_enrutado) if prediccion_solo_ia else None
         if resumen_prediccion is not None:
@@ -357,25 +348,31 @@ async def procesar_mensaje(db: Session, user_id: str, mensaje: str, session_id: 
             ia_degradada = True
             respuesta = "La IA no está disponible ahora. Respondo con las reglas locales: " + respuesta
             modo = "reglas_fallback"
-    if herramienta_inicial:  # auditoría de cada herramienta pedida desde el chat o Telegram (MA-06)
-        ahora_audit = _ahora()
-        db.add(AgentToolInvocation(id=str(uuid.uuid4()), user_id=user_id, tool_name=herramienta_inicial[:100], status="failed" if fallo_herramienta else "succeeded",
-                                   input_json=json.dumps({"canal": channel, "sesion": sesion.id, "mensaje": mensaje[:200]}, ensure_ascii=False),
-                                   output_json=json.dumps({"modo": modo[:60]}, ensure_ascii=False), creado_en=ahora_audit, terminado_en=ahora_audit))
-    db.add(AgentMessage(session_id=sesion.id, user_id=user_id, role="assistant", content=respuesta, modo=modo[:32], herramienta=herramienta, creado_en=_ahora()))
-    run_id = str(uuid.uuid4())
-    estado = "failed" if fallo_herramienta else "partial" if ia_degradada else "succeeded"
-    db.add(AgentRun(id=run_id, session_id=sesion.id, user_id=user_id, status=estado, input_json=json.dumps({"message": mensaje, "routed_message": mensaje_enrutado, "usar_ia": usar_ia}), output_json=json.dumps({"mode": modo, "tool": herramienta, "raw_ia": raw_ia, "tool_failed": fallo_herramienta}, ensure_ascii=False), creado_en=ahora, terminado_en=_ahora()))
-    sesion.actualizado_en = _ahora()
-    if not sesion.title:
-        sesion.title = mensaje.strip()[:80]
-    if incognito:  # MA-41: no se guarda el CONTENIDO (mensajes, ejecución, sesión, memoria); la auditoría de la herramienta sí, sin texto ni sesión (revisión de seguridad 2026-11-11)
-        db.rollback()
-        if herramienta_inicial:
-            ahora_audit = _ahora()
-            db.add(AgentToolInvocation(id=str(uuid.uuid4()), user_id=user_id, tool_name=herramienta_inicial[:100], status="failed" if fallo_herramienta else "succeeded",
-                                       input_json=json.dumps({"canal": channel, "incognito": True}), output_json=json.dumps({"modo": modo[:60]}, ensure_ascii=False), creado_en=ahora_audit, terminado_en=ahora_audit))
-            db.commit()
-        return {"session_id": None, "run_id": None, "respuesta": respuesta, "modo": modo, "herramienta": herramienta, "incognito": True}
-    db.commit()
-    return {"session_id": sesion.id, "run_id": run_id, "respuesta": respuesta, "modo": modo, "herramienta": herramienta}
+    t.respuesta, t.modo, t.herramienta, t.ia_degradada, t.raw_ia = respuesta, modo, herramienta, ia_degradada, raw_ia
+
+
+
+async def procesar_mensaje(db: Session, user_id: str, mensaje: str, session_id: str | None, channel: str, usar_ia: bool, es_admin: bool, sports_authorization: str | None = None, incognito: bool = False) -> dict:
+    if not mensaje.strip():
+        raise ValueError("El mensaje no puede estar vacío")
+    incognito = incognito or agent_privacidad.en_incognito(user_id)
+    mensaje, _enmascarados = agent_privacidad.redactar(mensaje)  # MA-42: ni se guarda ni llega al proveedor de IA un secreto o dato personal
+    sesion = _sesion(db, user_id, session_id, channel)
+    ahora = _ahora()
+    # Resolver antes de persistir la respuesta breve. Así `anterior` es inequívocamente el
+    # partido que abrió la elección, sin depender del autoflush de SQLAlchemy.
+    mensaje_enrutado = _eleccion_prediccion_pendiente(db, sesion, mensaje) or agent_dialogo.seguimiento(db, sesion, mensaje) or mensaje  # MA-31: «¿y mañana?» hereda el último partido
+    mensaje_para_router = _normalizar_humano(mensaje_enrutado)
+    historial = historial_reciente(db, sesion.id)  # antes de guardar el mensaje actual: son solo los turnos previos
+    db.add(AgentMessage(session_id=sesion.id, user_id=user_id, role="user", content=mensaje, modo="entrada", creado_en=ahora))
+    if not incognito:
+        _extraer_memoria_espontanea(db, user_id, mensaje)
+    politicas = politicas_activas(db, user_id)
+    c = _Contexto(db=db, user_id=user_id, mensaje=mensaje, mensaje_enrutado=mensaje_enrutado, mensaje_para_router=mensaje_para_router, es_admin=es_admin, usar_ia=usar_ia,
+                  sports_authorization=sports_authorization, sesion=sesion, incognito=incognito, channel=channel, politicas=politicas, historial=historial, ahora=ahora)
+    t = _enrutar_por_reglas(c)
+    _iniciar_turno(c, t)
+    await _ejecutar_herramienta(c, t)
+    ia_aplica, chat_libre, es_herramienta_deportiva, respuesta_verificada = _cuando_responde_la_ia(c, t)
+    await _contestar_con_ia(c, t, ia_aplica, chat_libre, es_herramienta_deportiva, respuesta_verificada)
+    return _cerrar_turno(c, t)

@@ -3,16 +3,17 @@ import { Link } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { ApiError } from "@/lib/api";
 import { canalTelegram, urlCanalTelegram } from "@/lib/comunidad";
+import { Apariencia } from "@/components/Apariencia";
 
 // Perfil/Stats — a propósito NO muestra winrate/aciertos/fallos inventados: el contrato REST
 // web (frontend/src/lib/api/, mismo que consume esta PWA) no expone un endpoint de
 // estadísticas reales POR USUARIO — solo username/plan/device_id (`GET /api/v1/auth/me`). La
-// app nativa (app-android/) sí muestra esos números porque los pide a la acción "stats" del
+// app nativa (hoy archivada) sí muestra esos números porque los pide a la acción "stats" del
 // webhook `x-kairos-key`, un contrato distinto que esta ronda tiene prohibido reusar sin
 // revisar (no se expone `x-kairos-key` al browser — ver product-philosophy.md: mejor no
 // mostrar un número que no se puede respaldar con datos reales, que mostrar uno inventado).
 export function Perfil() {
-  const { username, plan, activarCodigo, cerrarSesion, cargando } = useAuth();
+  const { username, plan, rol, activarCodigo, cerrarSesion, cargando } = useAuth();
   const [codigo, setCodigo] = useState("");
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,10 +30,14 @@ export function Perfil() {
         </div>
         <Link
           to="/entrar"
-          className="w-full rounded-xl bg-accent py-3 text-center text-sm font-semibold text-white"
+          className="w-full rounded-xl bg-accent py-3 text-center text-sm font-semibold text-on-accent"
         >
           Entrar / Crear cuenta
         </Link>
+        <section className="panel w-full space-y-2 p-4 text-left" aria-labelledby="h-apariencia-0">
+          <h2 id="h-apariencia-0" className="text-sm font-semibold">Apariencia</h2>
+          <Apariencia enLinea />
+        </section>
       </div>
     );
   }
@@ -78,7 +83,7 @@ export function Perfil() {
         <button
           type="submit"
           disabled={cargando || codigo.trim().length < 6}
-          className="w-full rounded-xl bg-accent py-2.5 text-xs font-semibold text-white disabled:opacity-50"
+          className="w-full rounded-xl bg-accent py-2.5 text-xs font-semibold text-on-accent disabled:opacity-50"
         >
           {cargando ? "Activando…" : "Activar código"}
         </button>
@@ -111,7 +116,15 @@ export function Perfil() {
         <Link to="/historial" className="block rounded-xl border border-border bg-surface px-4 py-3.5 text-sm font-medium">Historial y precisión</Link>
         <Link to="/seguimientos" className="block rounded-xl border border-border bg-surface px-4 py-3.5 text-sm font-medium">Mis seguimientos</Link>
         <Link to="/estado" className="block rounded-xl border border-border bg-surface px-4 py-3.5 text-sm font-medium">Estado y transparencia</Link>
+        {rol === "admin" && (
+          <Link to="/sistema" className="block rounded-xl border border-border bg-surface px-4 py-3.5 text-sm font-medium">Sistema</Link>
+        )}
       </div>
+
+      <section className="panel space-y-2 p-4" aria-labelledby="h-apariencia">
+        <h2 id="h-apariencia" className="text-sm font-semibold">Apariencia</h2>
+        <Apariencia enLinea />
+      </section>
 
       <p className="text-center text-[11px] text-text-dim">
         Laplace es pronóstico deportivo — nunca casa de apuestas.

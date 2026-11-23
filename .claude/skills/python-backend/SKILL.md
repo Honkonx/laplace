@@ -1,6 +1,6 @@
 ---
 name: python-backend
-description: "Reglas de Python para el backend de Laplace (FastAPI, SQLAlchemy, SQLite/PostgreSQL). Activar al escribir o modificar código en backend/api/ o backend/scripts/: servicios, repositorios, modelos, migraciones, llamadas a fuentes externas, tests."
+description: Usar cuando se escribe o modifica código Python del backend de Laplace en backend/api/ o backend/scripts/, servicios, repositorios, modelos, migraciones, llamadas a fuentes externas, configuración con Settings y pruebas.
 allowed-tools: [Read, Write, Bash]
 ---
 
@@ -20,3 +20,23 @@ Python 3.13 con el entorno de `runtime/venv` (instalador portable) o `.venv_back
 
 ## Tests
 Un cambio de comportamiento lleva su test en el mismo cambio. Los tests no leen el `.env` real ni llaman a la red (`conftest.py` los aísla). Las referencias de `docs/backend/referencia/` se regeneran con `python backend/scripts/generar_referencia_docs.py`.
+
+## Antes de escribir: a qué skill ir según lo que se toque
+| Si el cambio toca… | Ir primero a |
+|---|---|
+| una tabla o columna | `laplace-migraciones-alembic` (migración real y prueba con `base_migrada`) |
+| una fuente externa | `laplace-fuentes-de-datos` y `fuentes-externas-con-cuota-y-licencia.md` |
+| una hora o una fecha | `laplace-horas-y-zonas` |
+| un trabajo programado o su vigilancia | `laplace-verificacion-automatica`, `laplace-coordinador-operativo` |
+| Telegram o el agente | `laplace-telegram-y-agente` |
+| límites por plan | `laplace-planes-y-limites` |
+| el motor de pronóstico | `modelo-laplace-evaluacion` y `evidencia-historica-antes-de-promover.md` (nivel 3: se pide aprobación) |
+
+## Errores que ya costaron (con su prueba)
+- `errors` dentro de un HTTP 200 leído como lista vacía: `cuerpo_api_football`, `test_api_football_errors_guardia.py`.
+- Un `SystemExit` que escapa de un trabajo programado y tumba el proceso: se captura en el borde del trabajo.
+- Una función accesoria que rompe el flujo central por una tabla ausente: `try/except` y `rollback`, probado con la tabla ausente.
+- Texto con barras invertidas escrito desde un `heredoc`: se usa Write o Edit y luego `python -m py_compile` (`escribir-con-herramienta-no-con-heredoc.md`).
+
+## Verificación mínima de cada cambio
+`python -m py_compile` de lo tocado, `ruff check` de lo tocado, las pruebas del tema con `--basetemp` nuevo en `.qa/`, y, si toca un flujo de usuario, un recorrido de punta a punta (`laplace-suite-y-pruebas`). Se informa lo que no se probó.

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { pedirPrediccion, type EventoPartido, type ResultadoPrediccion, ApiError } from "@/lib/api";
 import { ProbabilidadBar } from "./ProbabilidadBar";
 import { ConfianzaBadge } from "./ConfianzaBadge";
+import { GolesPorEquipo } from "./GolesPorEquipo";
 
 function horaChile(esd?: string | number): string {
   if (esd == null) return "";
@@ -58,8 +59,8 @@ export function PartidoCard({ evento, liga, fecha }: { evento: EventoPartido; li
     !consenso.pick_final.startsWith("Sin pronóstico") &&
     probs,
   );
-  const marcadorProbable =
-    resultado?.modulos?.historico?.marcador_probable ?? resultado?.modulos?.poisson?.marcador_probable;
+  // El marcador sale solo del modelo propio, como en la web: el del módulo Poisson, con pocos datos, daba 0-0 junto a un 63 % de victoria local (PEND-2, 2026-11-19).
+  const marcadorProbable = resultado?.modelo_laplace?.marcador_mas_probable;
 
   return (
     <button
@@ -75,7 +76,7 @@ export function PartidoCard({ evento, liga, fecha }: { evento: EventoPartido; li
           <p className="text-xs text-text-muted">{horaChile(evento.Esd)} hora Chile</p>
         </div>
         {!resultado && (
-          <span className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white">
+          <span className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-on-accent">
             {cargando ? "Calculando…" : "Predecir"}
           </span>
         )}
@@ -98,9 +99,7 @@ export function PartidoCard({ evento, liga, fecha }: { evento: EventoPartido; li
             </p>
             <ConfianzaBadge nivel={resultado.consenso.confianza_final} score={resultado.consenso.score_consenso} />
           </div>
-          {marcadorProbable && (
-            <p className="font-mono text-xs text-text-muted">Marcador probable: {marcadorProbable}</p>
-          )}
+          <GolesPorEquipo goles={resultado.modelo_laplace?.goles_por_equipo} local={local} visitante={visitante} marcador={marcadorProbable} />
         </div>
       )}
       {resultado && !tienePronostico && (

@@ -75,8 +75,40 @@ def evaluar() -> dict:
     return informe
 
 
+def cobertura_mensual(por_liga: dict, corte: int, alfa: float, por_liga_propia: bool, min_calibracion: int = MIN_CALIBRACION_LIGA) -> dict:
+    """Plan B, MD-7: recalibración MENSUAL sin ver el futuro. Para cada mes de los 12 de prueba, el umbral sale solo de los 365 días anteriores al mes: global
+    (todas las ligas) o de la liga con respaldo al global si la liga tiene menos de `min_calibracion` casos. Devuelve la cobertura de cada liga sobre todos sus
+    meses de prueba y la fracción de ligas con 150 o más partidos que quedan a menos de 5 puntos de la nominal."""
+    inicio_prueba = corte - VENTANA_DIAS
+    meses = [inicio_prueba + i * VENTANA_DIAS // 12 for i in range(13)]
+    dentro: dict[str, int] = {}
+    total: dict[str, int] = {}
+    for m0, m1 in zip(meses[:-1], meses[1:]):
+        desde = m0 - VENTANA_DIAS
+        calib = {l: [conformal.puntuacion(p, r) for d, p, r in v if desde <= d < m0] for l, v in por_liga.items()}
+        q_global = conformal.umbral([s for ss in calib.values() for s in ss], alfa)
+        for l, v in por_liga.items():
+            q = conformal.umbral(calib[l], alfa) if por_liga_propia and len(calib[l]) >= min_calibracion else q_global
+            casos = [(p, r) for d, p, r in v if m0 <= d < m1]
+            dentro[l] = dentro.get(l, 0) + sum(1 for p, r in casos if r in conformal.conjunto(p, q))
+            total[l] = total.get(l, 0) + len(casos)
+    grandes = {l: dentro[l] / total[l] for l in total if total[l] >= 150}
+    cumplen = [l for l, c in grandes.items() if c >= 1 - alfa - 0.05]
+    return {"ligas_grandes": len(grandes), "ligas_que_cumplen": len(cumplen),
+            "fraccion_que_cumple": round(len(cumplen) / len(grandes), 4) if grandes else None,
+            "peor_liga": min(((round(c, 4), l) for l, c in grandes.items()), default=None),
+            "cobertura_total": round(sum(dentro.values()) / max(sum(total.values()), 1), 4)}
+
+
+def evaluar_mensual() -> dict:
+    por_liga, corte = predicciones_por_liga()
+    return {f"alfa_{alfa}": {"nominal": round(1 - alfa, 2), "global_mensual": cobertura_mensual(por_liga, corte, alfa, False),
+                             "por_liga_mensual_con_respaldo": cobertura_mensual(por_liga, corte, alfa, True)} for alfa in ALFAS}
+
+
 if __name__ == "__main__":
     r = evaluar()
+    r["mensual"] = evaluar_mensual()
     SALIDA.parent.mkdir(parents=True, exist_ok=True)
     SALIDA.write_text(json.dumps(r, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(r, indent=2, ensure_ascii=False))

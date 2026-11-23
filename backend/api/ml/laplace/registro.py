@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -89,11 +90,24 @@ def registrar_modelo(db: Session, nombre: str, version: str, artefacto: dict, en
     return modelo.id
 
 
+def _resolver_artefacto(ruta: str | None) -> Path | None:
+    """El artefacto se registró con la ruta ABSOLUTA de la máquina donde se entrenó (una ruta de Windows con unidad y carpetas): en otra máquina esa ruta no existe y el modelo propio dejaba de encontrarse (el sistema caía en silencio
+    al respaldo Dixon-Coles). Si la ruta guardada no existe, se busca el archivo por nombre en la carpeta de artefactos; la huella SHA-256 sigue decidiendo si es el mismo archivo (hallado en la prueba en WSL)."""
+    if not ruta:
+        return None
+    directa = Path(ruta)
+    if directa.is_file():
+        return directa
+    local = RUTA_ARTEFACTOS / re.split(r"[\\/]", ruta)[-1]
+    return local if local.is_file() else None
+
+
 def cargar_artefacto(modelo: MlModelo) -> dict | None:
     """Lee el artefacto y verifica su SHA-256; si falta o no coincide devuelve None (el servicio degrada, no explota)."""
-    if not modelo.artefacto_ruta or not Path(modelo.artefacto_ruta).is_file():
+    archivo = _resolver_artefacto(modelo.artefacto_ruta)
+    if archivo is None:
         return None
-    contenido = Path(modelo.artefacto_ruta).read_text(encoding="utf-8")
+    contenido = archivo.read_text(encoding="utf-8")
     if hashlib.sha256(contenido.encode()).hexdigest() != modelo.artefacto_sha256:
         return None
     return json.loads(contenido)
@@ -170,13 +184,32 @@ def cargar_vigente_archivo() -> tuple[dict | None, dict | None]:
         if _cache_puntero.get("marca") == marca:
             return _cache_puntero["valor"]
         info = json.loads(puntero.read_text(encoding="utf-8"))
-        contenido = Path(info["ruta"]).read_text(encoding="utf-8")
+        archivo = _resolver_artefacto(info["ruta"])
+        if archivo is None:
+            raise OSError("artefacto vigente no encontrado")
+        contenido = archivo.read_text(encoding="utf-8")
         valor = (info, json.loads(contenido)) if hashlib.sha256(contenido.encode()).hexdigest() == info["sha256"] else (None, None)
     except (OSError, ValueError, KeyError):
         valor, marca = (None, None), None
     if marca:
         _cache_puntero.update(marca=marca, valor=valor)
     return valor
+
+
+def adoptar_vigente_del_puntero(db: Session) -> dict:
+    """Registra en `ml_modelos` el modelo que el puntero en disco declara vigente, con su mismo id, si la base no lo tiene (una base nueva en otra máquina). Idempotente; no salta la compuerta de promoción:
+    el puntero solo existe porque ese modelo ya se promovió donde se entrenó. Devuelve {estado: adoptado | ya_estaba | sin_puntero, id}."""
+    info, artefacto = cargar_vigente_archivo()
+    if not info or artefacto is None:
+        return {"estado": "sin_puntero", "id": None}
+    existente = db.get(MlModelo, info["id"]) or db.scalars(select(MlModelo).where(MlModelo.nombre == info["nombre"], MlModelo.version == info["version"])).first()
+    if existente is not None:
+        return {"estado": "ya_estaba", "id": existente.id}
+    archivo = _resolver_artefacto(info["ruta"])
+    db.add(MlModelo(id=info["id"], nombre=info["nombre"], version=info["version"], familia=artefacto.get("familia", "?"), tarea="1x2+goles", artefacto_ruta=str(archivo),
+                    artefacto_sha256=info["sha256"], estado="activo", promovido_por="adoptado del puntero vigente.json", creado_en=_ahora()))
+    db.commit()
+    return {"estado": "adoptado", "id": info["id"]}
 
 
 def _mismo_equipo(a: str | None, b: str | None) -> bool:

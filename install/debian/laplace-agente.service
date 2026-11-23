@@ -1,0 +1,22 @@
+# Plantilla de la unidad del agente de chat de Laplace. Los marcadores @…@ los rellena `instalar_servicios.sh`.
+[Unit]
+Description=Laplace: agente de chat
+Documentation=file://@RAIZ@/docs/deploy/DEBIAN.md
+After=network-online.target laplace-backend.service
+Wants=network-online.target
+PartOf=laplace.target
+
+[Service]
+Type=simple
+WorkingDirectory=@RAIZ@
+EnvironmentFile=-@ENTORNO@
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@RAIZ@/runtime/venv/bin/python -m uvicorn backend.api.agent_main:app --host 127.0.0.1 --port 9100
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+SyslogIdentifier=laplace-agente
+@ENDURECIMIENTO@
+
+[Install]
+WantedBy=@OBJETIVO@

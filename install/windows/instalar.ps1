@@ -7,6 +7,7 @@ Instalador de Laplace para Windows: detecta, descarga, instala y configura todo 
   instalar.bat -Reconfigurar         al final abre directamente configurar (cambiar claves); no toca los secretos propios
   instalar.bat -ConNode              instala también Node + pnpm propios y recompila la web (desarrollo)
   instalar.bat -ConML                instala numpy/scipy/scikit-learn (reajuste semanal del modelo y evaluaciones)
+  instalar.bat -ConPruebas           instala pytest, pytest-xdist, ruff y hypothesis (la suite: pytest backend/tests -n 6)
   instalar.bat -Rehacer              borra y recrea el entorno de Python (runtime\venv)
 
 Todo vive dentro de esta carpeta (runtime\). Cada descarga se verifica contra una huella SHA-256 fijada en install\runtime-pins.json
@@ -17,6 +18,7 @@ param(
     [switch]$Reconfigurar,
     [switch]$ConNode,
     [switch]$ConML,
+    [switch]$ConPruebas,
     [switch]$Rehacer
 )
 
@@ -118,6 +120,7 @@ Ok "entorno: $Venv ($(& $PythonVenv --version))"
 Paso 'Dependencias de Python'
 $requisitos = @('-r', 'backend\requirements.txt')
 if ($ConML) { $requisitos += @('-r', 'backend\requirements-ml.txt') }
+if ($ConPruebas) { $requisitos += @('-r', 'backend\requirements-dev.txt') }
 & $uv pip install --python $PythonVenv @requisitos
 if ($LASTEXITCODE -ne 0) { Fallo 'Falló la instalación de dependencias' }
 Ok 'dependencias instaladas'

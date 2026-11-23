@@ -32,3 +32,6 @@ Las únicas acciones válidas sobre un secreto ya guardado son:
 The Odds API / api-football / BSD API — todas viven en `.env`, nunca hardcodeadas (ya es regla
 en AGENTS.md §3.16), y nunca deberían aparecer en una respuesta JSON al cliente ni en un log
 persistente.
+
+## Ningún secreto en una cadena de comando (kit universal, 2026-11-17)
+Un secreto escrito dentro de un comando queda en el historial y en los listados de procesos. Se pasa por variable de entorno o por un archivo con permisos acotados, nunca como argumento. Tampoco se deja en el entorno donde corre código generado por el modelo.

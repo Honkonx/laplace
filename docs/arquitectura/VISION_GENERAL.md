@@ -1,6 +1,6 @@
 # Visión general de la arquitectura
 
-Cómo encajan las piezas: procesos, carpetas, datos y autenticación. El estado actual del pronóstico y del agente está en [`ESTADO_ACTUAL_BOT_AGENTE_Y_EVALUACION.md`](ESTADO_ACTUAL_BOT_AGENTE_Y_EVALUACION.md); el contrato con la app, en [`APP_BACKEND_BRIDGE.md`](APP_BACKEND_BRIDGE.md).
+Cómo encajan las piezas: procesos, carpetas, datos y autenticación. El estado actual del pronóstico y del agente está en [`ESTADO_ACTUAL_BOT_AGENTE_Y_EVALUACION.md`](ESTADO_ACTUAL_BOT_AGENTE_Y_EVALUACION.md).
 
 ## Procesos y puertos
 | Proceso | Puerto | Contiene |
@@ -35,5 +35,5 @@ Cron, función y propósito de cada trabajo (hora de Chile): [`../backend/refere
 ## Autenticación
 - **Web y PWA:** JWT (`Authorization: Bearer`); el código del navegador nunca envía `x-kairos-key`.
 - **Nombres heredados:** el proyecto nació con el nombre «Kairos» y cuatro nombres de la interfaz entre piezas lo conservan por compatibilidad: la variable `KAIROS_AUTH_SECRET`, la cabecera `x-kairos-key`, la variable `VITE_KAIROS_BACKEND_URL` y la ruta `/webhook/kairos-app`. Cambiarlos rompe los `.env` y las apps ya compiladas, por eso no se renombran sin una migración; el resto del código usa «Laplace».
-- **App Android:** cabecera `x-kairos-key` con el secreto compartido `KAIROS_AUTH_SECRET`, que se inyecta al compilar y no está en el repositorio.
+- **Secreto heredado `KAIROS_AUTH_SECRET`** (cabecera `x-kairos-key`): ninguna ruta viva lo exige; solo lo validan el chequeo de secretos y `laplace doctor`.
 - Las rutas de administración exigen rol `admin`.

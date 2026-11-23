@@ -11,6 +11,8 @@ una pieza está caída: cerrado -> (3 fallos en 60 s) -> abierto 30 s -> semiabi
 
 from __future__ import annotations
 
+import logging
+
 import asyncio
 import re
 import time
@@ -18,6 +20,8 @@ from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable
+
+log = logging.getLogger("laplace.agent_piezas")
 
 TIPOS_PIEZA = ("bot", "modelo", "ia", "laboratorio", "conocimiento")
 
@@ -250,6 +254,7 @@ class RegistroPiezas:
                 }
             )
         except Exception:  # noqa: BLE001 - una alerta rota no debe frenar al agente
+            logging.getLogger(__name__).warning("no se pudo registrar la alerta de una pieza", exc_info=True)
             pass
 
     def resumen(self) -> list[dict]:
@@ -285,6 +290,7 @@ class RegistroPiezas:
             self.fallo(pieza.nombre, "comprobación sin respuesta a tiempo")
             return
         except Exception as exc:  # noqa: BLE001 - una pieza no rompe a las demás
+            log.warning("_comprobar_una: error ignorado a propósito (el flujo sigue)", exc_info=True)
             self.fallo(pieza.nombre, f"{type(exc).__name__}: {exc}")
             return
         sana, motivo = _interpretar_salud(resultado)
@@ -323,6 +329,7 @@ async def ejecutar_con_breaker(
         registro.fallo(nombre, "plazo agotado")
         return {"ok": False, "motivo": "plazo agotado", "pieza": nombre}
     except Exception as exc:  # noqa: BLE001
+        log.warning("ejecutar_con_breaker: error ignorado a propósito (el flujo sigue)", exc_info=True)
         motivo = limpiar_motivo(f"{type(exc).__name__}: {exc}")
         registro.fallo(nombre, motivo)
         return {"ok": False, "motivo": motivo, "pieza": nombre}

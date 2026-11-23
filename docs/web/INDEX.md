@@ -11,3 +11,5 @@ Ambas tienen su propio `manifest.json`, `sw.js` y registro del service worker (`
 Comandos (solo `pnpm`): `pnpm install --frozen-lockfile`, `pnpm dev`, `pnpm lint`, `pnpm test`, `pnpm build` (y `pnpm exec tsc -b`). El cliente HTTP de la web está dividido por área en `frontend/src/lib/api/` (`cliente`, `auth`, `partidos`, `prediccion`, `admin`, `agente`). El logo está en `art/logo.png` (lo muestra el README) y los íconos, favicons e ícono maskable de ambas apps en `icons/` de cada `public/`. Rutas que consumen: [`../backend/referencia/API.md`](../backend/referencia/API.md).
 
 | [`PARIDAD_WEB_PWA.md`](PARIDAD_WEB_PWA.md) | Qué es igual entre la web y la PWA y qué brecha queda |
+| [`APARIENCIA.md`](APARIENCIA.md) | Los dos estilos (Atardecer y Boletín), los dos modos y cómo añadir una paleta |
+| [`FRONTEND.md`](FRONTEND.md) | El frontend (la web y su dashboard de administración): armazón, pantallas, de dónde salen sus datos y qué falta frente al boceto |

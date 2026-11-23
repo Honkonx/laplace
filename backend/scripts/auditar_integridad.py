@@ -3,7 +3,7 @@
   python backend/scripts/auditar_integridad.py            tabla con huérfanos por relación
   python backend/scripts/auditar_integridad.py --estricto  sale con 1 si hay algún huérfano
 
-Por qué no hay claves foráneas: la auditoría del 2026-09-10 (`docs/archive/auditorias/`) encontró relaciones 100 % huérfanas en datos de prueba y un `match_id` que no es único por sí solo
+Por qué no hay claves foráneas: una auditoría anterior encontró relaciones 100 % huérfanas en datos de prueba y un `match_id` que no es único por sí solo
 en `partidos_dia`; añadirlas exige antes decidir qué hacer con esos datos. Este script mide la deuda sin tocar nada (abre SQLite con `mode=ro`). Solo SQLite.
 """
 from __future__ import annotations
@@ -64,7 +64,8 @@ def resumen(filas: list[dict]) -> str:
     con = [f for f in filas if f["huerfanos"] and not f.get("informativa")]
     if not con:
         return f"{len(filas)} relaciones lógicas sin huérfanos reales"
-    return "huérfanos en " + "; ".join(f"{f['relacion']}: {f['huerfanos']}/{f['con_valor']}" for f in con[:3]) + (" …" if len(con) > 3 else "")
+    pista = " — registra el modelo con: python backend/scripts/modelo_laplace.py adoptar" if any(f["relacion"].startswith("ml_predicciones.modelo_id") for f in con) else ""
+    return "huérfanos en " + "; ".join(f"{f['relacion']}: {f['huerfanos']}/{f['con_valor']}" for f in con[:3]) + (" …" if len(con) > 3 else "") + pista
 
 
 def _ruta_de_la_base() -> Path | None:

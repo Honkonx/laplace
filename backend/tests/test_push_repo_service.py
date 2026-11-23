@@ -6,13 +6,11 @@ keys estén vacías, para no golpear la API real de Expo por accidente durante `
 """
 from __future__ import annotations
 
-import asyncio
 
 import httpx
 
 from backend.api.db import push_repo
 from backend.api.models.jobs import Job
-from backend.api.services import push_service
 
 
 def test_guardar_y_leer_push_token(db_session):
@@ -56,68 +54,6 @@ def _mock_client(handler) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
 
-def test_enviar_push_batch_exito():
-    def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url == httpx.URL(push_service.EXPO_PUSH_URL)
-        return httpx.Response(200, json={"data": [{"status": "ok"}]})
-
-    async def _run():
-        async with _mock_client(handler) as client:
-            return await push_service.enviar_push(client, "ExponentPushToken[x]", "Título", "Cuerpo")
-
-    assert asyncio.run(_run()) is True
 
 
-def test_enviar_push_batch_error_ticket():
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"data": [{"status": "error", "message": "DeviceNotRegistered"}]})
 
-    async def _run():
-        async with _mock_client(handler) as client:
-            return await push_service._enviar_batch(client, ["tok1"], "T", "B")
-
-    resultado = asyncio.run(_run())
-    assert resultado == {"enviados": 0, "fallos": 1, "detalle": [{"status": "error", "message": "DeviceNotRegistered"}]}
-
-
-def test_enviar_push_sin_tokens_no_hace_request():
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise AssertionError("no debería llamar a Expo sin tokens")
-
-    async def _run():
-        async with _mock_client(handler) as client:
-            return await push_service._enviar_batch(client, [], "T", "B")
-
-    assert asyncio.run(_run()) == {"enviados": 0, "fallos": 0, "error": "sin_tokens"}
-
-
-def test_enviar_push_a_device_lee_tokens_de_bd(db_session):
-    push_repo.guardar_push_token(db_session, "dev1", "tokA")
-
-    llamados = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        llamados.append(request)
-        return httpx.Response(200, json={"data": [{"status": "ok"}]})
-
-    async def _run():
-        async with _mock_client(handler) as client:
-            return await push_service.enviar_push_a_device(client, db_session, "dev1", "T", "B")
-
-    resultado = asyncio.run(_run())
-    assert resultado["enviados"] == 1
-    assert len(llamados) == 1
-
-
-def test_enviar_push_broadcast_cuenta_enviados(db_session):
-    push_repo.guardar_push_token(db_session, "dev1", "t1")
-    push_repo.guardar_push_token(db_session, "dev2", "t2")
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"data": [{"status": "ok"}, {"status": "error"}]})
-
-    async def _run():
-        async with _mock_client(handler) as client:
-            return await push_service.enviar_push_broadcast(client, db_session, "T", "B")
-
-    assert asyncio.run(_run()) == 1

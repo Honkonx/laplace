@@ -1,79 +1,13 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Sora:wght@400;600;700;800&family=Manrope:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap");
 @import "tailwindcss";
+@import "./apariencia.css";
 
 /* Sistema de diseño de la web de Laplace.
-   - Los valores viven en variables CSS (`--t-*`) por tema; Tailwind los expone como utilidades
-     (`bg-surface`, `text-text-muted`, `border-border`…) a través de `@theme inline`, así que
-     las páginas existentes (admin, simulador) cambian de tema sin tocarse.
-   - Tema: sigue `prefers-color-scheme`; `data-theme="light|dark"` en <html> lo fuerza
-     (selector manual en components/ThemeToggle.tsx).
-   - Contraste medido contra AA (4.5:1 texto normal) en ambos temas; el color nunca es el único
-     portador de significado (siempre hay texto o número al lado). */
-
-:root {
-  color-scheme: light;
-  --t-bg: #f4f5f3;
-  --t-surface: #ffffff;
-  --t-surface-light: #eceeec;
-  --t-surface-hover: #e2e6e3;
-  --t-border: #cfd5d1;
-  --t-text: #14201b;
-  --t-text-muted: #4a5953;
-  --t-text-dim: #5d6b65;
-  --t-accent: #16664a;
-  --t-on-accent: #ffffff;
-  --t-alta: #13763f;
-  --t-media: #915400;
-  --t-baja: #b42318;
-  --t-local: #16664a;
-  --t-draw: #8d9893;
-  --t-away: #2b3631;
-  --t-focus: #16664a;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --t-bg: #0e1311;
-    --t-surface: #151c19;
-    --t-surface-light: #1d2622;
-    --t-surface-hover: #26322d;
-    --t-border: #2d3a35;
-    --t-text: #e8eeea;
-    --t-text-muted: #a5b2ac;
-    --t-text-dim: #8c9993;
-    --t-accent: #46b784;
-    --t-on-accent: #07140e;
-    --t-alta: #55c68f;
-    --t-media: #e2a73c;
-    --t-baja: #f0796b;
-    --t-local: #46b784;
-    --t-draw: #66726d;
-    --t-away: #d9e0dc;
-    --t-focus: #6fd0a3;
-  }
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --t-bg: #0e1311;
-  --t-surface: #151c19;
-  --t-surface-light: #1d2622;
-  --t-surface-hover: #26322d;
-  --t-border: #2d3a35;
-  --t-text: #e8eeea;
-  --t-text-muted: #a5b2ac;
-  --t-text-dim: #8c9993;
-  --t-accent: #46b784;
-  --t-on-accent: #07140e;
-  --t-alta: #55c68f;
-  --t-media: #e2a73c;
-  --t-baja: #f0796b;
-  --t-local: #46b784;
-  --t-draw: #66726d;
-  --t-away: #d9e0dc;
-  --t-focus: #6fd0a3;
-}
+   - Dos estilos (Atardecer y Boletín) × dos modos (claro y oscuro): las cuatro paletas y los efectos viven en apariencia.css
+     (las elige lib/tema.ts y las cambia components/Apariencia.tsx); aquí solo se exponen como utilidades de Tailwind.
+   - Tailwind expone los valores (`bg-surface`, `text-text-muted`, `border-border`…) a través de `@theme inline`, así que
+     todas las páginas cambian de apariencia sin tocarse.
+   - Contraste medido contra AA en las cuatro paletas; el color nunca es el único portador de significado. */
 
 @theme inline {
   --color-bg: var(--t-bg);
@@ -92,10 +26,13 @@
   --color-local: var(--t-local);
   --color-draw: var(--t-draw);
   --color-away: var(--t-away);
+  --color-accent-2: var(--t-accent-2);
+  --color-cyan: var(--t-away);
+  --color-accent-glow: color-mix(in srgb, var(--t-accent) 25%, transparent);
 
-  --font-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+  --font-display: var(--t-font-display);
+  --font-body: var(--t-font-body);
+  --font-mono: var(--t-font-mono);
 }
 
 :root {
@@ -103,14 +40,6 @@
   --tabbar-h: 3.5rem;
 }
 
-body {
-  background-color: var(--t-bg);
-  color: var(--t-text);
-  font-family: var(--font-body);
-  font-size: 15px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
 
 h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
 

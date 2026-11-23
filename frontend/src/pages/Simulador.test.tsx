@@ -55,3 +55,37 @@ describe("Simulador", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/planes pro y max/));
   });
 });
+
+describe("Temporadas: la tabla de puntos de la liga", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const TABLA = { ok: true, slug: "premier", nombre: "Premier League", codigo: "E0", temporada: "2026/2027", datos_hasta: "2026-11-08", partidos_jugados: 100, partidos_pendientes: 280,
+    tabla: [{ posicion: 1, equipo: "Arsenal", pj: 10, pts: 27, gf: 15, gc: 5, dg: 10 }, { posicion: 2, equipo: "Brighton", pj: 10, pts: 22, gf: 26, gc: 7, dg: 19 }] };
+
+  it("muestra los puntos de cada equipo con un enlace a la tabla completa", async () => {
+    vi.stubGlobal("fetch", vi.fn((url: string) => (String(url).endsWith("/api/v1/simulador") ? respuesta(LIGAS) : respuesta(TABLA))));
+    render(<MemoryRouter><Simulador /></MemoryRouter>);
+    expect(await screen.findByText("Arsenal")).toBeTruthy();
+    expect(screen.getByText("27")).toBeTruthy();
+    expect(screen.getByText(/Así va la temporada 2026\/2027/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Ver la tabla completa/ }).getAttribute("href")).toBe("/liga/premier");
+  });
+
+  it("si la liga no tiene tabla propia, dice por qué y no inventa barras", async () => {
+    vi.stubGlobal("fetch", vi.fn((url: string) => (String(url).endsWith("/api/v1/simulador") ? respuesta(LIGAS) : respuesta({ ok: false, slug: "premier", nombre: "Premier League", razon: "La liga aún no tiene datos de todos sus equipos." }))));
+    render(<MemoryRouter><Simulador /></MemoryRouter>);
+    expect(await screen.findByText(/aún no tiene datos de todos sus equipos/)).toBeTruthy();
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  it("con varias temporadas el panel de puntos ofrece el selector y muestra «Así terminó» en una ya jugada", async () => {
+    const actual = { ...TABLA, temporadas: ["2026/2027", "2025/2026"] };
+    const pasada = { ...TABLA, temporada: "2025/2026", completa: true, partidos_pendientes: 0, temporadas: ["2026/2027", "2025/2026"], tabla: [{ posicion: 1, equipo: "Liverpool", pj: 38, pts: 84, gf: 86, gc: 41, dg: 45 }] };
+    vi.stubGlobal("fetch", vi.fn((url: string) => (String(url).endsWith("/api/v1/simulador") ? respuesta(LIGAS) : respuesta(String(url).includes("temporada=2025") ? pasada : actual))));
+    render(<MemoryRouter><Simulador /></MemoryRouter>);
+    const selector = await screen.findByRole("combobox", { name: "Temporada" });
+    await userEvent.selectOptions(selector, "2025/2026");
+    expect(await screen.findByText(/Así terminó la temporada 2025\/2026/)).toBeTruthy();
+    expect(screen.getByText("Liverpool")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Ver la tabla completa/ }).getAttribute("href")).toBe("/liga/premier?temporada=2025%2F2026");
+  });
+});

@@ -37,12 +37,12 @@ node_modules/
 Thumbs.db
 
 # Android
-app-android/.gradle/
-app-android/.gradle-home/
+__archivado/app-android/.gradle/
+__archivado/app-android/.gradle-home/
 tools/go-runtime-benchmark/*.exe
-app-android/.kotlin/
-app-android/app/build/
-app-android/local.properties
+__archivado/app-android/.kotlin/
+__archivado/app-android/app/build/
+__archivado/app-android/local.properties
 *.apk
 *.aab
 *.jks
@@ -52,14 +52,15 @@ app-android/local.properties
 coverage/
 
 # n8n
-n8n_data/
+/n8n_data/
 
 # Logs
 *.log
 
-# Temporary
+# Temporary (las carpetas solo de la raiz van ancladas con barra inicial; dist/, build/, coverage/ y node_modules/
+# quedan sueltas a proposito: existen en varios niveles, ver .memory/decisiones.md 2026-11-17)
 /tmp/
-backups/
+/backups/
 
 # Salidas scratch de scripts de verificación empírica (backend/scripts/verificar_*.py) —
 # regenerables corriendo el script contra el backend real, no son fuente de verdad de nada.
@@ -96,8 +97,12 @@ backend/data/datos/api-football/raw/
 backend/data/datos/football-data-org/raw/
 
 # Instalación portable (2026-11-09): runtimes descargados y paquetes generados
-runtime/
-dist-portable/
+/runtime/
+/dist-portable/
+
+# Sandbox (2026-11-21): lo que genera (datos importados, modelos, informes) no se versiona ni se publica; solo el comando, las plantillas y la documentación
+/sandbox/salidas/
+/sandbox/datos/
 
 # Modelos entrenados del modelo Laplace (datos derivados: no se versionan ni se publican)
 backend/api/ml/artefactos/laplace/

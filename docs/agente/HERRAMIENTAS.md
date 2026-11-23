@@ -11,6 +11,7 @@ El agente invoca al bot deportivo mediante herramientas con timeout, permisos, c
 | `sports.predict` | lectura | Análisis estadístico completo de un partido |
 | `sports.get_odds` | lectura | Cuotas disponibles en los datos del partido |
 | `knowledge.team_profile` | lectura | Perfil de un equipo calculado del histórico |
+| `sandbox.liga` | lectura | Tabla, perfil de equipo o pronóstico de una liga **inventada** del sandbox, para probar conversaciones sin datos reales. Solo existe si `SANDBOX_LIGA_CSV` apunta a un archivo creado con `sandbox/laplace_sandbox.py inventar`; rechaza datos reales y todo lo que devuelve va rotulado como ejemplo |
 | `knowledge.league_profile` | lectura | Tasas base, cobertura y frescura de una liga |
 | `knowledge.glossary` | lectura | Definición de un término o pregunta frecuente |
 | `sports.results` | admin + confirmación | Verifica resultados pendientes |

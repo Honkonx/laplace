@@ -133,7 +133,7 @@ def test_job_desactivado_no_ejecuta_ni_registra(monkeypatch):
 
 
 def test_el_lifespan_agenda_el_job_el_domingo_de_madrugada():
-    fuente = inspect.getsource(main.lifespan)
+    fuente = inspect.getsource(main._registrar_trabajos)
     assert 'id="reajuste_modelos"' in fuente
     linea = next(ln for ln in fuente.splitlines() if 'id="reajuste_modelos"' in ln)
     assert "_job_reajustar_modelos" in linea and 'day_of_week="sun"' in linea and "hour=3" in linea and "TZ_CHILE" in linea

@@ -47,17 +47,21 @@ async def _lock_para_fecha(fecha_raw: str) -> asyncio.Lock:
         return lock
 
 
-async def obtener_fixtures_cascada(db, client: httpx.AsyncClient, fecha_raw: str) -> tuple[list[dict], str]:
+async def obtener_fixtures_cascada(db, client: httpx.AsyncClient, fecha_raw: str, solo_cache: bool = False) -> tuple[list[dict], str]:
     """Cascada BD → LiveScore6 → BSD → api-football. Devuelve (stages, nombre_fuente) —
     la primera fuente que responda con datos gana, igual que gateway_unificado.py.
 
     Single-flight por fecha: si la BD no tiene caché, se toma el lock de esa fecha antes de
     llamar a las fuentes de red. Un segundo caller que pida la misma fecha mientras el primero
     sigue en la cascada espera en el lock — al entrar, vuelve a leer la BD (que el primero ya
-    dejó escrita, ver `guardar_stages_en_cache` más abajo) en vez de repetir la cascada."""
+    dejó escrita, ver `guardar_stages_en_cache` más abajo) en vez de repetir la cascada.
+
+    `solo_cache=True` (fechas fuera de la ventana de los routers públicos) no sale nunca a las fuentes de red: devuelve lo que haya en la caché o una lista vacía."""
     stages = _bd_stages(db, fecha_raw)
     if stages:
         return stages, "bd"
+    if solo_cache:
+        return [], "bd"
 
     lock = await _lock_para_fecha(fecha_raw)
     async with lock:

@@ -39,8 +39,57 @@ def _registrar_prediccion_del_modelo(db: Session, salida: dict, partido_id: str,
         log.warning("laboratorio: no se pudo guardar la predicción del modelo", exc_info=True)
 
 
+PESO_LAPLACE_ENSAMBLE = 0.55   # elegido en la 1.ª mitad de la prueba (`registro_experimentos.md`, 2026-11-11, MM-11): mezcla 55/45 con Dixon-Coles, −0,0012 de log loss, z 3,0
+
+
+def mezclar_lineal(a: tuple[float, float, float], b: tuple[float, float, float], peso_a: float = PESO_LAPLACE_ENSAMBLE) -> tuple[float, float, float]:
+    """Mezcla lineal de dos 1X2; suma 1 si cada entrada suma 1."""
+    return tuple(peso_a * x + (1.0 - peso_a) * y for x, y in zip(a, b))  # type: ignore[return-value]
+
+
+def registrar_ensamble_laplace_dc(db: Session, *, partido_id: str, fecha_partido: str, local: str, visitante: str,
+                                  liga: str, hora_kickoff: str | None, datos: dict) -> None:
+    """MJ-2: variante en sombra `laplace_dc_ensamble` = 55 % Laplace + 45 % Dixon-Coles, calculada con las dos observaciones que el laboratorio ya congeló para el partido.
+
+    No consulta nada nuevo ni gasta cuota, no entra al consenso y se mide con la puerta común (50 exploratoria, 200 para promover). Sin las dos observaciones pendientes no registra nada."""
+    if _lab()._pendiente(db, partido_id, "laplace_dc_ensamble"):
+        return
+    filas = {f.variante: f for f in db.query(PronosticoExperimental).filter(
+        PronosticoExperimental.partido_id == partido_id,
+        PronosticoExperimental.variante.in_(("laplace_modelo", "dixon_coles_historico")),
+        PronosticoExperimental.resultado_real.is_(None)).all()}
+    lap, dc = filas.get("laplace_modelo"), filas.get("dixon_coles_historico")
+    if lap is None or dc is None:
+        return
+    pl, pd_ = (lap.prob_local, lap.prob_empate, lap.prob_visitante), (dc.prob_local, dc.prob_empate, dc.prob_visitante)
+    if None in pl or None in pd_:
+        return
+    probs = mezclar_lineal(pl, pd_)
+    gl = gv = None
+    if None not in (lap.goles_local_esperados, lap.goles_visitante_esperados, dc.goles_local_esperados, dc.goles_visitante_esperados):
+        gl = PESO_LAPLACE_ENSAMBLE * lap.goles_local_esperados + (1 - PESO_LAPLACE_ENSAMBLE) * dc.goles_local_esperados
+        gv = PESO_LAPLACE_ENSAMBLE * lap.goles_visitante_esperados + (1 - PESO_LAPLACE_ENSAMBLE) * dc.goles_visitante_esperados
+    _lab().registrar_pronostico(
+        db, experimento_codigo="laplace_dc_ensamble", partido_id=partido_id, fecha_partido=fecha_partido, local=local, visitante=visitante, liga=liga,
+        fuente="laplace", variante="laplace_dc_ensamble", modelo_version="laplace-dc-ensamble-v1:55-45", corte_datos_en=_lab()._now(), hora_kickoff=hora_kickoff,
+        datos={"componentes": {"laplace_modelo": pl, "dixon_coles_historico": pd_}, "peso_laplace": PESO_LAPLACE_ENSAMBLE, "contexto": datos},
+        pick=_lab()._pick_de(probs), prob_local=probs[0], prob_empate=probs[1], prob_visitante=probs[2], goles_local_esperados=gl, goles_visitante_esperados=gv,
+    )
+
+
 def registrar_modelo_laplace(db: Session, *, partido_id: str, fecha_partido: str, local: str, visitante: str,
                              liga: str, hora_kickoff: str | None, datos: dict) -> None:
+    """Registra `laplace_modelo` y, con él y Dixon-Coles ya congelados, el ensamble en sombra `laplace_dc_ensamble` (MJ-2)."""
+    comun = dict(partido_id=partido_id, fecha_partido=fecha_partido, local=local, visitante=visitante, liga=liga, hora_kickoff=hora_kickoff, datos=datos)
+    _registrar_laplace_solo(db, **comun)
+    try:
+        registrar_ensamble_laplace_dc(db, **comun)
+    except Exception:  # noqa: BLE001 — una variante de sombra nunca rompe el laboratorio
+        log.warning("laboratorio: no se pudo registrar el ensamble Laplace + Dixon-Coles", exc_info=True)
+
+
+def _registrar_laplace_solo(db: Session, *, partido_id: str, fecha_partido: str, local: str, visitante: str,
+                            liga: str, hora_kickoff: str | None, datos: dict) -> None:
     """Variante `laplace_modelo`: el pronóstico del modelo propio, congelado antes del partido y medido contra los demás comparadores (50 exploratoria, 200 para promover).
 
     Solo se registra cuando respondió el modelo MISMO (no el respaldo Dixon-Coles, que ya tiene su variante): así la variante mide al modelo y no se contamina."""
@@ -172,3 +221,16 @@ def registrar_proximos(db: Session, ahora: datetime | None = None) -> dict:
             resumen["sin_cobertura"] += 1
     db.commit()
     return resumen
+
+
+def registrar_goles_tiros(db: Session, *, partido_id: str, fecha_partido: str, local: str, visitante: str, liga: str, hora_kickoff: str | None, lam_local: float, lam_visitante: float) -> None:
+    """GO-4: registra EN SOMBRA la variante `laplace_goles_tiros` con las λ ya calculadas (`ml/laplace/goles_tiros.py`). Nunca entra al consenso: el experimento nace con `permite_consenso` apagado."""
+    from backend.api.ml.laplace import goles_tiros, pronostico
+
+    resumen = pronostico.pronosticar(lam_local, lam_visitante)
+    p = resumen["p1x2"]
+    _lab().registrar_pronostico(db, experimento_codigo=goles_tiros.VARIANTE, partido_id=partido_id, fecha_partido=fecha_partido, local=local, visitante=visitante, fuente=goles_tiros.VARIANTE,
+                                variante=goles_tiros.VARIANTE, corte_datos_en=_lab()._now(), hora_kickoff=hora_kickoff, liga=liga, modelo_version="laplace-goles-tiros-v1",
+                                datos={"lam_local": round(lam_local, 4), "lam_visitante": round(lam_visitante, 4)}, prob_local=p["local"], prob_empate=p["empate"], prob_visitante=p["visitante"],
+                                goles_local_esperados=round(lam_local, 3), goles_visitante_esperados=round(lam_visitante, 3))
+

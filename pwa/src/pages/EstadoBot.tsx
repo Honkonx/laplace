@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { obtenerEstadoScheduler, obtenerFuentesDeportivas, obtenerTrackRecord, type FuenteDeportiva, type JobScheduler } from "@/lib/api";
 import { describirError } from "@/lib/errores";
 import { useAuth } from "@/lib/AuthContext";
+import { AciertoPorLiga } from "@/components/AciertoPorLiga";
+import { CalibracionModelo } from "@/components/CalibracionModelo";
+import { DescargarCsv } from "@/components/DescargarCsv";
+import { Transparencia } from "@/components/Transparencia";
 
 type Track = Awaited<ReturnType<typeof obtenerTrackRecord>>;
 
@@ -114,6 +118,10 @@ export function EstadoBot() {
         <p className="mt-1 max-w-2xl text-sm text-text-muted">Cuánto han acertado los pronósticos de Laplace con resultados reales. Si el número es malo, se muestra igual.</p>
       </div>
       <TrackRecord />
+      <Transparencia />
+      <DescargarCsv />
+      <AciertoPorLiga />
+      <CalibracionModelo />
       {rol === "admin" && (
         <div className="space-y-2 border-t border-border pt-6">
           <h2 className="text-lg">Salud del sistema <span className="chip ml-1 align-middle">solo admin</span></h2>

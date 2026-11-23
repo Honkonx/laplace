@@ -5,6 +5,8 @@ bot deportivo esté detenido y descubre sus capacidades mediante el endpoint de 
 """
 from __future__ import annotations
 
+import asyncio
+
 import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,9 +14,13 @@ from contextlib import asynccontextmanager
 import logging
 
 from backend.api.core.config import settings
+from fastapi import Request
 from fastapi.exceptions import RequestValidationError
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
 from backend.api.core.errores_validacion import manejador_validacion
+from backend.api.core.rate_limit import limiter, limitar
 from backend.api.routers import agent, seguimientos
 from backend.api.db.session import SessionLocal
 from backend.api.services.agent_knowledge import sincronizar_conocimiento_json
@@ -47,7 +53,14 @@ async def lifespan(app: FastAPI):
         except Exception:
             log.exception("El bot Telegram del agente no pudo arrancar; la API del agente continúa disponible")
             bot_app = None
+    coordinador = None
+    if settings.OPS_COORDINADOR:
+        from backend.api.services import ops_coordinador
+
+        coordinador = asyncio.create_task(ops_coordinador.bucle(), name="ops_coordinador")
     yield
+    if coordinador is not None:
+        coordinador.cancel()
     if bot_app is not None:
         await bot_app.updater.stop()
         await bot_app.stop()
@@ -57,6 +70,8 @@ app = FastAPI(title="Laplace Agent", description="Agente superior universal de L
 if settings.cors_origins_list:
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins_list, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 app.add_exception_handler(RequestValidationError, manejador_validacion)
+app.state.limiter = limiter                                                    # los límites de peticiones de las rutas públicas (SEC-1)
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(agent.router)
 app.include_router(seguimientos.router)
 
@@ -72,7 +87,8 @@ def capabilities() -> dict:
 
 
 @app.get("/dependencies/sports")
-async def sports_dependency() -> dict:
+@limitar("30/minute")
+async def sports_dependency(request: Request) -> dict:
     url = settings.SPORTS_BACKEND_URL.rstrip("/")
     try:
         async with httpx.AsyncClient(timeout=2.0) as client:
@@ -80,4 +96,5 @@ async def sports_dependency() -> dict:
             response.raise_for_status()
             return {"available": True, "url": url, "capabilities": response.json()}
     except Exception as exc:
+        log.debug("sports_dependency: error ignorado a propósito (el flujo sigue)", exc_info=True)
         return {"available": False, "url": url, "reason": type(exc).__name__}

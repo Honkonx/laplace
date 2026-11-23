@@ -2,7 +2,7 @@
 
 Port de WF-A (`Router Comandos` + las 8 ramas) usando `python-telegram-bot` v21 (async) en vez
 del `n8n-nodes-base.telegramTrigger` + `httpRequest` a `sendMessage`. Bugs reales de WF-A que
-este port NO reproduce (encontrados leyendo el JSON, documentados en `docs/humano/`):
+este port NO reproduce (encontrados leyendo el JSON original):
   - `/stats` y `/top` en n8n nunca asignaban el resultado de `httpRequest` (variable fantasma
     `r`/`r1`/`r2`) — siempre mostraban datos vacíos. Acá `analisis_repo.leer_stats(...)` se
     llama y se usa de verdad.

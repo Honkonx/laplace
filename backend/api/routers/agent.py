@@ -7,29 +7,29 @@ from datetime import datetime, timezone
 
 import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
-from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session
 
 from backend.api.core.auth_deps import obtener_usuario_actual
 from backend.api.core.config import settings
 from backend.api.db.session import get_db
-from backend.api.models.agent_runtime import AgentApproval, AgentEvent, AgentFeedback, AgentKnowledge, AgentLearningProposal, AgentMemory, AgentMemoryHistory, AgentMessage, AgentPolicyVersion, AgentRun, AgentSession, AgentTask, AgentToolInvocation
+from backend.api.models.agent_runtime import AgentApproval, AgentEvent, AgentKnowledge, AgentMemory, AgentMemoryHistory, AgentMessage, AgentSession, AgentTask, AgentToolInvocation
+from backend.api.schemas.agent_entradas import ChatInput, MemoryInput, TaskInput, ToolInput  # noqa: F401  (se reexponen con los mismos nombres)
 from backend.api.schemas.agent_capacidades import CapacidadesAgente, UsoAgente
+from backend.api.routers import agent_aprendizaje
+from backend.api.routers.agent_aprendizaje import FeedbackInput, ProposalInput, _es_admin  # noqa: F401  (se reexponen con los mismos nombres)
 from backend.api.services import agent_capacidades
 from backend.api.services.agent_approvals import AprobacionError, crear_aprobacion, decidir_aprobacion, expirar_vencidas, limpiar_argumentos
 from backend.api.services.agent_guard import LimiteExcedido, autorizacion_sports, clasificar_memoria, consumir_ia
 from backend.api.services.agent_knowledge import esta_activo
-from backend.api.services.agent_learning import estadisticas_feedback
 from backend.api.services.agent_runtime import procesar_mensaje, sincronizar_conocimiento_json
 from backend.api.services.agent_tools import ejecutar_herramienta_deportiva, listar_herramientas_deportivas
 from backend.api.services.task_orchestrator import TASK_KINDS, cancelar_tarea, crear_tarea, listar_subagentes, registrar_evento
+import logging
+
+log = logging.getLogger("laplace.agent")
 
 router = APIRouter(prefix="/api/v1/agent", tags=["agent"])
-
-
-def _es_admin(usuario: dict) -> bool:
-    return usuario.get("rol") == "admin"
 
 
 def _presupuesto_ia(usuario: dict, cantidad: int = 1) -> None:
@@ -73,52 +73,6 @@ def proveedores_ia(usuario: dict = Depends(obtener_usuario_actual)) -> dict:
         configured = bool(credential)
         providers.append({"id": provider_id, "implementado": provider_id in PROVEEDORES_IMPLEMENTADOS, "name": name, "configured": configured, "status": "configured" if configured else "not_configured", "selected_model": getattr(settings, model_setting, None), "models": models, "credential_source": "environment"})
     return {"providers": providers, "security": "Las credenciales se configuran en secretos del servidor y nunca se devuelven al navegador."}
-
-
-class ChatInput(BaseModel):
-    message: str = Field(min_length=1, max_length=12000)
-    session_id: str | None = None
-    channel: str = Field(default="web", pattern="^(web|pwa|android|telegram_agent)$")
-    usar_ia: bool = False
-    incognito: bool = False
-
-
-class TaskInput(BaseModel):
-    kind: str
-    payload: dict = Field(default_factory=dict)
-    parent_id: str | None = None
-    idempotency_key: str | None = Field(default=None, max_length=255)
-    max_attempts: int = Field(default=2, ge=1, le=2)
-    timeout_seconds: int = Field(default=60, ge=5, le=120)
-
-
-class MemoryInput(BaseModel):
-    agent_id: str = Field(default="laplace", min_length=1, max_length=100)
-    scope: str = Field(default="usuario", pattern="^(usuario|global)$")
-    kind: str = Field(default="preferencia", min_length=1, max_length=32)
-    topic_key: str = Field(min_length=1, max_length=255)
-    content: str = Field(min_length=1, max_length=4000)
-    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
-    source: str = Field(default="usuario", max_length=255)
-    sensibilidad: str = Field(default="normal", pattern="^(normal|sensible|privada)$")
-    expira_en: str | None = None
-
-
-class FeedbackInput(BaseModel):
-    run_id: str | None = None
-    rating: int = Field(ge=1, le=5)
-    label: str | None = Field(default=None, max_length=64)
-    comment: str | None = Field(default=None, max_length=2000)
-
-
-class ProposalInput(BaseModel):
-    scope: str = Field(default="usuario", pattern="^(usuario|global)$")
-    topic_key: str = Field(min_length=1, max_length=255)
-    proposal: dict
-
-
-class ToolInput(BaseModel):
-    arguments: dict = Field(default_factory=dict)
 
 
 @router.get("/capabilities", response_model=CapacidadesAgente)
@@ -350,6 +304,7 @@ def buscar(q: str = Query(min_length=2, max_length=200), usuario: dict = Depends
             visible = [row for row in rows if row["kind"] == "knowledge" or (row["kind"] == "message" and row["owner_id"] == usuario["sub"]) or (row["kind"] == "memory" and (row["scope"] == "global" or row["owner_id"] == usuario["sub"]))]
             return {"query": q, "engine": "sqlite-fts5", "results": [{"type": row["kind"], "id": row["ref_id"], "topic_key": row["topic_key"], "content": row["content"]} for row in visible]}
         except Exception:
+            log.debug("buscar: error ignorado a propósito (el flujo sigue)", exc_info=True)
             db.rollback()
     term = f"%{q}%"
     messages = db.query(AgentMessage).filter(AgentMessage.user_id == usuario["sub"], AgentMessage.content.ilike(term)).order_by(AgentMessage.id.desc()).limit(25).all()
@@ -358,115 +313,7 @@ def buscar(q: str = Query(min_length=2, max_length=200), usuario: dict = Depends
     return {"query": q, "engine": "sql-like", "results": [{"type": "message", "id": x.id, "content": x.content, "created_at": x.creado_en} for x in messages] + [{"type": "memory", "id": x.id, "topic_key": x.topic_key, "content": x.content, "source": x.source} for x in memories] + [{"type": "knowledge", "id": x.id, "topic_key": x.topic_key, "content": x.content, "source": x.source} for x in knowledge]}
 
 
-@router.post("/feedback")
-def feedback(body: FeedbackInput, usuario: dict = Depends(obtener_usuario_actual), db: Session = Depends(get_db)) -> dict:
-    if body.run_id:
-        run = db.get(AgentRun, body.run_id)
-        if run is None or run.user_id != usuario["sub"]:
-            raise HTTPException(status_code=404, detail="Ejecución no encontrada")
-    item = AgentFeedback(user_id=usuario["sub"], run_id=body.run_id, rating=body.rating, label=body.label, comment=body.comment, creado_en=datetime.now(timezone.utc).isoformat())
-    db.add(item)
-    db.commit()
-    return {"id": item.id, "saved": True}
-
-
-@router.get("/learning/feedback-stats")
-def feedback_stats(usuario: dict = Depends(obtener_usuario_actual), db: Session = Depends(get_db)) -> dict:
-    """Agregado de feedback por herramienta y modo (solo administrador)."""
-    if not _es_admin(usuario):
-        raise HTTPException(status_code=403, detail="Solo el administrador puede consultar el aprendizaje")
-    return estadisticas_feedback(db)
-
-
-@router.post("/learning/proposals")
-def crear_propuesta(body: ProposalInput, usuario: dict = Depends(obtener_usuario_actual), db: Session = Depends(get_db)) -> dict:
-    if body.scope == "global" and usuario.get("rol") != "admin":
-        raise HTTPException(status_code=403, detail="Solo el administrador puede proponer cambios globales")
-    item = AgentLearningProposal(id=str(uuid.uuid4()), created_by=usuario["sub"], scope=body.scope, topic_key=body.topic_key, proposal_json=json.dumps(body.proposal, ensure_ascii=False), status="pending", creado_en=datetime.now(timezone.utc).isoformat())
-    db.add(item)
-    db.commit()
-    return {"id": item.id, "status": item.status, "saved": True}
-
-
-@router.get("/learning/proposals")
-def propuestas(usuario: dict = Depends(obtener_usuario_actual), db: Session = Depends(get_db)) -> dict:
-    query = db.query(AgentLearningProposal)
-    if usuario.get("rol") != "admin":
-        query = query.filter(AgentLearningProposal.created_by == usuario["sub"])
-    items = query.order_by(AgentLearningProposal.creado_en.desc()).limit(100).all()
-    return {"proposals": [{"id": x.id, "created_by": x.created_by, "scope": x.scope, "topic_key": x.topic_key, "proposal": json.loads(x.proposal_json), "status": x.status, "review_note": x.review_note, "created_at": x.creado_en, "reviewed_at": x.revisado_en} for x in items]}
-
-
-@router.post("/learning/proposals/{proposal_id}/review")
-def revisar_propuesta(proposal_id: str, status: str = Query(pattern="^(approved|rejected)$"), note: str | None = Query(default=None, max_length=2000), usuario: dict = Depends(obtener_usuario_actual), db: Session = Depends(get_db)) -> dict:
-    if usuario.get("rol") != "admin":
-        raise HTTPException(status_code=403, detail="Solo el administrador puede revisar propuestas")
-    item = db.get(AgentLearningProposal, proposal_id)
-    if item is None or item.status != "pending":
-        raise HTTPException(status_code=404, detail="Propuesta pendiente no encontrada")
-    item.status = status
-    item.review_note = note
-    item.revisado_en = datetime.now(timezone.utc).isoformat()
-    applied = False
-    version_id = None
-    if status == "approved":
-        # `created_by` de una política de ámbito "usuario" es su DUEÑO (quien la propuso), no el admin que la
-        # revisa: `politicas_activas` la aplica solo a ese usuario. Antes se guardaba al admin revisor, así que
-        # la política regía para el admin y no para su autor, y reemplazaba la de otros usuarios con el mismo tema.
-        # El revisor queda en el evento de auditoría.
-        dueno = item.created_by if item.scope == "usuario" else usuario["sub"]
-        previous = db.query(AgentPolicyVersion).filter(AgentPolicyVersion.scope == item.scope, AgentPolicyVersion.topic_key == item.topic_key, AgentPolicyVersion.status == "active")
-        if item.scope == "usuario":
-            previous = previous.filter(AgentPolicyVersion.created_by == dueno)
-        previous = previous.all()
-        for policy in previous:
-            policy.status = "superseded"
-            policy.deactivated_en = item.revisado_en
-        last = db.query(AgentPolicyVersion).filter(AgentPolicyVersion.scope == item.scope, AgentPolicyVersion.topic_key == item.topic_key).order_by(AgentPolicyVersion.version.desc()).first()
-        version = (last.version if last else 0) + 1
-        version_id = str(uuid.uuid4())
-        db.add(AgentPolicyVersion(id=version_id, scope=item.scope, topic_key=item.topic_key, version=version, status="active", content_json=item.proposal_json, created_by=dueno, created_en=item.revisado_en, activated_en=item.revisado_en))
-        registrar_evento(usuario["sub"], "policy.approved", {"proposal_id": item.id, "scope": item.scope, "topic_key": item.topic_key, "owner": dueno})
-        applied = True
-    db.commit()
-    return {"id": item.id, "status": item.status, "applied": applied, "policy_version_id": version_id, "message": "Propuesta revisada y versionada."}
-
-
-@router.get("/learning/policies")
-def politicas(usuario: dict = Depends(obtener_usuario_actual), db: Session = Depends(get_db)) -> dict:
-    query = db.query(AgentPolicyVersion)
-    if usuario.get("rol") != "admin":
-        query = query.filter(AgentPolicyVersion.scope == "usuario", AgentPolicyVersion.created_by == usuario["sub"])
-    items = query.order_by(AgentPolicyVersion.topic_key, AgentPolicyVersion.version.desc()).limit(200).all()
-    return {"policies": [{"id": x.id, "scope": x.scope, "topic_key": x.topic_key, "version": x.version, "status": x.status, "content": json.loads(x.content_json or "{}"), "created_by": x.created_by, "created_at": x.created_en, "activated_at": x.activated_en, "deactivated_at": x.deactivated_en} for x in items]}
-
-
-@router.post("/learning/policies/{policy_id}/rollback")
-def rollback_politica(policy_id: str, usuario: dict = Depends(obtener_usuario_actual), db: Session = Depends(get_db)) -> dict:
-    if usuario.get("rol") != "admin":
-        raise HTTPException(status_code=403, detail="Solo el administrador puede revertir políticas")
-    target = db.get(AgentPolicyVersion, policy_id)
-    if target is None:
-        raise HTTPException(status_code=404, detail="Versión de política no encontrada")
-    now = datetime.now(timezone.utc).isoformat()
-    active = db.query(AgentPolicyVersion).filter(AgentPolicyVersion.scope == target.scope, AgentPolicyVersion.topic_key == target.topic_key, AgentPolicyVersion.status == "active")
-    if target.scope == "usuario":
-        active = active.filter(AgentPolicyVersion.created_by == target.created_by)  # solo las del mismo dueño
-    for item in active.all():
-        item.status = "superseded"
-        item.deactivated_en = now
-    target.status = "active"
-    target.activated_en = now
-    target.deactivated_en = None
-    db.commit()
-    registrar_evento(usuario["sub"], "policy.rollback", {"policy_id": policy_id, "scope": target.scope, "topic_key": target.topic_key})
-    return {"id": target.id, "version": target.version, "status": target.status, "rolled_back": True}
-
-
-@router.get("/runs")
-def runs(limit: int = Query(50, ge=1, le=200), usuario: dict = Depends(obtener_usuario_actual), db: Session = Depends(get_db)) -> dict:
-    items = db.query(AgentRun).filter(AgentRun.user_id == usuario["sub"]).order_by(AgentRun.creado_en.desc()).limit(limit).all()
-    return {"runs": [{"id": x.id, "agent": x.agent_name, "status": x.status, "created_at": x.creado_en, "finished_at": x.terminado_en, "output": json.loads(x.output_json or "{}")} for x in items]}
+agent_aprendizaje.registrar(router)
 
 
 def _llamadas_ia_de_tarea(kind: str, payload: dict) -> int:

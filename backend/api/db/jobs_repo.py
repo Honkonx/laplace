@@ -19,6 +19,9 @@ from sqlalchemy.orm import Session
 
 from backend.api.core.tiempo import utc_ahora
 from backend.api.models.jobs import Job
+import logging
+
+log = logging.getLogger("laplace.jobs_repo")
 
 TZ_CHILE = ZoneInfo("America/Santiago")
 
@@ -174,6 +177,7 @@ def leer_job_especifico(db: Session, job_id: str, device_id: str) -> dict:
         try:
             contenido = json.loads(job.resultado_app)
         except Exception:
+            log.debug("leer_job_especifico: error ignorado a propósito (el flujo sigue)", exc_info=True)
             contenido = job.resultado_app
 
     return {

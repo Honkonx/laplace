@@ -55,10 +55,32 @@ describe("Seguimientos", () => {
     expect(screen.queryByText(/Todavía no sigues nada/)).toBeNull();
   });
 
+  it("enlaza la liga que coincide con una del simulador (sin tildes ni mayúsculas) y deja el equipo como texto", async () => {
+    rutas["GET /api/v1/simulador"] = () => json({ ligas: [{ slug: "premier-league", nombre: "Premier League", disponible: true }], requiere: "pro", mensaje: "" });
+    montar();
+    const enlace = await screen.findByRole("link", { name: "Premier League" });
+    expect(enlace.getAttribute("href")).toBe("/liga/premier-league");
+    expect(screen.queryByRole("link", { name: "Colo-Colo" })).toBeNull();
+  });
+
+  it("si la lista del simulador no llega, la liga queda como texto sin romper la pantalla", async () => {
+    montar();
+    expect(await screen.findByText("Premier League")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Premier League" })).toBeNull();
+  });
+
   it("vacío muestra el texto de que no sigue nada", async () => {
     rutas["GET /api/v1/agent/seguimientos"] = () => json({ ...RESUMEN, equipos: [], ligas: [] });
     montar();
     expect(await screen.findByText(/Todavía no sigues nada/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Explorar ligas" }).getAttribute("href")).toBe("/ligas");   // sale del vacío hacia algo que sí se puede seguir
+  });
+
+  it("cada cosa que sigue es una tarjeta con su botón «Dejar de seguir»", async () => {
+    montar();
+    const boton = await screen.findByRole("button", { name: "Dejar de seguir Colo-Colo" });
+    expect(boton.textContent).toBe("★ Dejar de seguir");
+    expect(boton.closest("li")?.textContent).toContain("Equipo");
   });
 
   it("error de red y sesión expirada se muestran en una alerta", async () => {

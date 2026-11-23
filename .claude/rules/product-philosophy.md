@@ -1,9 +1,6 @@
 # Filosofía de producto — Laplace existe para ser honesto y verificable
 
-> Creada 2026-09-04, destilada de `un documento archivado del autor (no publicado)` §2 ("Por qué existe"), que
-> hasta ahora solo vivía como prosa en un doc de roadmap, no como regla persistente que guíe
-> decisiones de diseño. Patrón (tener una regla de filosofía de producto por escrito) adaptado de
-> otro proyecto del usuario — el contenido es 100% propio de Laplace, no copiado.
+> La filosofía de producto de Laplace como regla escrita que guía las decisiones de diseño.
 
 ## La regla
 
@@ -59,6 +56,4 @@ deportivo, nunca custodia de fondos de un usuario.
 
 ## Ver también
 
-- `un documento archivado del autor (no publicado)` §2 — texto original completo.
-- Fase 13-15 del roadmap (Agente Evaluador) — la implementación concreta de "hacerse honesto con
-  datos", condicionada a acumular partidos verificados.
+- El agente evaluador del roadmap: la implementación concreta de "hacerse honesto con datos", condicionada a acumular partidos verificados.

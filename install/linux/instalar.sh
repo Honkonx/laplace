@@ -8,6 +8,7 @@
 #   ./instalar.sh --reconfigurar     al final abre directamente configurar (cambiar claves); no toca los secretos propios
 #   ./instalar.sh --con-node         instala también Node + pnpm propios y recompila la web (desarrollo)
 #   ./instalar.sh --con-ml           instala numpy/scipy/scikit-learn (reajuste semanal del modelo y evaluaciones)
+#   ./instalar.sh --con-pruebas      instala pytest, pytest-xdist, ruff y hypothesis (la suite: pytest backend/tests -n 6)
 #   ./instalar.sh --rehacer          borra y recrea el entorno de Python (runtime/venv)
 #
 # Todo vive dentro de esta carpeta (runtime/). Cada descarga se verifica contra una huella SHA-256 fijada en install/runtime-pins.json
@@ -24,15 +25,16 @@ PYTHON_VENV="$VENV/bin/python"
 PINES="$RAIZ/install/runtime-pins.json"
 cd "$RAIZ"
 
-SIN_ASISTENTE=0; RECONFIGURAR=0; CON_NODE=0; CON_ML=0; REHACER=0
+SIN_ASISTENTE=0; RECONFIGURAR=0; CON_NODE=0; CON_ML=0; CON_PRUEBAS=0; REHACER=0
 for arg in "$@"; do
   case "$arg" in
     --sin-asistente) SIN_ASISTENTE=1 ;;
     --reconfigurar) RECONFIGURAR=1 ;;
     --con-node) CON_NODE=1 ;;
     --con-ml) CON_ML=1 ;;
+    --con-pruebas) CON_PRUEBAS=1 ;;
     --rehacer) REHACER=1 ;;
-    -h|--help) sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Opción desconocida: $arg (usa --help)" >&2; exit 2 ;;
   esac
 done
@@ -133,6 +135,7 @@ ok "entorno: $VENV ($("$PYTHON_VENV" --version))"
 paso "Dependencias de Python"
 REQUISITOS=(-r backend/requirements.txt)
 [ "$CON_ML" = 1 ] && REQUISITOS+=(-r backend/requirements-ml.txt)
+[ "$CON_PRUEBAS" = 1 ] && REQUISITOS+=(-r backend/requirements-dev.txt)
 "$UV" pip install --python "$PYTHON_VENV" "${REQUISITOS[@]}" || fallo "Falló la instalación de dependencias"
 ok "dependencias instaladas"
 

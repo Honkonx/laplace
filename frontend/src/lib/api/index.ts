@@ -5,3 +5,7 @@ export * from "./prediccion";
 export * from "./auth";
 export * from "./admin";
 export * from "./agente";
+export * from "./ops";
+export * from "./transparencia";
+export * from "./ligas";
+export * from "./lecturas";

@@ -93,13 +93,13 @@ def test_la_linea_de_comandos_acepta_json_por_la_entrada_estandar_y_avisa_si_la_
     assert cli.main() == 2 and "no se pudo leer la entrada" in capsys.readouterr().out
 
 
-def test_la_entrada_http_acepta_pais_y_liga_id_y_los_pasa_al_servicio(monkeypatch):
+def test_la_entrada_http_acepta_pais_y_liga_id_y_los_pasa_al_servicio(monkeypatch, peticion):
     from backend.api.routers import ml_modelo as r
 
     recibido = {}
     monkeypatch.setattr(r.servicio, "pronosticar_partido", lambda db, datos, canal="http": recibido.update(datos) or {"ok": False, "motivo": "x"})
     entrada = r.EntradaPronostico(local="Sao Bernardo", visitante="Athletic Club", liga="Serie B", pais="Brazil", liga_id=72)
-    r.pronosticar.__wrapped__(None, entrada, None) if hasattr(r.pronosticar, "__wrapped__") else r.servicio.pronosticar_partido(None, entrada.model_dump(), "http")
+    r.pronosticar(peticion, entrada, None)
     assert recibido["pais"] == "Brazil" and recibido["liga_id"] == 72
     with pytest.raises(ValidationError):
         r.EntradaPronostico(local="A", visitante="B", liga_id=0)

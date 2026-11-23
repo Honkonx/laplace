@@ -7,15 +7,15 @@
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/licencia-AGPL--3.0-blue.svg" alt="Licencia AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/pron%C3%B3stico-no%20apuestas-success.svg" alt="Pronóstico, no apuestas">
-  <img src="https://img.shields.io/badge/plataforma-Windows%20%7C%20Linux%20%7C%20macOS-informational.svg" alt="Plataformas">
+  <img src="https://img.shields.io/badge/plataforma-Windows%20%7C%20Linux%20%7C%20WSL-informational.svg" alt="Plataformas: Windows, Linux y WSL">
   <img src="https://img.shields.io/badge/Python-3.13-3776AB.svg" alt="Python 3.13">
   <a href="#cómo-se-hizo-"><img src="https://img.shields.io/badge/hecho%20con-Claude%20Code-D97757.svg" alt="Hecho con Claude Code"></a>
   <a href="#estado-del-proyecto-"><img src="https://img.shields.io/badge/estado-en%20desarrollo-orange.svg" alt="En desarrollo"></a>
 </p>
 
-<p align="center"><strong>⚽ Pronósticos de fútbol que te dicen de dónde sale cada número — con bot de Telegram, agente de chat, web, PWA y app Android.</strong></p>
+<p align="center"><strong>⚽ Pronósticos de fútbol que te dicen de dónde sale cada número — con bot de Telegram, agente de chat, web y PWA.</strong></p>
 
-Laplace junta en un solo proyecto un motor estadístico (un modelo propio de ratings Elo y tasas de gol con regresión logística jerárquica, el modelo histórico Dixon-Coles y las cuotas del mercado sin margen, más un simulador de temporadas), un bot de Telegram, un agente de chat, una web, una PWA y una app Android. La idea es sencilla: que un pronóstico venga con su evidencia, y que si faltan datos el sistema lo diga en vez de inventarse una cifra bonita.
+Laplace junta en un solo proyecto un motor estadístico (un modelo propio de ratings Elo y tasas de gol con regresión logística jerárquica, el modelo histórico Dixon-Coles y las cuotas del mercado sin margen, más un simulador de temporadas), un bot de Telegram, un agente de chat, una web y una PWA. La idea es sencilla: que un pronóstico venga con su evidencia, y que si faltan datos el sistema lo diga en vez de inventarse una cifra bonita.
 
 ## 🚫🎰 Aquí se pronostica, no se apuesta
 
@@ -41,7 +41,7 @@ El código de Laplace lo escribió **[Claude Code](https://claude.com/claude-cod
 
 💬 **Un agente de chat.** Consulta las herramientas deportivas del backend, recuerda tu contexto y deja trazadas sus acciones. Funciona por la web, la PWA y su propio bot de Telegram.
 
-🌐📱 **Web, PWA y app Android.** La web se sirve sola desde el backend; la PWA está pensada para el móvil; la app Android está hecha con Kotlin y Compose ([detalles](docs/web-pwa-y-android.md)).
+🌐📱 **Web y PWA.** La web se sirve sola desde el backend y la PWA está pensada para el móvil ([detalles](docs/web-y-pwa.md)). Desde Estadísticas se pueden descargar en CSV los últimos pronósticos ya verificados (con sesión).
 
 🧰 **Instalación que se encarga de todo.** Un `instalar.bat` (o `instalar.sh`) descarga su propio Python —y Node, si hace falta—, verifica cada descarga con SHA-256 y lo deja todo dentro de la carpeta, sin tocar tu sistema y sin permisos de administrador.
 
@@ -60,7 +60,7 @@ Laplace tiene un **modelo propio de pronóstico de fútbol** que se puede usar s
 - **Qué tan bueno es, sin adornos.** En 44.289 partidos de prueba de 49 ligas mejora claramente a la tasa base (log loss 1,0214 frente a 1,0712), empata con el Dixon-Coles y **no supera al mercado** donde hay cuotas: su valor es la independencia, la cobertura donde no hay cuotas y la calibración. Cada cambio se mide contra la tasa base y el mercado antes de usarse.
 - **Qué no trae.** Los datos y los modelos entrenados no están en este repositorio (ver más abajo).
 
-Detalle: [modelo Laplace](docs/backend/MODELO_LAPLACE.md) y [qué es, qué tiene y qué le falta](docs/backend/modelos/INDEX.md). El modelo tiene sus propios [términos de uso](docs/terminos-del-modelo.md) (solo regulan el modelo, no el código).
+Detalle: [cómo funciona de punta a punta](docs/arquitectura/COMO_FUNCIONA.md) y [modelo Laplace](docs/backend/MODELO_LAPLACE.md). Para probarlo con datos propios o inventados sin tocar nada está el [sandbox](sandbox/README.md). El modelo tiene sus propios [términos de uso](docs/terminos-del-modelo.md) (solo regulan el modelo, no el código).
 
 ## Empezar rápido ⚡
 
@@ -86,9 +86,9 @@ Para que no te sorprenda: **no incluye datos históricos ni modelos entrenados**
 | [`backend/`](backend/) | API (FastAPI), bot de Telegram, motor de pronóstico, base de datos, agente, guías y pruebas |
 | [`frontend/`](frontend/) | La web (React + Vite) |
 | [`pwa/`](pwa/) | La PWA (React + Vite) |
-| [`app-android/`](app-android/) | La app Android (Kotlin + Compose) |
-| [`docs/`](docs/INDEX.md) | Documentación (arquitectura, backend, app, web, QA, despliegue) |
-| [`.claude/`](.claude/) | Reglas, agentes y skills con las que se trabajó con Claude Code (una selección) |
+| [`docs/`](docs/INDEX.md) | Documentación (arquitectura, backend, agente, web y despliegue) |
+| [`sandbox/`](sandbox/README.md) | Entorno simulado: repetir el pasado a ciegas, inventar ligas con verdad conocida y entrenar con datos propios sin tocar el sistema |
+| [`.claude/`](.claude/) | Una selección técnica de reglas, un agente y skills de uso general con las que se trabajó con Claude Code |
 
 ## Pruebas 🧪
 
@@ -96,7 +96,7 @@ Más de cuatro mil pruebas automáticas: `pytest` para `backend/tests` y `backen
 
 ## Documentación 📚
 
-[Guía paso a paso](guia.md) · [Requisitos](requisitos.md) · [Configuración del `.env`](docs/configuracion.md) · [Arquitectura](docs/arquitectura/VISION_GENERAL.md) · [Motor de pronóstico](docs/motor-de-pronostico.md) · [Telegram y agente](docs/telegram-y-agente.md) · [Web, PWA y Android](docs/web-pwa-y-android.md) · [Seguridad y datos](docs/seguridad-y-datos.md)
+[Primeros pasos](docs/primeros-pasos.md) · [Guía paso a paso](guia.md) · [Requisitos](requisitos.md) · [Configuración del `.env`](docs/configuracion.md) · [Arquitectura](docs/arquitectura/VISION_GENERAL.md) · [Motor de pronóstico](docs/motor-de-pronostico.md) · [Telegram y agente](docs/telegram-y-agente.md) · [Web y PWA](docs/web-y-pwa.md) · [Seguridad y datos](docs/seguridad-y-datos.md) · [Glosario](docs/GLOSARIO.md) · [Sandbox](sandbox/README.md)
 
 ## Contribuir 🙌
 
@@ -104,7 +104,7 @@ Más de cuatro mil pruebas automáticas: `pytest` para `backend/tests` y `backen
 
 ## Créditos 🙏
 
-Laplace se apoya en un montón de software libre: [FastAPI](https://fastapi.tiangolo.com/), [SQLAlchemy](https://www.sqlalchemy.org/), [Alembic](https://alembic.sqlalchemy.org/), [python-telegram-bot](https://python-telegram-bot.org/), [APScheduler](https://apscheduler.readthedocs.io/), [React](https://react.dev/), [Vite](https://vitejs.dev/), [Tailwind CSS](https://tailwindcss.com/), [Kotlin](https://kotlinlang.org/) con [Jetpack Compose](https://developer.android.com/compose), [uv](https://docs.astral.sh/uv/) y [pnpm](https://pnpm.io/). Gracias a todas esas comunidades.
+Laplace se apoya en un montón de software libre: [FastAPI](https://fastapi.tiangolo.com/), [SQLAlchemy](https://www.sqlalchemy.org/), [Alembic](https://alembic.sqlalchemy.org/), [python-telegram-bot](https://python-telegram-bot.org/), [APScheduler](https://apscheduler.readthedocs.io/), [React](https://react.dev/), [Vite](https://vitejs.dev/), [Tailwind CSS](https://tailwindcss.com/), [uv](https://docs.astral.sh/uv/) y [pnpm](https://pnpm.io/). Gracias a todas esas comunidades.
 
 ## Licencia 📄
 

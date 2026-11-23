@@ -1,6 +1,5 @@
 """laplace_agents/consistencia.py — detector de uniformidad de picks + trazabilidad de
-`fuente_goles`, automatizando el chequeo que se hizo A MANO el 2026-09-10 (ver `.memory/
-decisiones.md` y `README.md` de este paquete: 92.6% → 56.7% de picks "Empate" en un día real,
+`fuente_goles`, automatizando un chequeo que antes se hacía a mano (ver el `README.md` de este paquete: 92.6% → 56.7% de picks "Empate" en un día real,
 tras conectar `team_stats_fetch.py` como fallback intermedio).
 
 ## Por qué `obtener_fuente_goles` vuelve a llamar a `h2h_fetch.obtener_h2h`

@@ -33,6 +33,9 @@ def client():
             db.close()
 
     app.dependency_overrides[get_db] = _override_get_db
+    from backend.api.core.auth_deps import requerir_admin
+
+    app.dependency_overrides[requerir_admin] = lambda: {"sub": "admin-prueba", "rol": "admin"}   # estas rutas son de administradores: los casos de contenido corren como tal
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -74,3 +77,24 @@ def test_leer_analisis_inexistente(client):
     r = client.get("/api/v1/analisis/no-existe-este-partido")
     assert r.status_code == 200
     assert r.json()["ok"] is False
+
+
+def test_sin_sesion_no_se_puede_crear_ni_leer_un_analisis_y_no_se_escribe_nada(client):
+    """SEC-1: antes cualquiera sin sesión escribía análisis inventados en la base."""
+    from backend.api.core.auth_deps import requerir_admin
+    from backend.api.main import app
+
+    app.dependency_overrides.pop(requerir_admin, None)
+    sin_sesion = client.post("/api/v1/analisis", json={"partido_id": "inventado_1", "local": "A", "visitante": "B", "liga": "X"})
+    assert sin_sesion.status_code in (401, 422)
+    assert client.get("/api/v1/analisis/inventado_1").status_code in (401, 422)
+
+
+def test_un_usuario_sin_rol_de_administrador_recibe_403(client):
+    from backend.api.core.auth_deps import obtener_usuario_actual, requerir_admin
+    from backend.api.main import app
+
+    app.dependency_overrides.pop(requerir_admin, None)
+    app.dependency_overrides[obtener_usuario_actual] = lambda: {"sub": "ana", "rol": "usuario", "plan": "max"}
+    assert client.post("/api/v1/analisis", json={"partido_id": "p1", "local": "A", "visitante": "B", "liga": "X"}).status_code == 403
+    assert client.get("/api/v1/analisis/p1").status_code == 403

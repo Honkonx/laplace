@@ -60,7 +60,9 @@ export function Historial() {
         {items?.map((i) => (
           <li key={i.id} className="panel p-4 text-sm">
             <p className="text-xs text-text-muted">{fechaLarga(i.date)} · {i.league}</p>
-            <p className="mt-1 font-medium">{i.home} <span className="text-text-dim">vs</span> {i.away}</p>
+            <p className="mt-1 font-medium">
+              <Link to={`/partido/${encodeURIComponent(i.match_id)}`} className="hover:underline">{i.home} <span className="text-text-dim">vs</span> {i.away}</Link>
+            </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span className="text-text-muted">Pick: <strong className="font-semibold text-text">{i.pick ?? "Sin pronóstico"}</strong></span>
               {i.confidence && <ConfianzaBadge nivel={i.confidence} />}

@@ -110,7 +110,7 @@ def _pronosticos(db, pid="P1"):
                                  prob_local_py=0.5, prob_empate_py=0.25, prob_visit_py=0.25, kick_off_utc=INICIO_TXT)
     lab.registrar_pronostico(db, experimento_codigo=_experimento(db), partido_id=pid, fecha_partido="2026-11-14", local="Colo-Colo", visitante="Cobreloa", fuente="t", variante="v",
                              corte_datos_en="2026-11-14T10:00:00", hora_kickoff=INICIO_TXT, pick="local", prob_local=0.5, prob_empate=0.25, prob_visitante=0.25,
-                             goles_local_esperados=1.6, goles_visitante_esperados=1.0)
+                             goles_local_esperados=1.6, goles_visitante_esperados=1.0, ahora=INICIO - timedelta(hours=3))   # reloj fijo: sin él la prueba depende del día en que se corre
     db.commit()
 
 

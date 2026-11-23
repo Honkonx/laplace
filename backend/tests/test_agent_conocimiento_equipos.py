@@ -29,8 +29,8 @@ import backend.api.models  # noqa: F401
 
 # El conocimiento por equipo se genera con datos históricos propios (no se publica): sin él, estas pruebas se omiten.
 pytestmark = pytest.mark.skipif(
-    not list((settings.repo_root / "backend" / "knowledge" / "sports").glob("equipos-*.json")),
-    reason="falta el conocimiento por equipo (se genera con backend/scripts/generar_conocimiento_equipos.py y datos históricos propios)",
+    not list((settings.repo_root / "backend" / "knowledge" / "sports").glob("equipos-*.json")) or not (settings.repo_root / "backend" / "data" / "datos" / "catalogo_ligas.json").exists(),
+    reason="falta el conocimiento por equipo o el catálogo de ligas (se generan con backend/scripts/generar_conocimiento_equipos.py y datos históricos propios; no se publican)",
 )
 
 

@@ -1,6 +1,6 @@
 ---
 name: error-handling-patterns
-description: Jerarquía de excepciones tipadas, retry con backoff/jitter, y circuit breaker para las integraciones externas de Laplace (The Odds API, api-football, BSD API, OddsPapi, Forebet, Claude API, Telegram Bot API). Complementa `calidad-codigo` (que ya prohíbe catches vacíos) y `backend-core` (mapeo de excepciones a HTTPException) — usar esta skill para diseñar CÓMO reintentar/clasificar errores de una fuente externa nueva o existente.
+description: Usar cuando haya que decidir cómo reintentar o clasificar errores de una fuente externa de Laplace (The Odds API, api-football, BSD API, OddsPapi, Forebet, Claude API, Telegram Bot API), con backoff y jitter, circuit breaker y excepciones tipadas.
 ---
 
 # error-handling-patterns

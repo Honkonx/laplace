@@ -13,6 +13,9 @@ from __future__ import annotations
 import hashlib
 import re
 from functools import lru_cache
+import logging
+
+log = logging.getLogger("laplace.ligas_ident")
 
 LARGO_BASE = 28
 LARGO_PAIS = 14
@@ -30,6 +33,7 @@ def _sinonimos_pais() -> dict[str, str]:
     try:
         return dict(modelo_historico._tabla_ligas()["sinonimos_pais"])  # noqa: SLF001 — la misma tabla que usa el modelo histórico
     except Exception:  # noqa: BLE001 — sin la tabla, el país se usa tal cual
+        log.debug("_sinonimos_pais: error ignorado a propósito (el flujo sigue)", exc_info=True)
         return {}
 
 

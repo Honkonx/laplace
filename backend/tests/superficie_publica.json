@@ -1,0 +1,1173 @@
+{
+ "rutas": [
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/approvals",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/approvals/{approval_id}/approve",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/approvals/{approval_id}/reject",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/capabilities",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/chat",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/events",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/feedback",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/knowledge",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/learning/feedback-stats",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/learning/policies",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/learning/policies/{policy_id}/rollback",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/learning/proposals",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/learning/proposals",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/learning/proposals/{proposal_id}/review",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/memory",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/memory",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/memory/export",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "DELETE",
+   "ruta": "/api/v1/agent/memory/{memory_id}",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/memory/{memory_id}/history",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/metrics",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "DELETE",
+   "ruta": "/api/v1/agent/perfil",
+   "tipo": "sesion",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "agente",
+   "metodo": "PUT",
+   "ruta": "/api/v1/agent/perfil",
+   "tipo": "sesion",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/providers",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/runs",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/search",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "DELETE",
+   "ruta": "/api/v1/agent/seguimientos",
+   "tipo": "sesion",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/seguimientos",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/seguimientos",
+   "tipo": "sesion",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "agente",
+   "metodo": "PUT",
+   "ruta": "/api/v1/agent/seguimientos/avisos",
+   "tipo": "sesion",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "agente",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/seguimientos/consentimiento",
+   "tipo": "sesion",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/sessions",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/sessions/{session_id}/messages",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/subagents",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/tasks",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/tasks",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/tasks/{task_id}",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/tasks/{task_id}/cancel",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/tools",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/tools/invocations",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/tools/{tool_name:path}",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/usage",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/capabilities",
+   "tipo": "publica",
+   "limite": ""
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/dependencies/sports",
+   "tipo": "publica",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "agente",
+   "metodo": "GET",
+   "ruta": "/health",
+   "tipo": "publica",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/admin/calibracion",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/admin/codigos",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/admin/conexiones",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "PUT",
+   "ruta": "/api/v1/admin/conexiones-orden-ia",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "DELETE",
+   "ruta": "/api/v1/admin/conexiones/{conexion_id}",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/admin/conexiones/{conexion_id}",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/admin/conexiones/{conexion_id}/probar",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/admin/historial-plan",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/admin/ia/proveedores",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/admin/ia/proveedores",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/admin/intentos-login",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/admin/jobs",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/admin/laboratorio-pronosticos",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/admin/laboratorio-pronosticos",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/admin/laboratorio-pronosticos/partidos",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/admin/laboratorio-pronosticos/predicciones-humanas",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/admin/sports/fuentes",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/admin/sports/fuentes/verificar",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/admin/stats",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/admin/usuarios",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "PATCH",
+   "ruta": "/api/v1/admin/usuarios/{device_id}/plan",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "PATCH",
+   "ruta": "/api/v1/admin/usuarios/{device_id}/rol",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/approvals",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/approvals/{approval_id}/approve",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/approvals/{approval_id}/reject",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/capabilities",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/chat",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/events",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/feedback",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/knowledge",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/learning/feedback-stats",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/learning/policies",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/learning/policies/{policy_id}/rollback",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/learning/proposals",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/learning/proposals",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/learning/proposals/{proposal_id}/review",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/memory",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/memory",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/memory/export",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "DELETE",
+   "ruta": "/api/v1/agent/memory/{memory_id}",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/memory/{memory_id}/history",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/metrics",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "DELETE",
+   "ruta": "/api/v1/agent/perfil",
+   "tipo": "sesion",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "PUT",
+   "ruta": "/api/v1/agent/perfil",
+   "tipo": "sesion",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/providers",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/runs",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/search",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "DELETE",
+   "ruta": "/api/v1/agent/seguimientos",
+   "tipo": "sesion",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/seguimientos",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/seguimientos",
+   "tipo": "sesion",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "PUT",
+   "ruta": "/api/v1/agent/seguimientos/avisos",
+   "tipo": "sesion",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/seguimientos/consentimiento",
+   "tipo": "sesion",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/sessions",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/sessions/{session_id}/messages",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/subagents",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/tasks",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/tasks",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/tasks/{task_id}",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/tasks/{task_id}/cancel",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/tools",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/tools/invocations",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/agent/tools/{tool_name:path}",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/agent/usage",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/analisis",
+   "tipo": "admin",
+   "limite": "20 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/analisis/{partido_id}",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/auth/activar-codigo",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/auth/login",
+   "tipo": "publica",
+   "limite": "5 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/auth/logout",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/auth/me",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/auth/me",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/auth/registro",
+   "tipo": "publica",
+   "limite": "5 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/health",
+   "tipo": "publica",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ligas/{liga_slug}",
+   "tipo": "publica",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ml/cadena",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ml/deriva",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ml/equipo/{liga}/{equipo}",
+   "tipo": "publica",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ml/errores",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ml/health",
+   "tipo": "publica",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ml/informe-semanal",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ml/modelo",
+   "tipo": "publica",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ml/models",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/ml/predict",
+   "tipo": "publica",
+   "limite": "120 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/ml/predict/interno",
+   "tipo": "clave_interna_ml",
+   "limite": "300 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ml/tools",
+   "tipo": "publica",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/ops/acciones/{accion}",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ops/automatico",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/ops/automatico",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ops/eventos",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ops/senales",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/partidos",
+   "tipo": "publica",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/partidos/pronosticables",
+   "tipo": "publica",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/prediccion-web",
+   "tipo": "sesion",
+   "limite": "15 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/resultados/verificar",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/scheduler/colectar-resultados",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/scheduler/laplace-agents",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/scheduler/reajustar-modelos",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/scheduler/refresco-cuotas",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/scheduler/resultados",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/scheduler/status",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/scheduler/top-picks",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/simulador",
+   "tipo": "publica",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/simulador/{liga_slug}",
+   "tipo": "sesion_con_plan",
+   "limite": "10 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/track-record",
+   "tipo": "publica",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/track-record/calibracion",
+   "tipo": "publica",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/track-record/por-liga",
+   "tipo": "publica",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/track-record/pronosticos.csv",
+   "tipo": "sesion",
+   "limite": "10 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/track-record/transparencia",
+   "tipo": "publica",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/web/agent-predictions",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/web/fixtures",
+   "tipo": "publica",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/web/history",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/web/history/accuracy",
+   "tipo": "sesion",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/web/partidos/{partido_id}/lecturas",
+   "tipo": "publica_con_sesion_opcional",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/web/top-picks",
+   "tipo": "publica",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v2/ml/capacidades",
+   "tipo": "clave_interna_ml",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v2/ml/eval/comparar",
+   "tipo": "clave_interna_ml",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v2/ml/sim/caminos",
+   "tipo": "clave_interna_ml",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v2/ml/sim/escenario",
+   "tipo": "clave_interna_ml",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v2/ml/sim/temporada",
+   "tipo": "clave_interna_ml",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v2/ml/tools",
+   "tipo": "clave_interna_ml",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v2/ml/verificar",
+   "tipo": "clave_interna_ml",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/capabilities",
+   "tipo": "publica",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/dependencies/agent",
+   "tipo": "publica",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/health",
+   "tipo": "publica",
+   "limite": "120 per 1 minute"
+  }
+ ]
+}

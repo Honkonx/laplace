@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "laplace/ml/predict/salida/ml-1",
+  "title": "Respuesta de POST /api/v1/ml/predict (contrato ml-1)",
+  "description": "Mantenido a mano y contrastado con respuestas reales por backend/tests/test_esquema_ml.py. Cualquier clave nueva obliga a actualizar este archivo y a decidir si el contrato sube de versión.",
+  "$defs": {
+    "p1x2": {
+      "type": "object",
+      "required": ["local", "empate", "visitante"],
+      "additionalProperties": false,
+      "properties": {
+        "local": {"type": "number", "minimum": 0, "maximum": 1},
+        "empate": {"type": "number", "minimum": 0, "maximum": 1},
+        "visitante": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "title": "Pronóstico (con el modelo, o degradado con el respaldo histórico o la referencia de la liga)",
+      "type": "object",
+      "required": ["contrato", "ok", "p1x2", "confianza", "validados", "fuente", "degradado", "modelo"],
+      "additionalProperties": false,
+      "properties": {
+        "contrato": {"const": "ml-1"},
+        "ok": {"const": true},
+        "p1x2": {"$ref": "#/$defs/p1x2"},
+        "confianza": {"type": "number"},
+        "validados": {"type": "array", "items": {"type": "string"}, "description": "Mercados de goles que superaron a la tasa base fuera de muestra; solo esos salen en la respuesta"},
+        "fuente": {"enum": ["modelo_laplace", "dixon_coles_historico", "referencia_de_liga"]},
+        "degradado": {"type": "boolean"},
+        "motivo_degradado": {"type": "string"},
+        "equipo_sin_historial": {"type": "boolean"},
+        "liga_modelo": {"type": "string"},
+        "especializado": {"type": "boolean"},
+        "modelo": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "object", "required": ["id", "nombre", "version", "estado"], "additionalProperties": false,
+             "properties": {"id": {"type": "integer"}, "nombre": {"type": "string"}, "version": {"type": "string"}, "estado": {"type": "string"}}}
+          ]
+        },
+        "incertidumbre": {"type": "object", "required": ["p1x2_ic80", "ancho_maximo", "poco_fiable"], "additionalProperties": false,
+                          "properties": {"p1x2_ic80": {"type": "object"}, "ancho_maximo": {"type": "number"}, "poco_fiable": {"type": "boolean"}}},
+        "p1x2_con_mercado": {"$ref": "#/$defs/p1x2"},
+        "btts": {"type": "object"},
+        "over_under": {"type": "object"},
+        "marcadores": {"type": "array"},
+        "goles_esperados": {"type": "object"}
+      }
+    },
+    {
+      "title": "Sin pronóstico (no hay modelo ni respaldo, o la entrada no sirve)",
+      "type": "object",
+      "required": ["contrato", "ok", "motivo"],
+      "additionalProperties": false,
+      "properties": {
+        "contrato": {"const": "ml-1"},
+        "ok": {"const": false},
+        "motivo": {"type": "string", "minLength": 1},
+        "degradado": {"type": "boolean"}
+      }
+    }
+  ]
+}

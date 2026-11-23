@@ -214,6 +214,12 @@ def _registrar_peticion(db: Session, hoy: str) -> None:
     _guardar_consumo(db, hoy, int(actual.get("peticiones", 0)) + 1, actual.get("restante_api"))
 
 
+def _devolver_peticion(db: Session, hoy: str) -> None:
+    """Deshace `_registrar_peticion` cuando la petición nunca salió (falta la clave): el tope diario cuenta solo lo que se envió."""
+    actual = consumo_colector_hoy(db, hoy)
+    _guardar_consumo(db, hoy, max(0, int(actual.get("peticiones", 0)) - 1), actual.get("restante_api"))
+
+
 def _sellar(db: Session, fecha: str) -> None:
     guardar_stats_cache(db, f"colector:sellada:{fecha}", "colector", {"sellada": True}, ttl_horas_override=24 * 14)
 
@@ -250,10 +256,14 @@ def _validar_fechas(fechas: list[str], hoy: datetime) -> tuple[list[str], list[d
 # ─── Fuente real ──────────────────────────────────────────────────────────────
 
 
+class FuenteNoConfigurada(RuntimeError):
+    """La fuente no puede pedir nada porque falta su clave: no sale ninguna petición, así que no se cuenta contra el tope diario."""
+
+
 async def pedir_livescore6(client: httpx.AsyncClient, fecha_raw: str) -> tuple[list[dict] | None, str | None]:
     """Una petición a LiveScore6 `list-by-date`. Devuelve (stages, cuota restante del plan). Lanza si falla."""
     if not settings.LIVESCORE6_KEY:
-        raise RuntimeError("LIVESCORE6_KEY no configurada")
+        raise FuenteNoConfigurada("LIVESCORE6_KEY no configurada")
     r = await get_con_reintento_429(
         client, gateway.LIVESCORE6_URL.format(fecha=fecha_raw), log=log, fuente="livescore6-colector",
         headers={"x-rapidapi-key": settings.LIVESCORE6_KEY, "x-rapidapi-host": "livescore6.p.rapidapi.com"},
@@ -377,6 +387,15 @@ async def ejecutar_colector(
         _registrar_peticion(db, hoy)
         try:
             stages, restante = await fuente(client, fecha.replace("-", ""))
+        except FuenteNoConfigurada as exc:
+            # Sin clave no salió nada: no gasta del tope (antes marcaba 5 de 8 sin una sola petición real).
+            gastadas -= 1
+            resumen["peticiones"] -= 1
+            _devolver_peticion(db, hoy)
+            log.warning("colector fecha=%s sin clave de la fuente: %s", fecha, str(exc)[:150])
+            resumen["fallidas"] += 1
+            resumen["fechas_fallidas"].append(fecha)
+            continue
         except Exception as exc:  # noqa: BLE001 — una fuente caída no debe tumbar el job ni las demás fechas
             log.warning("colector fecha=%s fuente fallo: %s", fecha, str(exc)[:150])
             resumen["fallidas"] += 1

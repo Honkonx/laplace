@@ -4,7 +4,7 @@ caché de consenso.
 
 Port de las funciones equivalentes de db_query.py — llamadas hoy desde WF-B
 (`Guardar en BD`, wfb-019) con `body: { cmd: '' }` VACÍO en 7 de sus 7 pasos (confirmado por
-grep, ver docs/humano/ de esta ronda): ningún análisis con IA persiste hoy, ningún job de plan
+grep): ningún análisis con IA persiste hoy, ningún job de plan
 pro/max se marca `listo`. Acá cada función hace el `INSERT`/`UPDATE` real.
 """
 from __future__ import annotations

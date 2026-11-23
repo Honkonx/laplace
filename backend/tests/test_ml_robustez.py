@@ -84,10 +84,24 @@ def cliente_con_modelo(db, artefacto, monkeypatch):
     app.dependency_overrides.clear()
 
 
+def _sin_eco_de_la_entrada(texto: str) -> str:
+    """FastAPI devuelve en `input` lo que mandó el cliente: una clave generada como «A:\» no es una ruta del servidor (falso positivo medido 2026-11-18)."""
+    try:
+        cuerpo = json.loads(texto)
+    except ValueError:
+        return texto
+    detalle = cuerpo.get("detail") if isinstance(cuerpo, dict) else None
+    if isinstance(detalle, list):
+        for fila in detalle:
+            if isinstance(fila, dict):
+                fila.pop("input", None)
+    return json.dumps(cuerpo)
+
+
 def _revisar(r):
     """Invariantes de cualquier respuesta: nunca 5xx, sin trazas ni rutas, y si trae p1x2 es una distribución válida."""
     assert r.status_code < 500, (r.status_code, r.text[:300])
-    assert not PROHIBIDO.search(r.text), r.text[:300]
+    assert not PROHIBIDO.search(_sin_eco_de_la_entrada(r.text)), r.text[:300]
     if r.status_code >= 400:
         assert r.text.strip(), "un rechazo sin cuerpo"
         assert {"detail", "motivo", "error"} & set(r.json())
@@ -244,6 +258,13 @@ def test_propiedad_http_sin_modelo_nunca_5xx(cliente, cuerpo):
 @given(cuerpo=st.recursive(st.none() | st.booleans() | st.integers() | st.text(max_size=20), lambda hijos: st.lists(hijos, max_size=4) | st.dictionaries(st.text(max_size=8), hijos, max_size=4), max_leaves=12))
 def test_propiedad_json_arbitrario_se_rechaza_con_motivo_o_responde(cliente_con_modelo, cuerpo):
     r = _post(cliente_con_modelo, json.dumps(cuerpo).encode("utf-8"))
+    _revisar(r)
+
+
+def test_una_clave_que_parece_ruta_de_windows_es_eco_del_cliente_no_una_fuga(cliente_con_modelo):
+    """Caso que Hypothesis encontró el 2026-11-18: la clave «A:\» vuelve en `input` del 422 y el regex la tomaba por una ruta del servidor."""
+    r = _post(cliente_con_modelo, json.dumps({"A:": None}).encode("utf-8"))
+    assert r.status_code == 422 and "A:" in r.text
     _revisar(r)
 
 

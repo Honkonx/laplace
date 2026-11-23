@@ -9,6 +9,9 @@ from sqlalchemy.orm import Session
 
 from backend.api.core.config import settings
 from backend.api.models.metricas import EstadoFuenteDeportiva
+import logging
+
+log = logging.getLogger("laplace.source_health")
 
 
 def _now() -> str:
@@ -30,6 +33,7 @@ async def _probe(
         respuesta = await client.get(url, headers=headers, params=params, timeout=15)
         return {"fuente": fuente, "configurada": True, "saludable": respuesta.status_code == 200, "status_http": respuesta.status_code, "latencia_ms": round((time.perf_counter() - inicio) * 1000, 1), "cuota_restante": respuesta.headers.get("x-requests-remaining") or respuesta.headers.get("x-ratelimit-requests-remaining"), "detalle": None if respuesta.status_code == 200 else f"HTTP {respuesta.status_code}"}
     except Exception as exc:
+        log.debug("_probe: error ignorado a propósito (el flujo sigue)", exc_info=True)
         return {"fuente": fuente, "configurada": True, "saludable": False, "detalle": type(exc).__name__, "latencia_ms": round((time.perf_counter() - inicio) * 1000, 1)}
 
 

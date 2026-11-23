@@ -34,6 +34,8 @@ EXPERIMENTOS_BASE = (
     ("dixon_coles_historico", "Dixon-Coles entrenado con histórico (puro, sin cuotas)", "propio", "dc-decay-v1"),
     ("dc_mas_mercado_historico", "Dixon-Coles apilado con cuotas del mercado", "propio", "dc-mercado-v1"),
     ("laplace_modelo", "Modelo propio Laplace (jerárquico por liga)", "propio", "laplace-jerarquico-v1"),
+    ("laplace_dc_ensamble", "Ensamble en sombra: 55 % Laplace + 45 % Dixon-Coles (MJ-2)", "propio", "laplace-dc-ensamble-v1"),
+    ("laplace_goles_tiros", "Goles y tiros en sombra: mezcla de λ de goles, tiros y tiros a puerta (GO-4); depende de la licencia de los datos de tiros", "propio", "laplace-goles-tiros-v1"),
 )
 
 
@@ -83,7 +85,8 @@ def registrar_pronostico(db: Session, *, experimento_codigo: str, partido_id: st
                          prob_empate: float | None = None, prob_visitante: float | None = None,
                          marcador_probable: str | None = None, goles_local_esperados: float | None = None,
                          goles_visitante_esperados: float | None = None, rango_goles_total: str | None = None,
-                         prob_empate_90: float | None = None, ahora: datetime | None = None) -> PronosticoExperimental:
+                         prob_empate_90: float | None = None, cuotas: tuple[float, float, float] | list[float] | None = None,
+                         ahora: datetime | None = None) -> PronosticoExperimental:
     """Registra una observación de sombra sin permitir retrospectiva.
 
     Solo acepta probabilidades 1X2 completas y normalizadas. Si se conoce kickoff, el corte
@@ -118,6 +121,10 @@ def registrar_pronostico(db: Session, *, experimento_codigo: str, partido_id: st
     if existente:
         return existente
     snapshot = datos or {}
+    # MD-12b: las cuotas del momento (si se conocían) se guardan junto al pronóstico, para compararlo luego con el mercado sin margen; una cuota fuera de rango se descarta.
+    from backend.api.ml.laplace import apilado
+
+    cuotas_ok = apilado.cuotas_validas(cuotas) or apilado.cuotas_validas(snapshot.get("cuotas"))
     fila = PronosticoExperimental(
         experimento_codigo=experimento_codigo, partido_id=partido_id, fecha_partido=fecha_partido,
         hora_kickoff=hora_kickoff, liga=liga, local=local, visitante=visitante, fuente=fuente,
@@ -127,6 +134,7 @@ def registrar_pronostico(db: Session, *, experimento_codigo: str, partido_id: st
         prob_visitante=prob_visitante, marcador_probable=marcador_probable,
         goles_local_esperados=goles_local_esperados, goles_visitante_esperados=goles_visitante_esperados,
         rango_goles_total=rango_goles_total, prob_empate_90=prob_empate_90, creado_en=_now(),
+        cuota_local=cuotas_ok[0] if cuotas_ok else None, cuota_empate=cuotas_ok[1] if cuotas_ok else None, cuota_visitante=cuotas_ok[2] if cuotas_ok else None,
     )
     db.add(fila)
     db.flush()
@@ -460,6 +468,7 @@ from backend.api.services.laboratorio_modelo_laplace import (  # noqa: E402,F401
     _registrar_prediccion_del_modelo,
     comparar_en_vivo,
     cruces_de_umbral,
+    registrar_ensamble_laplace_dc,
     registrar_modelo_laplace,
     registrar_proximos,
 )

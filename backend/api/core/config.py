@@ -64,8 +64,7 @@ class Settings(BaseSettings):
 
     # Cascada de IA free-tier (agregada 2026-09-05, sin créditos de Anthropic disponibles) —
     # ver services/ai_client.py. Orden de la cascada: Gemini → Groq → OpenRouter → Claude.
-    # Modelos fijados EMPÍRICAMENTE (una llamada real de prueba cada uno, no por catálogo/doc),
-    # ver docs/humano/ de esta ronda para el detalle de las pruebas.
+    # Modelos fijados EMPÍRICAMENTE (una llamada real de prueba cada uno, no por catálogo/doc).
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "openai/gpt-oss-120b"           # el más rápido de los 3 en la prueba real (~0.08s)
     GOOGLE_API_KEY: str = ""
@@ -111,6 +110,27 @@ class Settings(BaseSettings):
     AVISOS_HORA_INICIO: int = 8   # horario activo (hora de Chile): fuera de él no se envía ningún aviso
     AVISOS_HORA_FIN: int = 22
     AVISOS_MAX_PARTIDOS_24H: int = 6   # partidos avisados por usuario en 24 h (previos y finales)
+    # Coordinador operativo (plan agente/06): vigila al backend desde el proceso del agente y avisa al administrador (SPORTS_ADMIN_ID) por el bot del agente.
+    OPS_COORDINADOR: bool = True
+    OPS_INTERVALO_S: int = 60
+    OPS_SILENCIO_INICIO: int = 23     # hora de Chile desde la que solo se avisa lo crítico
+    OPS_SILENCIO_FIN: int = 8
+    OPS_CUOTA_AVISO: float = 0.20     # fracción de la cuota que queda
+    OPS_CUOTA_CRITICO: float = 0.05
+    OPS_LATIDO_MAX_S: int = 300
+    OPS_LATIDO_EXTERNO_URL: str = ""  # OP-12: URL de «estoy vivo» de un monitor externo (healthchecks.io, UptimeRobot…); vacía = desactivado. Es secreta.
+    OPS_ATRASADAS_AVISO: int = 5
+    OPS_ATRASADAS_CRITICO: int = 20
+    OPS_RPS_VIVO_UMBRAL: float = 0.03  # MD-13: cuánto puede subir el RPS en vivo sobre el histórico antes de avisar
+    OPS_RPS_VIVO_N_MIN: int = 100      # MD-13: casos en vivo mínimos para comparar
+    SANDBOX_LIGA_CSV: str = ""              # liga INVENTADA del sandbox que el agente puede consultar (sandbox/salidas/datos/<archivo>.csv); vacío = apagada (services/sandbox_liga.py)
+    AGENTE_CICLO_ACTIVO: bool = True        # el agente orquesta cada 30 min: descubrir, pronosticar, IA, verificar y seguir (services/agente_ciclo.py)
+    AGENTE_CICLO_IA_POR_CICLO: int = 2      # hipótesis de IA por API como máximo en cada ciclo
+    AGENTE_CICLO_IA_POR_DIA: int = 12       # y por día (cuida la cuota de la IA)
+    AGENTE_CICLO_SEGUIR_HORAS: int = 6
+    AGENTE_CICLO_MAX_SIN_CICLO_MIN: int = 180   # el coordinador avisa si pasan más de 3 h sin un ciclo del agente      # cada cuántas horas reconstruye el estado por equipo del modelo
+    OPS_DISCO_AVISO_GB: float = 5.0
+    OPS_DISCO_CRITICO_GB: float = 2.0
     AGENT_PREGUNTAR_VIA: bool = True  # «A vs B» sin vía pregunta «bot o IA»; en False el agente decide y pronostica con el modelo y el bot (MS-3 lo hace ya para lo que se sigue)
     AI_CRITICO: bool = False  # MB-21: segunda lectura informativa de la IA (coherencia, supuestos dudosos); no cambia cifras ni pick
     AI_ANALISIS_JSON: bool = True

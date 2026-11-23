@@ -6,21 +6,26 @@ logos, filtros y una política visible de relevancia que comparte datos con app 
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from collections import Counter
+from datetime import date as _date, datetime, timedelta
 
 import httpx
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, or_
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from backend.api.db.session import get_db
 from backend.api.models.partidos import PartidoDia
-from backend.api.models.predicciones import HistorialPrediccionWeb, PrediccionVarianteAgente
-from backend.api.core.auth_deps import obtener_usuario_actual
+from backend.api.models.predicciones import CORTE_MOTOR_CON_PUERTA_CALIDAD, HistorialPrediccionWeb, PrediccionVarianteAgente, PronosticoExperimental
+from backend.api.core.auth_deps import obtener_usuario_actual, obtener_usuario_opcional
+from backend.api.core.rate_limit import limitar
+from backend.api.core import horario
+from backend.api.core.horario import fecha_chile
 from backend.api.services import ligas_ident
 from backend.api.services.gateway import obtener_fixtures_cascada
 from backend.api.services.top_picks import LIGAS_OK
 from backend.api.db import recomendaciones_repo
+from backend.api.db.partidos_repo import ESTADOS_TERMINADOS_REPO
 
 log = logging.getLogger("laplace.web_catalog")
 
@@ -45,7 +50,8 @@ FALLBACK_MAX = 30  # selección editorial acotada cuando el día no tiene ligas 
 
 
 @router.get("/top-picks")
-def top_picks_publicados(date: str = Query(..., pattern=r"^\d{8}$"), db: Session = Depends(get_db)) -> dict:
+@limitar("60/minute")
+def top_picks_publicados(request: Request, date: str = Query(..., pattern=r"^\d{8}$"), db: Session = Depends(get_db)) -> dict:
     """Devuelve solamente picks ya guardados; jamás genera ni publica desde una lectura."""
     return {"date": date, "picks": recomendaciones_repo.leer_recomendaciones(db, date)}
 
@@ -81,11 +87,22 @@ def _pronosticable(row: PartidoDia) -> bool:
         return False
 
 
+def _dia_de(row: PartidoDia) -> str:
+    """El día del partido en Chile: el de su inicio UTC. La fecha guardada es la del proveedor (LiveScore agrupa por su propio día) y en 35 % de los partidos medidos difería; sin inicio se usa la guardada (`instantes-en-utc-y-hora-de-chile.md`)."""
+    return fecha_chile(row.kick_off_utc) or row.fecha
+
+
+def _fechas_vecinas(dia: str) -> list[str]:
+    """El día pedido y los dos contiguos: un partido del 16 en Chile puede venir guardado con la fecha del 17 del proveedor."""
+    d = _date.fromisoformat(dia)
+    return [(d - timedelta(days=1)).isoformat(), dia, (d + timedelta(days=1)).isoformat()]
+
+
 def _fixture(row: PartidoDia) -> dict:
     return {
         "pronosticable": _pronosticable(row),
         "id": row.match_id,
-        "date": row.fecha,
+        "date": _dia_de(row),
         "kickoff": row.kick_off_utc or row.hora_chile,
         "status": row.status,
         "score": {"home": row.goles_local, "away": row.goles_visitante},
@@ -108,7 +125,7 @@ def history(limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0), 
     query = db.query(HistorialPrediccionWeb).filter(HistorialPrediccionWeb.user_id == usuario["sub"])
     total = query.count()
     rows = query.order_by(HistorialPrediccionWeb.id.desc()).offset(offset).limit(limit).all()
-    return {"total": total, "items": [{"id": row.id, "date": row.fecha, "league": row.liga, "home": row.local, "away": row.visitante, "pick": row.pick, "confidence": row.confianza, "created_at": row.creado_en} for row in rows]}
+    return {"total": total, "items": [{"id": row.id, "match_id": row.partido_id, "date": row.fecha, "league": row.liga, "home": row.local, "away": row.visitante, "pick": row.pick, "confidence": row.confianza, "created_at": row.creado_en} for row in rows]}
 
 
 @router.get("/agent-predictions")
@@ -121,8 +138,83 @@ def agent_predictions(match_id: str | None = Query(None, max_length=255), limit:
     return {"items": [{"id": row.id, "match_id": row.partido_id, "date": row.fecha, "home": row.local, "away": row.visitante, "via": row.via, "pick": row.pick, "scoreline": row.marcador_probable, "confidence": row.confianza, "provider": row.proveedor, "model": row.modelo, "created_at": row.creado_en} for row in rows]}
 
 
+# Las lecturas que el laboratorio guarda de cada partido ANTES de que se juegue (`pronosticos_experimentales`): quién la hizo, de qué tipo y en qué orden se muestran.
+LECTURAS = {
+    "laplace_modelo": ("Modelo propio de Laplace", "modelo", 0),
+    "laplace_dc_ensamble": ("Ensamble Laplace + Dixon-Coles (en sombra)", "modelo", 1),
+    "dixon_coles_historico": ("Dixon-Coles con el histórico", "modelo", 2),
+    "dc_mas_mercado_historico": ("Dixon-Coles con las cuotas del mercado", "modelo", 3),
+    "python_baseline": ("Bot: motor estadístico", "bot", 4),
+    "python_plus_ia": ("Bot contrastado con la IA", "bot", 5),
+    "ia_simple": ("IA: hipótesis (explica y contrasta, no calcula)", "ia", 6),
+    "api_football_prediction": ("API-Football (referencia)", "referencia", 7),
+    "bsd_catboost": ("BSD CatBoost (referencia)", "referencia", 8),
+}
+
+
+def _lado_del_pick(pick: str | None, local: str, visitante: str) -> str | None:
+    """Normaliza el pick de cualquier fuente a local, empate o visitante (algunas guardan el nombre del equipo)."""
+    p = (pick or "").strip().casefold()
+    if p in {"local", "empate", "visitante"}:
+        return p
+    if p and p == (local or "").strip().casefold():
+        return "local"
+    if p and p == (visitante or "").strip().casefold():
+        return "visitante"
+    return None
+
+
+@router.get("/partidos/{partido_id}/lecturas")
+@limitar("60/minute")
+def lecturas_de_partido(request: Request, partido_id: str, db: Session = Depends(get_db), usuario: dict | None = Depends(obtener_usuario_opcional)) -> dict:
+    """Las lecturas guardadas de un partido (modelo, bot, IA y referencias) y cómo le fue a cada una contra el resultado real.
+
+    Visibilidad (revisión de seguridad 2026-11-18): antes de que el partido termine, las lecturas son el pronóstico del producto, que se pide con sesión y cuota por plan (`/prediccion-web`); mostrarlas aquí
+    sin sesión lo esquivaría. Por eso solo las ve un administrador; el público ve cuántas hay guardadas y, al terminar el partido, todas, para compararlas con el resultado. Las referencias de terceros
+    (API-Football, BSD) no son públicas nunca: solo las ve un administrador. Sin lecturas devuelve la lista vacía (no se inventa ninguna)."""
+    filas = db.query(PronosticoExperimental).filter(PronosticoExperimental.partido_id == partido_id).order_by(PronosticoExperimental.id.desc()).all()
+    base = db.query(PartidoDia).filter(PartidoDia.match_id == partido_id).first()
+    if base is None and not filas:
+        raise HTTPException(status_code=404, detail="partido desconocido")
+    ref = filas[0] if filas else None
+    local = (base.local if base else ref.local) or ""
+    visitante = (base.visitante if base else ref.visitante) or ""
+    gl = base.goles_local if base and base.goles_local is not None else next((f.goles_local_real for f in filas if f.goles_local_real is not None), None)
+    gv = base.goles_visitante if base and base.goles_visitante is not None else next((f.goles_visitante_real for f in filas if f.goles_visitante_real is not None), None)
+    # Solo cuenta como terminado un partido en estado final (o ya verificado por el laboratorio): un partido en juego (1H, 2H, HT, SUSP) ya trae marcador parcial y eso no abre las lecturas ni se califica
+    terminado = (base is not None and base.status in ESTADOS_TERMINADOS_REPO) or any(f.goles_local_real is not None for f in filas)
+    if not terminado:
+        gl = gv = None
+    real = None if gl is None or gv is None else ("local" if gl > gv else "visitante" if gv > gl else "empate")
+    vistas: set[str] = set()
+    lecturas = []
+    for f in filas:                         # la más reciente de cada fuente
+        if f.variante in vistas or f.variante not in LECTURAS:
+            continue
+        vistas.add(f.variante)
+        nombre, tipo, orden = LECTURAS[f.variante]
+        lado = _lado_del_pick(f.pick, local, visitante)
+        probs = None if None in (f.prob_local, f.prob_empate, f.prob_visitante) else {"local": f.prob_local, "empate": f.prob_empate, "visitante": f.prob_visitante}
+        # Lo que el bot guardó con el motor anterior a la corrección (unidades del Poisson) se muestra rotulado y no cuenta como evidencia (`evidencia-historica-antes-de-promover.md`).
+        motor_anterior = tipo == "bot" and bool(f.creado_en) and f.creado_en[:10] < CORTE_MOTOR_CON_PUERTA_CALIDAD
+        lecturas.append({"codigo": f.variante, "nombre": nombre, "tipo": tipo, "orden": orden, "motor_anterior": motor_anterior, "probabilidades": probs, "pick": lado, "pick_texto": f.pick,
+                         "goles_esperados": None if motor_anterior or f.goles_local_esperados is None or f.goles_visitante_esperados is None else {"local": f.goles_local_esperados, "visitante": f.goles_visitante_esperados},
+                         "guardada_en": f.creado_en, "acerto": None if real is None or lado is None else lado == real, "log_loss": f.log_loss, "rps": f.rps})
+    lecturas.sort(key=lambda x: x["orden"])
+    es_admin = bool(usuario) and usuario.get("rol") == "admin"
+    guardadas = len(lecturas)
+    visibles = [x for x in lecturas if es_admin or x["tipo"] != "referencia"] if (es_admin or real is not None) else []
+    return {"partido": {"id": partido_id, "fecha": base.fecha if base else ref.fecha_partido, "inicio_utc": (base.kick_off_utc if base else None) or (ref.hora_kickoff if ref else None),
+                        "liga": (base.liga_nombre if base else ref.liga), "local": local, "visitante": visitante, "estado": base.status if base else None,
+                        "goles": None if gl is None or gv is None else {"local": gl, "visitante": gv}},
+            "resultado": real, "lecturas": visibles, "guardadas": guardadas, "restringido": len(visibles) < guardadas,
+            "nota": "Cada lectura se guardó antes del partido. La IA da una hipótesis y nunca entra al consenso; las referencias son de terceros." }
+
+
 @router.get("/fixtures")
+@limitar("60/minute")
 async def fixtures(
+    request: Request,
     date: str = Query(..., pattern=r"^\d{8}$"),
     scope: str = Query("priority", pattern="^(priority|all)$"),
     league: str | None = Query(None, max_length=120),
@@ -137,10 +229,11 @@ async def fixtures(
     date_db = f"{date[:4]}-{date[4:6]}-{date[6:]}"
     # La web es un consumidor de primera clase: si la caché está vacía, activa la misma
     # cascada del bot. Antes dependía por error de que otro canal hubiese consultado primero.
-    if not db.query(PartidoDia.match_id).filter(PartidoDia.fecha == date_db, PartidoDia.cache_invalidado == 0).first():
+    if not db.query(PartidoDia.match_id).filter(PartidoDia.fecha == date_db, PartidoDia.cache_invalidado == 0).first() and horario.dentro_de_la_ventana_de_fuentes(date_db):
         async with httpx.AsyncClient() as client:
             await obtener_fixtures_cascada(db, client, date)
-    query = db.query(PartidoDia).filter(PartidoDia.fecha == date_db, PartidoDia.cache_invalidado == 0)
+    vecinas = _fechas_vecinas(date_db)
+    query = db.query(PartidoDia).filter(PartidoDia.fecha.in_(vecinas), PartidoDia.cache_invalidado == 0)
     # Con búsqueda de texto se busca en TODAS las competiciones: filtrar antes por "relevantes" hacía que
     # buscar un equipo de una liga no destacada (p. ej. "Brann") devolviera 0 resultados.
     aplicar_relevancia = scope == "priority" and not q
@@ -151,7 +244,7 @@ async def fixtures(
     if q:
         term = f"%{q.strip()}%"
         query = query.filter(or_(PartidoDia.local.ilike(term), PartidoDia.visitante.ilike(term), PartidoDia.liga_nombre.ilike(term)))
-    rows_candidatos = query.order_by(PartidoDia.kick_off_utc.asc(), PartidoDia.hora_chile.asc()).all()
+    rows_candidatos = [row for row in query.order_by(PartidoDia.kick_off_utc.asc(), PartidoDia.hora_chile.asc()).all() if _dia_de(row) == date_db]
     if aplicar_relevancia:
         # El proveedor no garantiza slugs estables ni trae siempre el id de liga: se combina id y nombre base.
         rows_candidatos = [row for row in rows_candidatos if _is_priority(row.liga_nombre, row.liga_codigo)]
@@ -160,21 +253,17 @@ async def fixtures(
     # editorial limitada en lugar de una pantalla vacía. La respuesta lo declara.
     effective_scope = scope
     if aplicar_relevancia and total == 0 and not league:
-        query = db.query(PartidoDia).filter(PartidoDia.fecha == date_db, PartidoDia.cache_invalidado == 0)
+        query = db.query(PartidoDia).filter(PartidoDia.fecha.in_(vecinas), PartidoDia.cache_invalidado == 0)
         rows_candidatos = [
             row for row in query.order_by(PartidoDia.kick_off_utc.asc(), PartidoDia.hora_chile.asc()).all()
-            if not any(term in _nombre_base(row.liga_nombre) for term in PRIORITY_REJECTED)
+            if _dia_de(row) == date_db and not any(term in _nombre_base(row.liga_nombre) for term in PRIORITY_REJECTED)
         ][:FALLBACK_MAX]
         total = len(rows_candidatos)
         effective_scope = "fallback"
     rows = rows_candidatos[offset:offset + limit]
-    all_leagues = (
-        db.query(PartidoDia.liga_slug, PartidoDia.liga_nombre, PartidoDia.liga_logo, func.count(PartidoDia.match_id), PartidoDia.liga_pais)
-        .filter(PartidoDia.fecha == date_db, PartidoDia.cache_invalidado == 0)
-        .group_by(PartidoDia.liga_slug, PartidoDia.liga_nombre, PartidoDia.liga_logo, PartidoDia.liga_pais)
-        .order_by(PartidoDia.liga_nombre.asc())
-        .all()
-    )
+    del_dia = [row for row in db.query(PartidoDia).filter(PartidoDia.fecha.in_(vecinas), PartidoDia.cache_invalidado == 0).all() if _dia_de(row) == date_db]
+    conteo = Counter((row.liga_slug, row.liga_nombre, row.liga_logo, row.liga_pais) for row in del_dia)
+    all_leagues = sorted(((slug, name, logo, n, pais) for (slug, name, logo, pais), n in conteo.items()), key=lambda x: x[1] or "")
     return {
         "date": date,
         "scope": effective_scope,

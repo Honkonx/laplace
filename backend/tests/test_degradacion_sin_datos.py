@@ -96,7 +96,7 @@ def test_el_mensaje_sin_pronostico_escapa_html_de_telegram():
     assert "Harland &amp; Wolff" in texto and "&lt;Club&gt;" in texto and "x &lt; y" in texto
 
 
-def test_endpoint_pronosticables_solo_lista_partidos_con_modelo(db_session, monkeypatch):
+def test_endpoint_pronosticables_solo_lista_partidos_con_modelo(db_session, monkeypatch, peticion):
     from backend.api.models.partidos import PartidoDia
     from backend.api.routers import partidos as router_partidos
 
@@ -109,7 +109,7 @@ def test_endpoint_pronosticables_solo_lista_partidos_con_modelo(db_session, monk
                                   hora_chile=f"1{i}:00", status="scheduled"))
     db_session.add(PartidoDia(fecha="2026-10-20", match_id="9", liga_nombre="Liga X", local="Con Modelo", visitante="R", status="finished"))
     db_session.commit()
-    r = router_partidos.partidos_pronosticables("20261020", db_session)
+    r = router_partidos.partidos_pronosticables(peticion, "20261020", db_session)   # sin el límite de peticiones: no hay Request al llamarla directo
     assert r["total_programados"] == 3 and r["total_pronosticables"] == 2
     assert [p["local"] for p in r["partidos"]] == ["Con Modelo", "Nuevo"]
     assert r["partidos"][1]["cobertura"] == "equipo_sin_historial"

@@ -6,17 +6,24 @@ generar costo, modificar datos o publicar en Telegram exigen administrador y con
 """
 from __future__ import annotations
 
+import asyncio
+import logging
+
 from dataclasses import asdict, dataclass
-from datetime import date
 import time
 from typing import Any
 
 import httpx
 
 from backend.api.core.config import settings
-from backend.api.services import agent_piezas, conocimiento_equipos, conocimiento_referencia, conocimiento_texto, pronostico_conjunto
+from backend.api.services import agent_piezas, conocimiento_equipos, conocimiento_referencia, conocimiento_texto, pronostico_conjunto  # noqa: F401  (conocimiento_*: una prueba los parchea desde aquí; la lógica que los usa vive ahora en agent_tools_puras)
 from backend.api.services.agent_guard import consumir_prediccion, host_confiable
 from backend.api.services.ligas import LIGAS
+from backend.api.services.agent_tools_puras import (  # noqa: F401  (se reexponen con los mismos nombres)
+    _ejecutar_conocimiento, _fecha, _filtrar_partidos, _politica_publicacion, _porcentajes, _tasa_base, _texto_argumento, resumir_prediccion,
+)
+
+log = logging.getLogger("laplace.agent_tools")
 
 
 @dataclass(frozen=True)
@@ -54,26 +61,6 @@ _CACHE_TTL_SECONDS = 15.0
 _MAX_REQUESTS_PER_MINUTE = 60
 
 
-def _politica_publicacion(resultado: dict) -> dict:
-    """Decisión de `agent_politica_publicacion` sobre la vista previa de Top Picks. Nunca rompe la herramienta: ante un fallo devuelve el caso conservador."""
-    import os
-
-    from backend.api.services import agent_politica_publicacion as politica
-
-    try:
-        from sqlalchemy import func
-
-        from backend.api.db.session import SessionLocal
-        from backend.api.models.predicciones import PronosticoExperimental as Obs
-
-        with SessionLocal() as db:
-            evidencia = int(db.query(func.count(Obs.id)).filter(Obs.variante == "python_baseline", Obs.log_loss.is_not(None)).scalar() or 0)
-    except Exception:  # noqa: BLE001
-        evidencia = 0
-    habilitado = os.getenv("AGENTE_PUBLICA_SOLO", "0").strip().lower() in {"1", "true", "si", "sí", "on"}
-    return politica.evaluar((resultado.get("resultado") or resultado) if isinstance(resultado, dict) else {}, evidencia, habilitado)
-
-
 def _controlar_limite() -> None:
     now = time.monotonic()
     _REQUEST_WINDOW[:] = [stamp for stamp in _REQUEST_WINDOW if now - stamp < 60]
@@ -82,92 +69,15 @@ def _controlar_limite() -> None:
     _REQUEST_WINDOW.append(now)
 
 
+HERRAMIENTA_SANDBOX = SportsTool("sandbox.liga", "Consulta una liga INVENTADA del sandbox (tabla, perfil de equipo o pronóstico) para probar conversaciones sin datos reales; solo existe si el sandbox la activó.", True, False)
+
+
 def listar_herramientas_deportivas(*, es_admin: bool = True) -> list[dict[str, Any]]:
-    """Catálogo de herramientas; sin `es_admin` oculta las exclusivas de administrador."""
-    return [asdict(tool) for tool in SPORTS_TOOLS if es_admin or not tool.admin_only]
+    """Catálogo de herramientas; sin `es_admin` oculta las exclusivas de administrador. `sandbox.liga` solo aparece con la liga inventada activada."""
+    from backend.api.services import sandbox_liga
 
-
-def _texto_argumento(argumentos: dict[str, Any], *claves: str, requerido: bool = True) -> str | None:
-    """Primer argumento de texto presente entre `claves`; valida tipo y largo (≤ 200)."""
-    for clave in claves:
-        valor = argumentos.get(clave)
-        if valor is None or valor == "":
-            continue
-        if not isinstance(valor, str):
-            raise ValueError(f"{clave} debe ser texto")
-        valor = valor.strip()
-        if len(valor) > 200:
-            raise ValueError(f"{clave} es demasiado largo (máximo 200 caracteres)")
-        if valor:
-            return valor
-    if requerido:
-        raise ValueError(f"Falta el argumento {claves[0]}")
-    return None
-
-
-def _ejecutar_conocimiento(nombre: str, argumentos: dict[str, Any]) -> dict:
-    """Herramientas `knowledge.*`: respuesta determinista desde `knowledge/`, sin red ni IA.
-
-    Devuelve `data` (estructura para pintar), `texto` (mensaje listo para chat) y `estado`."""
-    if nombre == "knowledge.compare_teams":
-        from backend.api.services import agent_tools_extra
-
-        return agent_tools_extra.comparar_perfiles(_texto_argumento(argumentos, "team_a") or "", _texto_argumento(argumentos, "team_b") or "")
-    if nombre == "knowledge.team_profile":
-        data = conocimiento_equipos.perfil_equipo(_texto_argumento(argumentos, "team", "equipo") or "", _texto_argumento(argumentos, "league", "liga", requerido=False))
-        texto = conocimiento_texto.texto_equipo(data)
-    elif nombre == "knowledge.league_profile":
-        data = conocimiento_referencia.perfil_liga(_texto_argumento(argumentos, "league", "liga") or "")
-        texto = conocimiento_texto.texto_liga(data)
-    else:
-        data = conocimiento_referencia.buscar_glosario(_texto_argumento(argumentos, "term", "termino") or "")
-        texto = conocimiento_texto.texto_glosario(data)
-    return {"ok": True, "tool": nombre, "estado": data["estado"], "data": data, "texto": texto}
-
-
-def _fecha(valor: str | None) -> str:
-    raw = (valor or "").strip()
-    if not raw:
-        return date.today().strftime("%Y%m%d")
-    if len(raw) == 8 and raw.isdigit():
-        return raw
-    try:
-        return date.fromisoformat(raw).strftime("%Y%m%d")
-    except ValueError as exc:
-        raise ValueError("La fecha debe usar YYYY-MM-DD o YYYYMMDD") from exc
-
-
-def _filtrar_partidos(data: dict, args: dict[str, Any]) -> list[dict]:
-    partidos = data.get("partidos", data.get("fixtures", []))
-    if not partidos and isinstance(data.get("Stages"), list):
-        partidos = []
-        for stage in data["Stages"]:
-            if not isinstance(stage, dict):
-                continue
-            liga = stage.get("Snm") or stage.get("CompN") or ""
-            for event in stage.get("Events", []):
-                if not isinstance(event, dict):
-                    continue
-                local = (event.get("T1") or [{}])[0]
-                visitante = (event.get("T2") or [{}])[0]
-                partidos.append({"match_id": str(event.get("Eid", "")), "local": local.get("Nm", ""), "visitante": visitante.get("Nm", ""), "liga": liga, "fecha": event.get("Esd"), "status": event.get("Eps"), "raw": event})
-    if not isinstance(partidos, list):
-        return []
-    liga = str(args.get("league", args.get("liga", ""))).strip().casefold()
-    equipo = str(args.get("team", args.get("equipo", ""))).strip().casefold()
-    resultado = []
-    for partido in partidos:
-        if not isinstance(partido, dict):
-            continue
-        texto_liga = str(partido.get("liga", partido.get("league", ""))).casefold()
-        texto_equipos = " ".join(str(partido.get(key, "")) for key in ("local", "visitante", "home", "away")).casefold()
-        if liga and liga not in texto_liga:
-            continue
-        if equipo and equipo not in texto_equipos:
-            continue
-        resultado.append(partido)
-    limit = min(max(int(args.get("limit", 50)), 1), 200)
-    return resultado[:limit]
+    herramientas = [*SPORTS_TOOLS, *([HERRAMIENTA_SANDBOX] if sandbox_liga.activa() else [])]
+    return [asdict(tool) for tool in herramientas if es_admin or not tool.admin_only]
 
 
 class PiezaEnPausa(RuntimeError):
@@ -195,6 +105,7 @@ def registro_de_piezas() -> agent_piezas.RegistroPiezas:
                     r.raise_for_status()
                     return {"ok": bool(r.json().get("modelo_activo")), "motivo": "sin modelo activo" if not r.json().get("modelo_activo") else ""}
             except Exception as exc:  # noqa: BLE001
+                log.debug("comprobar_modelo: error ignorado a propósito (el flujo sigue)", exc_info=True)
                 return {"ok": False, "motivo": type(exc).__name__}
 
         async def comprobar_ia():
@@ -296,57 +207,6 @@ async def _post_http(path: str, payload: dict[str, Any], params: dict[str, Any] 
     raise RuntimeError(f"El bot deportivo no respondió después de 2 intentos: {type(last_error).__name__}")
 
 
-def _porcentajes(probabilidades: Any) -> dict[str, float] | None:
-    if not isinstance(probabilidades, dict):
-        return None
-    try:
-        return {clave: round(float(probabilidades[clave]) * 100, 1) for clave in ("local", "empate", "visitante")}
-    except (KeyError, TypeError, ValueError):
-        return None
-
-
-def _tasa_base(partido: dict[str, Any]) -> dict | None:
-    """Tasas históricas reales de la liga (solo si ambos equipos están cubiertos); nunca inventa."""
-    try:
-        from backend.api.services import modelo_historico
-
-        meta = modelo_historico.tasas_base_liga(partido)
-    except Exception:
-        return None
-    if not meta:
-        return None
-    return {
-        "liga_codigo": meta.get("liga_codigo"), "partidos": meta.get("partidos"), "temporadas": meta.get("temporadas"),
-        "pct_local": meta.get("pct_local"), "pct_empate": meta.get("pct_empate"), "pct_visitante": meta.get("pct_visitante"),
-        "goles_por_partido": meta.get("goles_por_partido"), "fuente": "football-data.co.uk (histórico medido)",
-    }
-
-
-def resumir_prediccion(data: dict, partido: dict[str, Any]) -> dict:
-    """Extrae del análisis completo solo hechos verificables: probabilidades que deciden el pick,
-    tasa base de la liga, módulos usados, nivel/confianza y procedencia. Es la ÚNICA fuente de
-    cifras que el agente (o un LLM redactor) puede citar."""
-    consenso = data.get("consenso", {}) if isinstance(data, dict) else {}
-    consenso = consenso if isinstance(consenso, dict) else {}
-    modulos = [str(m) for m in consenso.get("modulos_en_consenso", [])] + [str(m) for m in consenso.get("modulos_disidentes", [])]
-    sin_pronostico = str(consenso.get("pick_final", "")).startswith("Sin pronóstico") or not consenso.get("pick_final")
-    return {
-        "pick": None if sin_pronostico else consenso.get("pick_final"),
-        "confianza": consenso.get("confianza_final"),
-        "nivel": consenso.get("nivel"),
-        "prob_ponderada_pct": _porcentajes(consenso.get("prob_ponderada")),
-        "modulos_usados": modulos,
-        "modulos_a_favor": len(consenso.get("modulos_en_consenso", [])),
-        "total_modulos": consenso.get("total_modulos", len(modulos)),
-        "tasa_base_liga": _tasa_base(partido),
-        # Con "sin pronóstico": por qué y la frecuencia histórica como REFERENCIA (nunca un pick). Los calcula el backend.
-        "motivos_sin_pronostico": [str(m) for m in (data.get("motivos_sin_pronostico") or [])][:3] if isinstance(data, dict) else [],
-        "referencia_tasa_base": data.get("referencia_tasa_base") if isinstance(data, dict) else None,
-        "procedencia": "Consenso ponderado de modelos estadísticos del bot; estimación, no certeza. "
-        f"Criterio del pick: {consenso.get('criterio_pick', 'no informado')}.",
-    }
-
-
 async def consultar_capacidades_deportivas() -> dict:
     """Consulta el bot con timeout corto; un fallo nunca rompe el agente."""
     url = f"{settings.SPORTS_BACKEND_URL.rstrip('/')}/capabilities"
@@ -356,6 +216,7 @@ async def consultar_capacidades_deportivas() -> dict:
             response.raise_for_status()
             return {"available": True, "url": url, "capabilities": response.json()}
     except Exception as exc:
+        log.debug("consultar_capacidades_deportivas: error ignorado a propósito (el flujo sigue)", exc_info=True)
         return {"available": False, "url": url, "reason": type(exc).__name__}
 
 
@@ -373,6 +234,7 @@ def _modelo_en_proceso_disponible() -> bool:
 
         return registro.cargar_vigente_archivo()[1] is not None
     except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).debug("no se pudo comprobar el modelo vigente", exc_info=True)
         return False
 
 
@@ -389,6 +251,7 @@ def _modelo_en_proceso(local: str, visitante: str, liga: str) -> tuple[dict | No
         r = servicio.pronosticar_partido(None, {"local": local, "visitante": visitante, "liga": liga}, canal="http")
         return (servicio.publico(r), None) if r.get("ok") else (None, "sin_cobertura")
     except Exception:  # noqa: BLE001 — el modelo es una pieza independiente: si falla se intenta por HTTP
+        log.debug("_modelo_en_proceso: error ignorado a propósito (el flujo sigue)", exc_info=True)
         return None, "no_disponible"
 
 
@@ -412,6 +275,7 @@ async def _pronosticar_con_modelo(argumentos: dict[str, Any]) -> dict:
     try:
         data = await _post("/api/v1/ml/predict", {"local": local, "visitante": visitante, "liga": liga})
     except Exception as exc:  # noqa: BLE001 — el modelo es una pieza independiente: su caída se informa, no se propaga
+        log.warning("_pronosticar_con_modelo: error ignorado a propósito (el flujo sigue)", exc_info=True)
         return {"ok": False, "tool": "modelo.pronosticar", "degradado": True, "motivo": f"el modelo Laplace no respondió ({type(exc).__name__})", "alternativa": "sports.predict"}
     return {"tool": "modelo.pronosticar", **data}
 
@@ -424,6 +288,10 @@ async def ejecutar_herramienta_deportiva(nombre: str, argumentos: dict[str, Any]
     `confirm` dentro de `argumentos` se ignora: el cliente no puede autoconfirmarse. La
     publicación exige además `publish=true` explícito.
     """
+    if nombre == HERRAMIENTA_SANDBOX.name:   # solo lectura sobre una liga inventada; no toca fuentes, cuota ni datos reales
+        from backend.api.services import sandbox_liga
+
+        return {"tool": nombre, **await asyncio.to_thread(sandbox_liga.consultar, str(argumentos.get("accion", "")), argumentos)}
     definicion = next((item for item in SPORTS_TOOLS if item.name == nombre), None)
     if definicion is None:
         raise ValueError(f"Herramienta deportiva no registrada: {nombre}")

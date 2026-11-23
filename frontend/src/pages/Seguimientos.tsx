@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
+import { ligasSimulables } from "@/lib/api";
 import { describirError } from "@/lib/errores";
 import {
   MAX_MERCADOS, MERCADOS, aceptarConsentimiento, borrarPerfil, cambiarAvisos, dejarDeSeguir,
@@ -14,6 +15,8 @@ const ESTILOS: { valor: Estilo; etiqueta: string }[] = [
   { valor: "tecnico", etiqueta: "Técnico" },
 ];
 const SIN_CONSENTIMIENTO = "Acepta primero para usar esto";
+/** Clave para cruzar el nombre que escribió la persona con el de una liga del simulador: sin tildes, mayúsculas ni espacios de más. */
+const clave = (n: string) => n.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const TARJETA = "panel p-4";
 const BOTON = "btn btn-sm";
 const BOTON_PRIMARIO = "btn btn-primary btn-sm";
@@ -43,8 +46,8 @@ function FormularioSeguir({ tipo, etiqueta, ejemplo, deshabilitado, lleno, onSeg
   );
 }
 
-function Lista({ titulo, items, limite, deshabilitado, onQuitar }: {
-  titulo: string; items: string[]; limite: number; deshabilitado: boolean; onQuitar: (n: string) => void;
+function Lista({ titulo, tipo, items, limite, deshabilitado, onQuitar, enlace }: {
+  titulo: string; tipo: string; items: string[]; limite: number; deshabilitado: boolean; onQuitar: (n: string) => void; enlace?: (n: string) => string | null;
 }) {
   return (
     <div>
@@ -52,12 +55,15 @@ function Lista({ titulo, items, limite, deshabilitado, onQuitar }: {
         {titulo}<span className="num text-xs text-text-muted">{items.length} de {limite}</span>
       </h2>
       {items.length === 0 ? <p className="mt-2 text-sm text-text-dim">Nada por ahora</p> : (
-        <ul className="mt-2 space-y-1.5">
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
           {items.map((n) => (
-            <li key={n} className="flex items-center justify-between gap-2 text-sm">
-              <span className="truncate">{n}</span>
-              <button type="button" className={BOTON} disabled={deshabilitado} onClick={() => onQuitar(n)}
-                title={deshabilitado ? SIN_CONSENTIMIENTO : undefined} aria-label={`Dejar de seguir ${n}`}>Dejar de seguir</button>
+            <li key={n} className="panel tarjeta flex flex-col gap-3 p-4">
+              <div className="flex items-center gap-3">
+                <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-light text-sm font-bold text-accent">{n.trim().charAt(0).toUpperCase()}</span>
+                <div className="min-w-0"><p className="truncate text-sm font-semibold">{enlace?.(n) ? <Link to={enlace(n) as string} className="hover:underline">{n}</Link> : n}</p><p className="text-xs text-text-muted">{tipo}</p></div>
+              </div>
+              <button type="button" className={`${BOTON} border-accent text-accent`} disabled={deshabilitado} onClick={() => onQuitar(n)}
+                title={deshabilitado ? SIN_CONSENTIMIENTO : undefined} aria-label={`Dejar de seguir ${n}`}>★ Dejar de seguir</button>
             </li>
           ))}
         </ul>
@@ -124,11 +130,17 @@ export function Seguimientos() {
   const [mensaje, setMensaje] = useState<{ texto: string; ok: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [ligasPorNombre, setLigasPorNombre] = useState<Map<string, string>>(new Map());
 
   const cargar = useCallback(() => {
     obtenerSeguimientos().then(setResumen).catch((e: unknown) => setError(describirError(e).detalle));
   }, []);
   useEffect(() => { if (username) cargar(); }, [username, cargar]);
+  // Solo enlaza las ligas que coinciden con una del simulador; si la lista no llega, los nombres quedan como texto.
+  useEffect(() => {
+    if (!username) return;
+    ligasSimulables().then((r) => setLigasPorNombre(new Map(r.ligas.map((l) => [clave(l.nombre), l.slug])))).catch(() => undefined);
+  }, [username]);
 
   async function ejecutar(accion: () => Promise<RespuestaSeguimientos>): Promise<boolean> {
     setOcupado(true);
@@ -160,7 +172,10 @@ export function Seguimientos() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-2xl">Mis seguimientos</h1>
+      <header>
+        <h1 className="text-2xl md:text-3xl">Lo que sigues</h1>
+        <p className="mt-1 text-sm text-text-muted">Laplace vigila su estado y te avisa antes del partido y con el resultado.</p>
+      </header>
       {error && <p role="alert" className="rounded-lg border border-conf-baja/50 p-3 text-sm text-conf-baja">{error}</p>}
       {!resumen && !error && <p className="text-sm text-text-muted">Cargando…</p>}
       {resumen && (
@@ -176,17 +191,21 @@ export function Seguimientos() {
             <p role="status" className={`text-sm ${mensaje.ok ? "text-conf-alta" : "text-conf-baja"}`}>{mensaje.texto}</p>
           )}
           {resumen.equipos.length === 0 && resumen.ligas.length === 0 && (
-            <p className="text-sm text-text-muted">Todavía no sigues nada</p>
+            <div className={`${TARJETA} flex flex-wrap items-center justify-between gap-3`}>
+              <p className="text-sm text-text-muted">Todavía no sigues nada</p>
+              <Link to="/ligas" className="btn btn-primary btn-sm">Explorar ligas</Link>
+            </div>
           )}
           <div className={GRILLA}>
             <div className={`${TARJETA} space-y-3`}>
-              <Lista titulo="Equipos" items={resumen.equipos} limite={resumen.limites.equipos}
+              <Lista titulo="Equipos" tipo="Equipo" items={resumen.equipos} limite={resumen.limites.equipos}
                 deshabilitado={bloqueado} onQuitar={(n) => void ejecutar(() => dejarDeSeguir(n))} />
               <FormularioSeguir tipo="equipo" etiqueta="Nombre del equipo" ejemplo="Colo-Colo" deshabilitado={bloqueado}
                 lleno={resumen.equipos.length >= resumen.limites.equipos} onSeguir={(t, n) => ejecutar(() => seguir(t, n))} />
             </div>
             <div className={`${TARJETA} space-y-3`}>
-              <Lista titulo="Ligas" items={resumen.ligas} limite={resumen.limites.ligas}
+              <Lista titulo="Ligas" tipo="Liga" items={resumen.ligas} limite={resumen.limites.ligas}
+                enlace={(n) => { const slug = ligasPorNombre.get(clave(n)); return slug ? `/liga/${slug}` : null; }}
                 deshabilitado={bloqueado} onQuitar={(n) => void ejecutar(() => dejarDeSeguir(n))} />
               <FormularioSeguir tipo="liga" etiqueta="Nombre de la liga" ejemplo="Premier League" deshabilitado={bloqueado}
                 lleno={resumen.ligas.length >= resumen.limites.ligas} onSeguir={(t, n) => ejecutar(() => seguir(t, n))} />

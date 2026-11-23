@@ -4,7 +4,7 @@
 
 - **Bot/API:** `backend.api.main`, puerto 9001. Obtiene fixtures, calcula pronósticos, publica Top Picks, verifica resultados y expone el gateway de Telegram, web y Android.
 - **Agente:** `backend.api.agent_main`, puerto 9100. Mantiene conversación, memoria, tareas y subagentes. Consulta al bot por herramientas HTTP y sigue con reglas locales si el bot no está disponible (ver [`../agente/INDEX.md`](../agente/INDEX.md)).
-- **Clientes:** `frontend/` (9002), `pwa/` (9003) y `app-android/`. No contienen lógica de pronóstico ni secretos del servidor: la web usa JWT; la cabecera `x-kairos-key` es solo de la app Android, que la recibe al compilarla.
+- **Clientes:** `frontend/` (9002) y `pwa/` (9003); la app Android está archivada (`__archivado/`). No contienen lógica de pronóstico ni secretos del servidor: la web usa JWT; la cabecera `x-kairos-key` es solo de la app Android, que la recibe al compilarla.
 
 ## Pronósticos
 

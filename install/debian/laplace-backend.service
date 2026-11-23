@@ -1,0 +1,24 @@
+# Plantilla de la unidad del backend de Laplace (API, bot de Telegram, planificador y web). Los marcadores @…@ los rellena `instalar_servicios.sh`.
+# El backend se enciende en primer plano (Type=simple) y systemd lo vigila: no se usa `laplace iniciar`, que deja los procesos en segundo plano.
+[Unit]
+Description=Laplace: backend (API, bot de Telegram, planificador y web)
+Documentation=file://@RAIZ@/docs/deploy/DEBIAN.md
+After=network-online.target
+Wants=network-online.target
+PartOf=laplace.target
+
+[Service]
+Type=simple
+WorkingDirectory=@RAIZ@
+# Anulaciones opcionales (por ejemplo LAPLACE_PUERTO_BACKEND); el guion hace que no falle si el archivo no existe. Los secretos van en @RAIZ@/.env, no aquí.
+EnvironmentFile=-@ENTORNO@
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@RAIZ@/runtime/venv/bin/python -m uvicorn backend.api.main:app --host 127.0.0.1 --port 9001
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+SyslogIdentifier=laplace-backend
+@ENDURECIMIENTO@
+
+[Install]
+WantedBy=@OBJETIVO@

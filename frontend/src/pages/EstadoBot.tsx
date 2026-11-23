@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { obtenerEstadoScheduler, obtenerFuentesDeportivas, obtenerTrackRecord, type FuenteDeportiva, type JobScheduler } from "@/lib/api";
 import { describirError } from "@/lib/errores";
 import { useAuth } from "@/lib/AuthContext";
+import { AciertoPorLiga } from "@/components/AciertoPorLiga";
+import { CalibracionModelo } from "@/components/CalibracionModelo";
+import { DescargarCsv } from "@/components/DescargarCsv";
+import { Transparencia } from "@/components/Transparencia";
 
 type Track = Awaited<ReturnType<typeof obtenerTrackRecord>>;
 
@@ -109,11 +113,18 @@ export function EstadoBot() {
   const { rol } = useAuth();
   return (
     <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl">Estado y transparencia</h1>
-        <p className="mt-1 max-w-2xl text-sm text-text-muted">Cuánto han acertado los pronósticos de Laplace con resultados reales. Si el número es malo, se muestra igual.</p>
-      </div>
-      <TrackRecord />
+      <header>
+        <h1 className="text-2xl md:text-3xl">Cuánto han acertado, con su margen de error</h1>
+        <p className="mt-1 max-w-2xl text-sm text-text-muted">Con resultados reales. Si el número es malo o pequeño, se muestra igual.</p>
+      </header>
+      <Transparencia />
+      <DescargarCsv />
+      <AciertoPorLiga />
+      <CalibracionModelo />
+      <section aria-labelledby="h-historial" className="space-y-3">
+        <h2 id="h-historial" className="text-lg">Todo el historial del pick final</h2>
+        <TrackRecord />
+      </section>
       {rol === "admin" && (
         <div className="space-y-2 border-t border-border pt-6">
           <h2 className="text-lg">Salud del sistema <span className="chip ml-1 align-middle">solo admin</span></h2>

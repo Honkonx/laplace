@@ -33,6 +33,7 @@ def _favoritos_del_usuario(update: Update) -> tuple[list[str], list[str]]:
                 return [], []
             return usuarios_repo.listar_favoritos_ligas(db, uid), memoria.equipos_favoritos(db, uid)
     except Exception:  # noqa: BLE001 — personalizar es accesorio: ante cualquier falla se muestra la lista normal
+        log.debug("_favoritos_del_usuario: error ignorado a propósito (el flujo sigue)", exc_info=True)
         return [], []
 
 

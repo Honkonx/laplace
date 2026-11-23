@@ -1,4 +1,4 @@
-"""maquina_del_tiempo.py — repite el pasado con reloj simulado para probar que el sistema se verifica solo (SM-1 a SM-4 de `docs/mejoras/modelo/12_PLAN_...`).
+"""maquina_del_tiempo.py — repite el pasado con reloj simulado para probar que el sistema se verifica solo con la cola de verificación real y una fuente de resultados simulada.
 
   ventana    partidos REALES de un rango pasado: entrena solo con lo anterior, pronostica, encola, verifica con una fuente que entrega el marcador a inicio + 140 min, e informa.
   sintetico  liga inventada con verdad conocida: cuánto se aleja el modelo de la probabilidad verdadera (oráculo).
@@ -53,6 +53,15 @@ def _linea(inf: dict) -> str:
             f"[{inf['log_loss']['ic95_mejora'][0]:+.5f},{inf['log_loss']['ic95_mejora'][1]:+.5f}], z={inf['log_loss']['z']:.1f}) | Brier={inf['brier']['modelo']:.5f} (base {inf['brier']['tasa_base']:.5f})")
 
 
+def _linea_mercado(inf: dict) -> str:
+    m = inf.get("frente_al_mercado") or {}
+    if m.get("aviso"):
+        return f"mercado: {m['aviso']} (partidos con cuotas {m.get('n_con_cuotas', 0)} de {m.get('de', 0)})"
+    return (f"mercado sin margen sobre los mismos {m['n_con_cuotas']} de {m['de']} partidos: log loss modelo {m['log_loss_modelo']:.5f} mercado {m['log_loss_mercado']:.5f} "
+            f"(tasa base {m['log_loss_tasa_base']:.5f}); exceso del modelo {m['exceso_de_log_loss']:+.5f} IC95 [{m['ic95_exceso_log_loss'][0]:+.5f},{m['ic95_exceso_log_loss'][1]:+.5f}] | "
+            f"RPS modelo {m['rps_modelo']:.5f} mercado {m['rps_mercado']:.5f} | el mercado es mejor: {m['el_mercado_es_mejor']}")
+
+
 def _lineas_goles(inf: dict) -> list[str]:
     return [f"goles {lado}: error abs {inf[f'goles_{lado}']['error_abs_modelo']:.4f} frente a {inf[f'goles_{lado}']['error_abs_media_de_la_liga']:.4f} de la media de la liga | "
             f"Poisson +{inf[f'goles_{lado}']['poisson_ll_mejora_por_partido']:.5f}/partido IC95 [{inf[f'goles_{lado}']['ic95_poisson'][0]:+.5f},{inf[f'goles_{lado}']['ic95_poisson'][1]:+.5f}]"
@@ -66,6 +75,7 @@ def cmd_ventana(a: argparse.Namespace) -> dict:
     print(f"ventana {a.desde}..{a.hasta} ligas={a.ligas}: programados={res['programados']} registrados={res['registrados']} verificados={res['verificados']} "
           f"sin_modelo={res['sin_modelo']} consultas_a_la_fuente={res['consultas_a_la_fuente']} cola={res['cola']['por_estado']} ({time.time() - t:.0f} s)")
     print(_linea(res["informe"]))
+    print(_linea_mercado(res["informe"]))
     if "goles_local" in res["informe"]:
         print(*_lineas_goles(res["informe"]), sep="\n")
     print(f"cero fugas: {res['fugas']['cero_fugas']} (revisados={res['fugas']['revisados']}, entregas={res['fugas']['entregas']}, violaciones={len(res['fugas']['violaciones'])})")

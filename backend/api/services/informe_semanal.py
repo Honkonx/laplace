@@ -96,6 +96,17 @@ def _por_liga(filas: list[PronosticoExperimental], base: tuple[float, float, flo
     return sorted(salida, key=lambda x: -x["n"])[:15]
 
 
+def _operacion(db: Session, desde: str) -> dict:
+    """Lo que el coordinador vio en la ventana: eventos nuevos y resueltos por nivel (OP-10)."""
+    from backend.api.models.ops import OpsEvento
+
+    eventos = db.query(OpsEvento).filter(OpsEvento.primera_vez >= desde).all()
+    por_nivel: dict[str, int] = {}
+    for e in eventos:
+        por_nivel[e.nivel] = por_nivel.get(e.nivel, 0) + 1
+    return {"eventos": len(eventos), "por_nivel": por_nivel, "resueltos": sum(1 for e in eventos if e.estado == "resuelto"), "abiertos": sum(1 for e in eventos if e.estado == "abierto")}
+
+
 def generar(db: Session, dias: int = 7, ahora: datetime | None = None) -> dict:
     """Informe de la ventana `[ahora − dias, ahora]` sobre lo pronosticado dentro de ella y ya verificado."""
     ahora = ahora or utc_ahora().replace(tzinfo=None)
@@ -116,6 +127,7 @@ def generar(db: Session, dias: int = 7, ahora: datetime | None = None) -> dict:
         "goles": _resumen_goles(principal),
         "por_liga": _por_liga(principal, base) if principal else [],
         "lectura": _lectura(principal, base),
+        "operacion": _operacion(db, desde),
     }
 
 
@@ -138,5 +150,8 @@ def texto(informe: dict) -> str:
     g = informe.get("goles")
     if g:
         lineas.append(f"Goles: error local {g['local']['error_abs']:.2f} (ref. {g['local']['error_abs_media_de_la_ventana']:.2f}) · visitante {g['visitante']['error_abs']:.2f} (ref. {g['visitante']['error_abs_media_de_la_ventana']:.2f})")
+    o = informe.get("operacion") or {}
+    if o.get("eventos"):
+        lineas.append(f"Operación: {o['eventos']} evento(s) ({o['por_nivel'].get('critico', 0)} crítico(s)), {o['resueltos']} resuelto(s), {o['abiertos']} abierto(s)")
     lineas.append(informe["lectura"])
     return "\n".join(lineas)

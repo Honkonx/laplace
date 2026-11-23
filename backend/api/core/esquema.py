@@ -58,6 +58,7 @@ def estado_esquema(url: str | None = None) -> dict:
             engine.dispose()
         return {"actual": actual, "cabeza": cabeza, "al_dia": actual == cabeza}
     except Exception as exc:  # noqa: BLE001 — diagnosticar nunca debe tumbar el arranque
+        log.debug("estado_esquema: error ignorado a propósito (el flujo sigue)", exc_info=True)
         return {"actual": None, "cabeza": None, "al_dia": False, "error": type(exc).__name__}
 
 

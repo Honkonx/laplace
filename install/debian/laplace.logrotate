@@ -1,0 +1,13 @@
+# Rotación de los registros que escribe el lanzador (`laplace iniciar` deja backend/logs/*.log). Con las unidades de systemd los registros van a journald y no hacen falta.
+# `instalar_servicios.sh --sistema` lo instala en /etc/logrotate.d/laplace. copytruncate: el proceso mantiene el archivo abierto.
+@RAIZ@/backend/logs/*.log {
+    # La carpeta es del usuario sin privilegios: se rota como ese usuario, para que root no siga enlaces plantados ahi (revision de seguridad 2026-11-18).
+    su laplace laplace
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

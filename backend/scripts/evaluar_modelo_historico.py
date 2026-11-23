@@ -35,6 +35,8 @@ from backend.api.ml import datos, dixon_coles, mercado, metricas  # noqa: E402
 from backend.api.services import pronostico  # noqa: E402
 from backend.api.services.ligas import get_liga_avg  # noqa: E402
 
+from backend.api.ml.datos import CORTE_RESERVADO  # noqa: E402
+
 CORTE_DEV_TEST = date(2023, 7, 1).toordinal()
 INICIO_EVALUACION = date(2018, 7, 1).toordinal()  # 2 temporadas (1516, 1617) de calentamiento
 REFIT_DIAS = 28
@@ -45,6 +47,13 @@ GRID_RHO = (-0.20, -0.15, -0.10, -0.05, 0.0)
 MIN_PARTIDOS_EQUIPO_PROD = 3
 ARTEFACTOS = REPO / "backend" / "api" / "ml" / "artefactos"
 RESULTADOS = REPO / "backend" / "data" / "resultados"
+
+
+def tramo(dia: int) -> str:
+    """Tramo de un partido: desarrollo (< 2023-07), prueba (hasta 2025-07, decide) o reservado (desde 2025-07, solo se reporta aparte)."""
+    if dia < CORTE_DEV_TEST:
+        return "desarrollo"
+    return "prueba" if dia < CORTE_RESERVADO else "reservado"
 
 
 def _prob_mercado(p: dict, clave: str, metodo) -> tuple[float, float, float] | None:
@@ -296,6 +305,8 @@ def main() -> None:
         "hiperparametros": hp,
         "partidos_evaluados_total": len(regs),
         "prueba_con_todos_los_modelos": resumir(regs, MODELOS, test),
+        "prueba_para_decidir_hasta_2025_07": resumir(regs, MODELOS, lambda r: tramo(r["dia"]) == "prueba"),
+        "reservado_desde_2025_07_no_usado_para_decidir": resumir(regs, MODELOS, lambda r: tramo(r["dia"]) == "reservado"),
         "prueba_sin_poisson_actual": resumir(regs, solo_mercado, test),
         "prueba_dc_y_base_todas_las_ligas": resumir(regs, ("tasa_base", "dixon_coles"), test),
         "pesos_mezcla_propuestos": pesos_propuestos,

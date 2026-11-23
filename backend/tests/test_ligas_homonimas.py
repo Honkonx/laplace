@@ -92,21 +92,21 @@ def test_el_menu_de_telegram_ofrece_cada_pais_por_separado_y_el_boton_trae_solo_
     assert "Palermo" in cuerpo and "Sao Bernardo" not in cuerpo and "Serie B (Italia)" in cuerpo
 
 
-def test_el_catalogo_web_muestra_el_pais_y_separa_las_ligas_homonimas(entorno):
+def test_el_catalogo_web_muestra_el_pais_y_separa_las_ligas_homonimas(entorno, peticion):
     with entorno() as db:
-        r = asyncio.run(web_catalog.fixtures(date=HOY, scope="all", league=None, q=None, status=None, limit=100, offset=0, db=db))
+        r = asyncio.run(web_catalog.fixtures(peticion, date=HOY, scope="all", league=None, q=None, status=None, limit=100, offset=0, db=db))
         nombres = {x["name"] for x in r["leagues"]}
         assert {"Premier League (Inglaterra)", "Premier League (Egipto)", "Serie B (Brasil)", "Serie B (Italia)"} <= nombres
-        solo = asyncio.run(web_catalog.fixtures(date=HOY, scope="all", league="premier-league-egypt", q=None, status=None, limit=100, offset=0, db=db))
+        solo = asyncio.run(web_catalog.fixtures(peticion, date=HOY, scope="all", league="premier-league-egypt", q=None, status=None, limit=100, offset=0, db=db))
         assert [f["home"]["name"] for f in solo["fixtures"]] == ["El Zamalek"] and solo["fixtures"][0]["league"]["name"] == "Premier League (Egipto)"
         assert solo["fixtures"][0]["league"]["country"] == "Egipto"
 
 
-def test_las_filas_viejas_sin_pais_siguen_leyendose_con_su_identificador_de_siempre(entorno):
+def test_las_filas_viejas_sin_pais_siguen_leyendose_con_su_identificador_de_siempre(entorno, peticion):
     with entorno() as db:
         db.execute(text("insert into partidos_dia (fecha, match_id, liga_slug, liga_nombre, local, visitante, status, creado_en, cache_invalidado) values (:f, '99', 'premier-league', 'Premier League', 'Viejo A', 'Viejo B', 'scheduled', '2026-11-12 10:00:00', 0)"), {"f": HOY_BD})
         db.commit()
-        r = asyncio.run(web_catalog.fixtures(date=HOY, scope="all", league="premier-league", q=None, status=None, limit=100, offset=0, db=db))
+        r = asyncio.run(web_catalog.fixtures(peticion, date=HOY, scope="all", league="premier-league", q=None, status=None, limit=100, offset=0, db=db))
         assert [f["home"]["name"] for f in r["fixtures"]] == ["Viejo A"] and r["fixtures"][0]["league"]["name"] == "Premier League" and r["fixtures"][0]["league"]["country"] is None
 
 

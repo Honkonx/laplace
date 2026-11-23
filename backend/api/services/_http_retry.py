@@ -56,8 +56,20 @@ class CuotaApiFootballError(ExternalSourceError):
     """api-football respondió HTTP 200 pero con `errors` (cuota diaria agotada, plan sin acceso, token inválido)."""
 
 
+def _anotar_cuota(fuente: str, respuesta: httpx.Response) -> None:
+    """La cuota restante que informa la propia respuesta (sin pedir nada extra); el coordinador la vigila. Nunca rompe la consulta."""
+    try:
+        from backend.api.services import ops_senales
+
+        ops_senales.anotar_cuota_de_respuesta(fuente, respuesta)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).debug("no se pudo anotar la cuota de la respuesta de %s", fuente, exc_info=True)
+        pass
+
+
 def cuerpo_api_football(respuesta: httpx.Response) -> dict:
     """JSON de api-football; un `errors` no vacío es un fallo, no 'sin resultados' (antes se leía como lista vacía)."""
+    _anotar_cuota("api-football", respuesta)
     cuerpo = respuesta.json()
     errores = cuerpo.get("errors") if isinstance(cuerpo, dict) else None
     if errores:
@@ -105,4 +117,5 @@ async def get_con_reintento_429(
         r = await client.get(url, **kwargs)
         if r.status_code == 429:
             log.warning("429 (rate limit) fuente=%s persiste tras reintento — cae a fallback", fuente)
+    _anotar_cuota(fuente, r)
     return r

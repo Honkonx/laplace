@@ -24,6 +24,9 @@ from backend.api.models.agent_runtime import (
     AgentTask,
     AgentToolInvocation,
 )
+import logging
+
+log = logging.getLogger("laplace.agent_privacidad")
 
 ANONIMO = "usuario-olvidado"
 # (modelo, columna del usuario) que se BORRAN
@@ -81,6 +84,7 @@ def olvidar_usuario(db: Session, user_id: str) -> dict:
     try:
         hecho["agent_search_fts"] = db.execute(text("DELETE FROM agent_search_fts WHERE owner_id = :u"), {"u": uid}).rowcount or 0
     except Exception:  # noqa: BLE001 — en otros motores o sin la tabla virtual no hay índice que limpiar
+        log.debug("olvidar_usuario: error ignorado a propósito (el flujo sigue)", exc_info=True)
         db.rollback()
     for modelo, columna in TABLAS_A_BORRAR:
         hecho[modelo.__tablename__] = db.query(modelo).filter(getattr(modelo, columna) == uid).delete(synchronize_session=False)

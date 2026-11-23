@@ -25,7 +25,9 @@ from backend.api.services.alerting import emitir_alerta
 
 log = logging.getLogger("laplace.task_orchestrator")
 EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="laplace-agent-task")
+# Lo que una persona puede pedir por la API (`routers/agent.py`). Los tipos internos del ciclo autónomo los crea solo `ciclo_agente`, con el usuario del sistema: nunca se aceptan de fuera.
 TASK_KINDS = {"agent.chat", "sports.capabilities", "agent.qa", "agent.parallel"}
+TASK_KINDS_INTERNOS = {"agent.ciclo", "ciclo.etapa"}
 MAX_TIMEOUT_SEGUNDOS = 120
 MAX_REINTENTOS = 2
 _EN_COLA: set[str] = set()
@@ -196,6 +198,14 @@ async def _ejecutar_operacion(db, task: AgentTask, payload: dict) -> dict:
         return await _qa_contracts()
     if task.kind == "agent.parallel":
         return await asyncio.to_thread(_ejecutar_paralelo, task.id, task.user_id, payload)
+    if task.kind == "ciclo.etapa":
+        from backend.api.services import agente_ciclo
+
+        if task.user_id != agente_ciclo.USUARIO:   # defensa en profundidad: aunque alguien lograra crearla, solo el agente del sistema ejecuta etapas del ciclo
+            raise PermissionError("las etapas del ciclo solo las ejecuta el agente del sistema")
+        return await agente_ciclo.ejecutar_etapa(db, payload["etapa"])
+    if task.kind == "agent.ciclo":
+        raise ValueError("el ciclo del agente se ejecuta desde su trabajo programado (ciclo_agente), no desde la cola")
     raise ValueError("Tarea no registrada")
 
 
@@ -244,3 +254,43 @@ async def _qa_contracts() -> dict:
         "status": "passed" if sports.get("available", False) else "degraded",
         "sports": sports,
     }
+
+
+def ciclo_agente(user_id: str | None = None) -> dict:
+    """El ciclo autónomo del agente (`services/agente_ciclo.py`): reparte las etapas como tareas persistentes, una tras otra, y las vigila.
+
+    La tarea madre queda registrada (estado y eventos) y cada etapa es una tarea hija con su propio tiempo máximo; una etapa que falla no detiene a las siguientes.
+    Es síncrona: se llama desde un hilo (`asyncio.to_thread`)."""
+    from backend.api.services import agente_ciclo
+
+    user_id = user_id or agente_ciclo.USUARIO
+    madre = AgentTask(id=str(uuid.uuid4()), parent_id=None, user_id=user_id, kind="agent.ciclo", status="running", input_json=json.dumps({"es_admin": True}), output_json="{}", creado_en=_ahora(), timeout_seconds=MAX_TIMEOUT_SEGUNDOS)
+    with SessionLocal() as db:
+        db.add(madre)
+        db.commit()
+        madre_id = madre.id
+    registrar_evento(user_id, "ciclo.iniciado", {"etapas": list(agente_ciclo.ETAPAS)}, task_id=madre_id)
+    resultados: dict[str, dict] = {}
+    hijos: list[dict] = []
+    for etapa in agente_ciclo.ETAPAS:
+        hijo = AgentTask(id=str(uuid.uuid4()), parent_id=madre_id, user_id=user_id, kind="ciclo.etapa", status="queued", input_json=json.dumps({"etapa": etapa, "es_admin": True}), output_json="{}", creado_en=_ahora(), max_attempts=1, timeout_seconds=MAX_TIMEOUT_SEGUNDOS)
+        hijo_id = hijo.id
+        with SessionLocal() as db:
+            db.add(hijo)
+            db.commit()
+        registrar_evento(user_id, "ciclo.delegada", {"etapa": etapa}, task_id=hijo_id, run_id=None)
+        _ejecutar(hijo_id)
+        with SessionLocal() as db:
+            actual = db.get(AgentTask, hijo_id)
+            estado, error, salida = (actual.status, actual.error, json.loads(actual.output_json or "{}")) if actual else ("failed", "desaparecida", {})
+        resultados[etapa] = salida if estado == "succeeded" else {"error": error or estado}
+        hijos.append({"id": hijo_id, "kind": "ciclo.etapa", "etapa": etapa, "status": estado})
+    with SessionLocal() as db:
+        resumen = agente_ciclo.cerrar_ciclo(db, resultados)
+        madre = db.get(AgentTask, madre_id)
+        madre.status = {"ok": "succeeded", "parcial": "partial", "fallo": "failed"}[resumen["estado"]]
+        madre.output_json = json.dumps({"children": hijos, "resumen": resumen}, ensure_ascii=False)
+        madre.terminado_en = _ahora()
+        db.commit()
+    registrar_evento(user_id, "ciclo.terminado", {"estado": resumen["estado"], "problemas": resumen["problemas"]}, task_id=madre_id)
+    return resumen

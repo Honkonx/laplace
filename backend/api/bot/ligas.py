@@ -6,6 +6,9 @@ wfa-022) — mismo criterio que usa `services/gateway.py` para descartar ligas a
 from __future__ import annotations
 
 from backend.api.services import ligas_ident
+import logging
+
+log = logging.getLogger("laplace.ligas")
 
 LIGAS_EXCLUIR_LOWER = {
     "ligue 1 congo", "ligue 1 senegal", "ligue 1 mali", "ligue 1 ivory coast",
@@ -61,6 +64,7 @@ def _evento_cubierto(stage: dict, ev: dict) -> bool:
             "local": (ev.get("T1") or [{}])[0].get("Nm", ""), "visitante": (ev.get("T2") or [{}])[0].get("Nm", ""),
         })[0])
     except Exception:  # noqa: BLE001 — un fallo del histórico nunca debe tumbar el menú
+        log.debug("_evento_cubierto: error ignorado a propósito (el flujo sigue)", exc_info=True)
         return False
 
 

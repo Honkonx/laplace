@@ -7,7 +7,7 @@ Dos defectos reales que corrige (medidos el 2026-11-14 sobre la base):
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 TZ_CHILE = ZoneInfo("America/Santiago")
@@ -72,3 +72,21 @@ def esd_chile_de_timestamp(ts: int) -> str:
     """AAAAMMDDHHMM en hora de Chile para un timestamp (sustituye al desfase fijo de −4)."""
     local = utc_a_chile(datetime.fromtimestamp(ts, tz=timezone.utc).replace(tzinfo=None))
     return local.strftime("%Y%m%d%H%M")
+
+
+# Solo las fechas cercanas pueden disparar la cascada de fuentes externas (LiveScore se cobra por petición): sin esto, cualquiera sin sesión gastaba cuota pidiendo fechas
+# lejanas una por una (revisión de superficie pública, SEC-1, 2026-11-18). Fuera de la ventana solo se sirve lo que ya está en la caché.
+VENTANA_FUENTES_DIAS_ATRAS, VENTANA_FUENTES_DIAS_ADELANTE = 3, 14
+
+
+def dentro_de_la_ventana_de_fuentes(dia: str, ahora_utc: datetime | None = None) -> bool:
+    """¿La fecha `YYYY-MM-DD` está entre 3 días antes y 14 después de hoy (en hora de Chile)? `ahora_utc` permite fijar el reloj en las pruebas."""
+    from backend.api.core.tiempo import utc_ahora
+
+    hoy = utc_a_chile(ahora_utc if ahora_utc is not None else utc_ahora()).date()
+    return -VENTANA_FUENTES_DIAS_ATRAS <= (date.fromisoformat(dia) - hoy).days <= VENTANA_FUENTES_DIAS_ADELANTE
+
+
+def utc_naive_de(timestamp: int | float) -> datetime:
+    """UTC sin zona a partir de un timestamp: igual que el `datetime.utcfromtimestamp` deprecado en Python 3.12 (con zona, `isoformat()` añadiría «+00:00» y cambiaría lo que se guarda)."""
+    return datetime.fromtimestamp(timestamp, timezone.utc).replace(tzinfo=None)

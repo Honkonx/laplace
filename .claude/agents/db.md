@@ -2,7 +2,9 @@
 name: db
 description: USAR cuando la tarea toque el esquema o las consultas de la base de datos (SQLite o PostgreSQL, modelos SQLAlchemy, repositorios en backend/api/db/, migraciones Alembic). Nunca escribe en la base real sin que el asistente principal lo apruebe.
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: sonnet
+disallowedTools: Agent
+model: claude-haiku-5-5
+effort: high
 ---
 
 # @db — Subagente de base de datos (Laplace)

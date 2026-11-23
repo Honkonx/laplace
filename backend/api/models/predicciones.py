@@ -350,6 +350,10 @@ class PronosticoExperimental(Base):
     goles_visitante_esperados: Mapped[float | None] = mapped_column(Float, nullable=True)
     rango_goles_total: Mapped[str | None] = mapped_column(Text, nullable=True)
     prob_empate_90: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Cuotas decimales 1X2 del momento del pronóstico (MD-12b): vacías cuando no se conocían; sirven para compararlo con el mercado sin margen.
+    cuota_local: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cuota_empate: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cuota_visitante: Mapped[float | None] = mapped_column(Float, nullable=True)
     resultado_real: Mapped[str | None] = mapped_column(Text, nullable=True)
     goles_local_real: Mapped[int | None] = mapped_column(Integer, nullable=True)
     goles_visitante_real: Mapped[int | None] = mapped_column(Integer, nullable=True)

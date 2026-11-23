@@ -3,7 +3,7 @@
 ## Secretos
 - `.env` nunca se sube a git ni se muestra: los instaladores y `laplace doctor` solo dicen si una clave está definida, jamás su valor.
 - Un secreto ya guardado solo se usa, se reemplaza o se borra; ninguna pantalla ni endpoint lo vuelve a mostrar.
-- `x-kairos-key` es solo para la app Android compilada: un secreto dentro del JavaScript de un navegador es público por definición.
+- `x-kairos-key` es un secreto de cliente nativo: un secreto dentro del JavaScript de un navegador es público por definición, así que nunca se usa en la web.
 - Antes de publicar un fork, escanea el árbol completo en busca de tokens (no confíes solo en `.gitignore`).
 
 ## Datos de terceros

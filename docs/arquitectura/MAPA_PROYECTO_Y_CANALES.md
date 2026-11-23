@@ -24,7 +24,7 @@ Android ──┘              │
 | `backend/scripts/` | Scripts de operación, evaluación y mantenimiento |
 | `backend/data/` | Datos de entrenamiento y calibración (se generan con las fuentes de cada quien; no vienen en el repo público) |
 | `frontend/`, `pwa/` | Web y PWA |
-| `app-android/` | App Android |
+| `__archivado/` | Código archivado (la app Android) |
 | `install/` | Instalador portable y asistente de claves |
 | `docs/` | Esta documentación |
 

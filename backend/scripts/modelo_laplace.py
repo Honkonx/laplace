@@ -264,6 +264,16 @@ def cmd_promover(args) -> int:
     return 0
 
 
+def cmd_adoptar(args) -> int:
+    """Registra en la base el modelo que ya está en disco (puntero vigente.json): para una base nueva en otra máquina, donde las predicciones del modelo quedarían sin modelo registrado."""
+    from backend.api.db.session import SessionLocal
+
+    with SessionLocal() as db:
+        r = registro.adoptar_vigente_del_puntero(db)
+    print(json.dumps(r, ensure_ascii=False))
+    return 0 if r["estado"] != "sin_puntero" else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -301,6 +311,7 @@ def main() -> int:
     pr.set_defaults(fn=cmd_predecir)
     sub.add_parser("estado").set_defaults(fn=cmd_estado)
     sub.add_parser("evaluar-sombra").set_defaults(fn=cmd_evaluar_sombra)
+    sub.add_parser("adoptar", help="registra en la base el modelo vigente que está en disco (base nueva en otra máquina)").set_defaults(fn=cmd_adoptar)
     p = sub.add_parser("promover")
     p.add_argument("--modelo", type=int, required=True)
     p.add_argument("--aprobado-por", required=True)

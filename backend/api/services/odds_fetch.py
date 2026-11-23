@@ -247,7 +247,7 @@ def consenso_cuotas(casas: list[dict]) -> dict | None:
     a más de `UMBRAL_OUTLIER_PROB` de la mediana, solo con 4+ casas) y devuelve la MEDIANA de
     la cuota decimal de cada resultado. Con una sola casa equivale a usarla tal cual.
 
-    Nota de integración (`services/odds.py`, dueño: agente B): el módulo `odds` de producción
+    Nota de integración (`services/odds.py`, a cargo de otro módulo): el módulo `odds` de producción
     normaliza por proporción y el apilador se entrenó con Shin; este consenso solo elige qué
     cuotas crudas se le entregan, no cambia esa normalización."""
     if not casas:

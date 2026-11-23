@@ -43,6 +43,16 @@ def obtener_usuario_actual(authorization: str = Header(...), db: Session = Depen
     return payload
 
 
+def obtener_usuario_opcional(authorization: str | None = Header(None), db: Session = Depends(get_db)) -> dict | None:
+    """Como `obtener_usuario_actual`, pero sin sesión (o con una inválida, vencida o cerrada) devuelve None en vez de fallar: para endpoints públicos que muestran más a quien tiene sesión."""
+    if not authorization:
+        return None
+    try:
+        return obtener_usuario_actual(authorization, db)
+    except HTTPException:
+        return None
+
+
 def requerir_admin(usuario: dict = Depends(obtener_usuario_actual)) -> dict:
     """Dependency para `routers/admin.py` (dashboard de administración, v1 solo-lectura, ver
     `PROPUESTA_DASHBOARD_ADMIN.md`). Reusa `obtener_usuario_actual` (JWT ya

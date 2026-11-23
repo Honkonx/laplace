@@ -61,6 +61,7 @@ JOB_REAJUSTE_MODELOS = "reajuste_modelos"
 JOB_COLECTOR_RESULTADOS = "colector_resultados"
 JOB_MODELO_LAPLACE = "modelo_laplace_sombra"
 JOB_REENTRENO_LAPLACE = "modelo_laplace_reentreno"
+JOB_CICLO_AGENTE = "ciclo_agente"
 
 # Ventanas de control, no cron nuevos. Si la API se reinicia o el scheduler deja de correr,
 # `/status` debe mostrarlo aunque el proceso aún responda `/health`.
@@ -81,6 +82,8 @@ VENTANA_MINUTOS = {
     JOB_MODELO_LAPLACE: 1_560,
     # Semanal (domingo 04:30 Chile, después del reajuste de las 03:30): 7 días + 1 de margen.
     JOB_REENTRENO_LAPLACE: 11_520,
+    # Cada 30 min (el agente orquesta el ciclo): 2 horas de margen.
+    JOB_CICLO_AGENTE: 120,
 }
 
 
@@ -215,7 +218,7 @@ async def disparar_reajuste_modelos(db: Session = Depends(get_db)) -> dict:
 def estado_scheduler(request: Request, db: Session = Depends(get_db)) -> dict:
     """Healthcheck real: ¿sigue vivo `AsyncIOScheduler` en este proceso?, y ¿cuándo fue la
     última corrida exitosa (automática o manual) de cada job? Un `/health` en 200 no prueba
-    nada de esto (ver `.claude/rules/deploy-safety.md`)."""
+    nada de esto: un proceso viejo en memoria también responde 200."""
     ap_scheduler = getattr(request.app.state, "ap_scheduler", None)
     corriendo = ap_scheduler is not None and ap_scheduler.running
 

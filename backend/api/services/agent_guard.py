@@ -15,6 +15,8 @@ Todo es configuración por entorno (sin tocar `core/config.py`, que es de otro f
 """
 from __future__ import annotations
 
+import logging
+
 import ipaddress
 import os
 import re
@@ -85,6 +87,7 @@ def _sembrar_dia(clave: str, hoy: str) -> None:
             if fila is not None:
                 _USO_DIA[(clave, hoy)] = max(_USO_DIA.get((clave, hoy), 0), int(fila.usos))
     except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).warning("no se pudo leer el uso diario guardado del agente", exc_info=True)
         pass
 
 
@@ -97,6 +100,7 @@ def _guardar_dia(clave: str, hoy: str, usos: int) -> None:
             db.merge(AgentUsoDiario(clave=clave, dia=hoy, usos=usos))
             db.commit()
     except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).warning("no se pudo guardar el uso diario del agente", exc_info=True)
         pass
 
 

@@ -1,6 +1,6 @@
 # Rust, Go y Python en Laplace
 
-Decisión de diseño (2026-11-12): se usan los tres, cada uno en lo suyo.
+Decisión de diseño: se usan los tres, cada uno en lo suyo.
 
 | Lenguaje | Papel | Dónde |
 |---|---|---|

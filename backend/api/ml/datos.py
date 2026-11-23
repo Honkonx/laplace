@@ -27,6 +27,12 @@ def _abrir(ruta: Path) -> io.TextIOBase:
     return open(ruta, encoding="utf-8", newline="")
 
 
+# Segundo corte de prueba RESERVADO (plan B, MJ-7, 2026-11-18). Desde esta fecha los partidos no sirven para elegir hiperparametros ni para decidir una promocion:
+# se miden aparte y solo se miran al final, como confirmacion. Los experimentos anteriores al 2026-11-18 ya miraron todo lo posterior a 2023-07 (incluido este
+# tramo), asi que la proteccion rige desde ahora; no es un conjunto virgen.
+CORTE_RESERVADO = date(2025, 7, 1).toordinal()
+
+
 RUTA_ACTUAL = RAIZ_REPO / "backend" / "data" / "datos" / "actual" / "resultados_actuales.csv.gz"  # temporada en curso desde football-data.co.uk (el script de actualización de resultados actuales, que no se publica)
 
 

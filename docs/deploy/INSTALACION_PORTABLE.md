@@ -22,7 +22,7 @@ Los `.bat` esperan una tecla antes de cerrarse solo si se abrieron con doble cli
 - La web compilada (`frontend/dist`) la sirve el propio backend (`backend/api/web_estatico.py`); el service worker no cachea `index.html` ni a sí mismo.
 
 ## Respaldar
-Detén Laplace (`laplace detener`) y copia `backend/db/` (la base de datos) y `.env`. Ver [`BACKUPS_LAPLACE.md`](BACKUPS_LAPLACE.md) en el repositorio de trabajo.
+Detén Laplace (`laplace detener`) y copia `backend/db/` (la base de datos) y `.env`; o usa `python backend/scripts/backup_laplace.py`, que respalda la base y puede verificar la copia restaurándola.
 
 ## Sin modelo ni datos históricos
 El repositorio público no trae datos ni modelos entrenados. Sin ellos el producto arranca y el motor trabaja con las cuotas; `laplace doctor` lo indica. Los trabajos de colecta y reajuste responden «no aplica en esta instalación» en vez de fallar.

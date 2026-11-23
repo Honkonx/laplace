@@ -9,31 +9,21 @@ predicciones/recomendaciones. Confirmación admin cuando la confianza es baja: s
 `confirmar_publicacion()` como función pura para que el bot de Telegram (hilo principal) la
 conecte a los botones inline `pub_/nopub_` — este módulo no registra ningún handler de Telegram.
 
-Fix real 2026-09-09 (bug de consistencia entre pipelines, confirmado leyendo el código): antes,
-el pick de cada candidato salía de un voto ad-hoc a 3 vías (Poisson vs Forma vs Claude) que
-NUNCA usaba h2h/odds/tabla para decidir, aunque esos datos se calculaban y se mostraban en el
-mensaje del canal como si hubieran influido — inconsistencia real detectable (un partido con
-h2h/odds fuertes a favor del visitante podía publicarse como pick "Local" en el canal, mientras
-`analisis_completo.py` daba "Visitante" para el MISMO partido si el usuario pedía el análisis
-completo al bot/app). Ahora `_analizar_candidato()` corre `services/motor.py::analizar_partido()`
-(los mismos 5 módulos con pesos dinámicos que usa el bot/app: poisson+forma+h2h+odds+tabla) y
-`generar_top_picks_dia()` consolida ese consenso con Claude vía
-`services/consenso_ia.py::combinar_con_claude()` — la MISMA función que usa
-`services/analisis_completo.py` — así que el pick que ve un usuario en el canal es el mismo que
-vería pidiendo un análisis completo del mismo partido. Ver `backend/tests/test_top_picks.py`
-para la verificación empírica (un caso con h2h/odds divergentes de poisson/forma que antes daba
-un pick distinto y ahora coincide con `motor.analizar_partido()["consenso"]["pick_final"]`).
+Fix real 2026-09-09 (inconsistencia entre pipelines): el pick de cada candidato salía de un voto ad-hoc que nunca usaba h2h/odds/tabla aunque el mensaje del canal los mostrara.
+Ahora `_analizar_candidato()` corre `services/motor.py::analizar_partido()` (los mismos 5 módulos con pesos dinámicos del bot) y `generar_top_picks_dia()` lo consolida con la IA
+vía `services/consenso_ia.py::combinar_con_claude()`, la misma función de `analisis_completo.py`: el pick del canal coincide con el de un análisis completo del mismo partido
+(`backend/tests/test_top_picks.py` lo verifica con un caso de h2h/odds divergentes).
 """
 from __future__ import annotations
 
 import logging
 from datetime import datetime
-from zoneinfo import ZoneInfo
 
 import httpx
 from sqlalchemy.orm import Session
 
 from backend.api.core.config import settings
+from backend.api.core.horario import utc_naive_de
 from backend.api.db import partidos_repo
 from backend.api.db.cache import guardar_stats_cache, leer_stats_cache
 from backend.api.services import calidad_datos as calidad_datos_svc
@@ -48,6 +38,7 @@ from backend.api.services.ligas import get_liga_avg
 from backend.api.services import laboratorio_pronosticos
 
 log = logging.getLogger("laplace.top_picks")
+
 # Reexportado desde top_picks_publicacion (la publicación al canal vive allí): los importadores externos no cambian.
 from backend.api.services.top_picks_publicacion import (  # noqa: E402,F401
     MARCA_PUBLICADO_TTL_HORAS, NIVEL_IA_EMOJI, NIVEL_IA_TEXTO, UMBRAL_PROB_PUBLICAR, _PENDIENTES_CONFIRMACION,
@@ -55,32 +46,20 @@ from backend.api.services.top_picks_publicacion import (  # noqa: E402,F401
     guardar_pendiente_confirmacion, publicar_top_picks, sacar_pendiente_confirmacion,
 )
 
-APIF_BASE = "https://v3.football.api-sports.io"
-TZ_CHILE = ZoneInfo("America/Santiago")
-UTC_OFFSET_CHILE = -4  # conservador (Chile UTC-3/-4 según horario de verano)
-
-UMBRAL_PUBLICAR = 55  # score mínimo histórico; solo se conserva para mensajes y compatibilidad
-UMBRAL_BAJA_CONFIANZA = 65
-CAP_CANDIDATOS = 10
-CAP_SCORING = 5
-CAP_ANALIZADOS = 5
-
-
-
-LIGAS_PREMIUM = {39, 140, 135, 78, 61, 2, 3, 848, 253, 262, 71, 128}
-LIGAS_STANDARD = {
-    88, 94, 203, 307, 72, 13, 11, 98, 188, 196, 136, 137, 40, 41, 79,
-    65, 66, 103, 113, 119, 333, 239, 132, 200, 73,
-}
-LIGAS_OK = LIGAS_PREMIUM | LIGAS_STANDARD
-
-LIGA_SLUG_POR_ID = {
-    39: "premier", 140: "laliga", 135: "seriea", 78: "bundesliga", 61: "ligue1",
-    2: "champions", 3: "europa", 848: "conference", 88: "eredivisie",
-    94: "primeirliga", 203: "superlig", 307: "saudipro", 253: "mls", 262: "ligamx",
-    13: "libertadores", 11: "sudamericana", 132: "copa_colombia", 200: "botola_pro",
-    73: "copa_nordeste",
-}
+from backend.api.services.top_picks_config import (  # noqa: F401 — constantes movidas a top_picks_config.py (ING-1), con los mismos nombres
+    APIF_BASE,
+    TZ_CHILE,
+    UTC_OFFSET_CHILE,
+    UMBRAL_PUBLICAR,
+    UMBRAL_BAJA_CONFIANZA,
+    CAP_CANDIDATOS,
+    CAP_SCORING,
+    CAP_ANALIZADOS,
+    LIGAS_PREMIUM,
+    LIGAS_STANDARD,
+    LIGAS_OK,
+    LIGA_SLUG_POR_ID,
+)
 
 
 def _headers() -> dict:
@@ -102,7 +81,7 @@ async def _apif_get(client: httpx.AsyncClient, endpoint: str) -> dict:
 
 
 def _hora_chile(timestamp_utc: int) -> str:
-    dt_utc = datetime.utcfromtimestamp(timestamp_utc)
+    dt_utc = utc_naive_de(timestamp_utc)
     hora = (dt_utc.hour + UTC_OFFSET_CHILE) % 24
     return f"{hora:02d}:{dt_utc.minute:02d}"
 
@@ -132,7 +111,7 @@ async def _traer_y_guardar_fixtures_dia(db: Session, client: httpx.AsyncClient, 
                 "logo_visitante": f.get("teams", {}).get("away", {}).get("logo", ""),
                 "status": "scheduled" if f.get("fixture", {}).get("status", {}).get("short") == "NS"
                 else f.get("fixture", {}).get("status", {}).get("short", "scheduled"),
-                "kick_off_utc": dt.isoformat() if ts and (dt := datetime.utcfromtimestamp(ts)) else "",
+                "kick_off_utc": dt.isoformat() if ts and (dt := utc_naive_de(ts)) else "",
                 "goles_local": f.get("goals", {}).get("home"),
                 "goles_visitante": f.get("goals", {}).get("away"),
             }
@@ -175,7 +154,7 @@ def _filtrar_candidatos(fixtures: list[dict], fecha_db: str, fecha_display: str)
         ts = f.get("fixture", {}).get("timestamp") or 0
         if not ts:
             continue
-        hora_real = (datetime.utcfromtimestamp(ts).hour + UTC_OFFSET_CHILE) % 24
+        hora_real = (utc_naive_de(ts).hour + UTC_OFFSET_CHILE) % 24
         if hora_real < 7:
             continue
         nombre_liga = f.get("league", {}).get("name", "Liga")
@@ -190,7 +169,7 @@ def _filtrar_candidatos(fixtures: list[dict], fecha_db: str, fecha_display: str)
                 "liga": nombre_liga,
                 "league_id": league_id,
                 "hora_chile": _hora_chile(ts),
-                "kick_off_utc": datetime.utcfromtimestamp(ts).isoformat() + "Z",
+                "kick_off_utc": utc_naive_de(ts).isoformat() + "Z",
                 "fecha_db": fecha_db,
                 "fecha_display": fecha_display,
                 "score_liga": 2 if league_id in LIGAS_PREMIUM else 1,

@@ -459,6 +459,7 @@ def construir_informe(regs: list[dict], hp: dict, seed: int) -> dict:
         "poisson_actual": ec.distribucion_picks([{"probs": r["A"]["poisson"][:3], "res": r["res"]} for r in base_a if "poisson" in r["A"]])}
     informe["A_regla_de_pick"] = regla_pick(base_a, cons_vig, cons_apr, Plr)
     informe["A_por_liga"] = por_liga(test_a, pesos_pool)
+    informe["A_pooling_logaritmico"] = bloque_pooling_logaritmico(dev, test, base_a, rng)
 
     # ---- B: mismos partidos SIN cuotas (simulado) y C: ligas sin cuotas de apertura (real)
     informe["B_sin_cuotas_simulado_mismos_partidos"] = bloque_sin_cuotas(
@@ -480,6 +481,52 @@ def construir_informe(regs: list[dict], hp: dict, seed: int) -> dict:
     informe["publicacion_elegido_ligas_sin_apertura"] = publicacion(test_c, "B", pesos_elegido)
     informe["candidato_elegido_en_desarrollo"] = elegido
     return informe
+
+
+def _z(d: np.ndarray) -> float:
+    """z pareado de la media de la diferencia por partido (negativo = el primero tiene menos error)."""
+    se = float(d.std(ddof=1) / math.sqrt(len(d))) if len(d) > 1 else float("nan")
+    return round(float(d.mean()) / se, 2) if se else float("nan")
+
+
+def bloque_pooling_logaritmico(dev: list[dict], test: list[dict], base_a: list[dict], rng) -> dict:
+    """MD-8: mezcla logarítmica de los módulos frente a la lineal aprendida, el consenso vigente y el mercado. SOLO medición: no toca `consenso.py`.
+    Pesos de ambas mezclas aprendidos en desarrollo (< CORTE); el número que se reporta es el de prueba, pareado, por año como pliegue."""
+    from backend.api.ml import pooling_logaritmico as pl
+
+    lin = aprender_pool(dev, "real", MODULOS_CONSENSO)
+    Xd, Md = _cols_pool(dev, "real", MODULOS_CONSENSO)
+    log = pl.aprender_pesos_log(Xd, Md, _y(dev))
+    w_lin = np.array([lin["pesos"][m] for m in MODULOS_CONSENSO])
+    salida = {"pesos_lineal": lin["pesos"], "log_loss_dev_lineal": lin["log_loss_dev"],
+              "pesos_logaritmica": {m: round(float(w), 4) for m, w in zip(MODULOS_CONSENSO, log["pesos"])},
+              "suma_pesos_logaritmica": round(log["suma_pesos"], 4), "log_loss_dev_logaritmica": round(log["log_loss_dev"], 5)}
+    conjuntos = {"prueba_escenario_real_todos": (test, "real"), "prueba_con_cuotas_mismos_partidos": (base_a, "A")}
+    for nombre, (regs, esc) in conjuntos.items():
+        regs = [r for r in regs if r["tb"]]
+        X, M = _cols_pool(regs, esc, MODULOS_CONSENSO)
+        ok = M.any(1)
+        regs, X, M = [r for r, v in zip(regs, ok) if v], X[ok], M[ok]
+        y = _y(regs)
+        vig = [consenso_de(r, esc, None) for r in regs]
+        buenos = [i for i, c in enumerate(vig) if c is not None]
+        regs, X, M, y = [regs[i] for i in buenos], X[buenos], M[buenos], y[buenos]
+        P = {"tasa_base": _arr([r["tb"] for r in regs]), "consenso_vigente": _arr([vig[i]["probs"] for i in buenos]),
+             "pool_lineal": pl.mezcla_lineal(X, M, w_lin), "pool_logaritmico": pl.mezcla_logaritmica(X, M, log["pesos"])}
+        if esc == "A":
+            P["mercado_apertura_shin"] = _arr([r["m_ap_shin"] for r in regs])
+        mm = {k: metricas_np(v, y) for k, v in P.items()}
+        anios = np.array([date.fromordinal(r["dia"]).year for r in regs])
+        difs = {}
+        for otro in (k for k in mm if k != "pool_logaritmico"):
+            d = mm["pool_logaritmico"]["log_loss"] - mm[otro]["log_loss"]
+            por_anio = {int(a): round(float(d[anios == a].mean()), 5) for a in sorted(set(anios))}
+            difs[otro] = {"log_loss": diferencia_bootstrap(mm["pool_logaritmico"]["log_loss"], mm[otro]["log_loss"], rng),
+                          "rps": diferencia_bootstrap(mm["pool_logaritmico"]["rps"], mm[otro]["rps"], rng),
+                          "z_log_loss": _z(d), "por_anio_log_loss": por_anio,
+                          "anios_en_que_mejora": f"{sum(v < 0 for v in por_anio.values())}/{len(por_anio)}"}
+        salida[nombre] = {"n": len(regs), "modelos": {k: resumen_np(m) for k, m in mm.items()}, "logaritmica_menos_otro": difs}
+    return salida
 
 
 def candidatos(pool: dict) -> dict[str, dict | None]:

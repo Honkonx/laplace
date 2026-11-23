@@ -13,6 +13,9 @@ from functools import lru_cache
 from pathlib import Path
 
 from sqlalchemy.orm import Session
+import logging
+
+log = logging.getLogger("laplace.agent_marcador")
 
 RAIZ = Path(__file__).resolve().parents[3]
 RUTA_PREVIA = RAIZ / "backend" / "data" / "datos" / "resultados" / "previa_piezas_por_liga.json"
@@ -100,6 +103,7 @@ def linea_de_partido(db: Session | None, liga: str, local: str, visitante: str) 
         r = servicio._resolver_real({"liga": liga, "local": local, "visitante": visitante})  # noqa: SLF001
         return linea_para_usuario(resumen_liga(r[0], db, liga)) if r else None
     except Exception:  # noqa: BLE001 — una frase accesoria nunca rompe una respuesta
+        log.debug("linea_de_partido: error ignorado a propósito (el flujo sigue)", exc_info=True)
         return None
 
 

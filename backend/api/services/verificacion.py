@@ -219,6 +219,7 @@ async def verificar_uno(db: Session, client: httpx.AsyncClient | None, v: Verifi
     try:
         d = await fuente(client, v)
     except Exception as exc:  # noqa: BLE001 — una fuente caída no detiene al resto
+        log.warning("verificar_uno: error ignorado a propósito (el flujo sigue)", exc_info=True)
         v.ultimo_error = f"{type(exc).__name__}: {str(exc)[:120]}"
         d = None
     inicio = a_utc(v.inicio_utc) or a_utc(v.creado_en) or ahora

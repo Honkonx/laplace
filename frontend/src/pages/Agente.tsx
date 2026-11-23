@@ -10,6 +10,7 @@ import { Composer } from "@/components/chat/Composer";
 import { ListaSesiones } from "@/components/chat/ListaSesiones";
 import { IndicadorEscritura, MensajeBurbuja, type EstadoValoracion } from "@/components/chat/MensajeBurbuja";
 import { PanelOpciones } from "@/components/chat/PanelOpciones";
+import { Orquestacion } from "@/components/Orquestacion";
 
 type Panel = "sesiones" | "opciones" | null;
 
@@ -127,6 +128,7 @@ export function Agente() {
   const mostrarAside = (id: Exclude<Panel, null>) => (panel === id ? `absolute inset-0 z-10 flex ${asideBase}` : `hidden ${asideBase}`);
 
   return (
+    <div className="space-y-6">
     <section className="relative grid h-[calc(100dvh-11rem)] min-h-[28rem] gap-3 md:h-[calc(100dvh-14rem)] lg:grid-cols-[15rem_minmax(0,1fr)_19rem]" aria-label="Conversación con Laplace">
       <aside className={`panel overflow-hidden ${mostrarAside("sesiones")}`} aria-label="Conversaciones">
         <ListaSesiones sesiones={sesiones} activa={sessionId} onAbrir={(id) => void abrirSesion(id)} onNueva={nuevaConversacion} />
@@ -167,5 +169,7 @@ export function Agente() {
         <button type="button" onClick={() => setPanel(null)} className="btn m-2 lg:hidden">Cerrar</button>
       </aside>
     </section>
+    {esAdmin && <Orquestacion />}
+    </div>
   );
 }

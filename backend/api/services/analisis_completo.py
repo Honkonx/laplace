@@ -5,7 +5,7 @@ para un job ya creado (por el bot de Telegram o el gateway de la app).
 Cambio arquitectónico deliberado vs. WF-B: en n8n, WF-B es un cron cada 15s que hace polling de
 `jobs` — WF-A/WF-A2 solo crean la fila y esperan. Acá el job se procesa en la misma tarea async
 que lo creó (`asyncio.create_task`, ver `backend/api/bot/laplace_bot.py` y
-`routers/app_gateway.py`), sin cola ni polling: elimina la latencia de hasta 15s Y la clase
+`__archivado/backend-app/routers/app_gateway.py`), sin cola ni polling: elimina la latencia de hasta 15s Y la clase
 entera de bug encontrada en WF-B (`Guardar en BD` con 7 llamadas `cmd: ''` vacías — el job de un
 análisis con IA nunca se marcaba `listo`). El `try/finally` de `procesar_job` garantiza que el
 job SIEMPRE queda en un estado terminal (`listo` o `error`), se haya podido llamar a Claude o no.
@@ -85,54 +85,39 @@ async def _resolver_partido(db: Session, client: httpx.AsyncClient, job: Job) ->
     return None  # antes se inventaba «Equipo Local vs Equipo Visitante» y se le mandaba al usuario un análisis de un partido que no existe (hallazgo H-005, 2026-11-11)
 
 
-async def analizar_y_persistir(
-    db: Session, client: httpx.AsyncClient, *, match_id: str, local: str, visitante: str,
-    liga: str, fecha: str, con_ia: bool, usuario_id: str = "", datos_enriquecidos: dict | None = None,
-) -> dict:
-    """Núcleo reusable de "analizar un partido y guardarlo en `analisis_comparativo`" —
-    extraído de `procesar_job` (2026-09-09) para que `laplace_agents.py` (auto-evaluación
-    diaria, sin usuario real detrás) use EXACTAMENTE la misma lógica que un request real de
-    usuario, en vez de reimplementarla — es la misma lección del fix de consistencia entre
-    `top_picks.py`/`analisis_completo.py` de una ronda anterior: una sola fuente de verdad de
-    "cómo se analiza y guarda un partido", no una tercera implementación divergente.
+def _resultado_sin_fuentes(d: dict, match_id: str, local: str, visitante: str, liga: str, calidad_datos: dict) -> dict:
+    """Respuesta cuando no hay ni una fuente real: se explica el motivo y NUNCA se inventa un pronóstico."""
+    resultado_motor = {
+        "partido_id": match_id,
+        "local": local,
+        "visitante": visitante,
+        "liga": liga,
+        "modulos": {},
+        "modulos_skip": {"quality_gate": str(calidad_datos.get("reason") or "Datos insuficientes")},
+        "consenso": {
+            "pick_final": "Sin pronóstico",
+            "nivel": "DATOS_INSUFICIENTES",
+            "coinciden": 0,
+            "total_modulos": 0,
+            "detalle": str(calidad_datos.get("reason") or "Datos insuficientes"),
+            "score_consenso": 0,
+            "confianza_final": "SIN DATOS",
+        },
+        "calidad_datos": calidad_datos,
+    }
+    texto_sin_pronostico = _marcar_sin_pronostico(d, resultado_motor, calidad_datos)
+    return {
+        "resultado_motor": resultado_motor, "combinado": None, "ia_llamada_real": False,
+        "pick_final": "Sin pronóstico", "confianza_final": "SIN DATOS", "score_final": 0,
+        "texto_final": texto_sin_pronostico,
+        "resumen_estadistico": "No se publicó un pronóstico: faltan fuentes independientes.",
+        "standings_info": d.get("standings_info", ""), "odds_info": d.get("odds_info", {}),
+        "h2h_resumen": d.get("h2h_resumen", ""), "calidad_datos": calidad_datos,
+    }
 
-    No hace I/O de job (no actualiza `jobs`, no envía Telegram) — eso queda en el caller
-    (`procesar_job` para requests reales; `laplace_agents` solo loguea/registra el run).
-    `con_ia=False` es el modo real que usa la auto-evaluación (no gasta cuota de IA en partidos
-    que nadie pidió); un request de usuario real decide `con_ia` con `_puede_usar_ia`."""
-    partido = {"local": local, "visitante": visitante, "liga": liga}
-    d = datos_enriquecidos or await _enriquecer_partido(db, client, partido, match_id, fecha)
 
-    calidad_datos = d.get("calidad_datos", {"eligible": True, "sources": [], "source_count": 0, "reason": None})
-    if calidad_datos.get("source_count", 0) == 0:
-        resultado_motor = {
-            "partido_id": match_id,
-            "local": local,
-            "visitante": visitante,
-            "liga": liga,
-            "modulos": {},
-            "modulos_skip": {"quality_gate": str(calidad_datos.get("reason") or "Datos insuficientes")},
-            "consenso": {
-                "pick_final": "Sin pronóstico",
-                "nivel": "DATOS_INSUFICIENTES",
-                "coinciden": 0,
-                "total_modulos": 0,
-                "detalle": str(calidad_datos.get("reason") or "Datos insuficientes"),
-                "score_consenso": 0,
-                "confianza_final": "SIN DATOS",
-            },
-            "calidad_datos": calidad_datos,
-        }
-        texto_sin_pronostico = _marcar_sin_pronostico(d, resultado_motor, calidad_datos)
-        return {
-            "resultado_motor": resultado_motor, "combinado": None, "ia_llamada_real": False,
-            "pick_final": "Sin pronóstico", "confianza_final": "SIN DATOS", "score_final": 0,
-            "texto_final": texto_sin_pronostico,
-            "resumen_estadistico": "No se publicó un pronóstico: faltan fuentes independientes.",
-            "standings_info": d.get("standings_info", ""), "odds_info": d.get("odds_info", {}),
-            "h2h_resumen": d.get("h2h_resumen", ""), "calidad_datos": calidad_datos,
-        }
-
+def _correr_motor(d: dict, calidad_datos: dict) -> dict:
+    """El análisis estadístico del partido, con su calidad de datos, su nivel de evidencia y el tope de confianza de un resultado exploratorio."""
     resultado_motor = motor.analizar_partido(d)
     resultado_motor["calidad_datos"] = calidad_datos
     resultado_motor["nivel_evidencia"] = nivel_evidencia.calcular_nivel_evidencia(resultado_motor)
@@ -142,50 +127,48 @@ async def analizar_y_persistir(
         consenso["score_consenso"] = min(int(consenso.get("score_consenso", 0)), 39)
         consenso["detalle"] = f"{consenso.get('detalle', 'Análisis parcial')}. Solo {calidad_datos['source_count']} fuente real: resultado exploratorio."
     d["resumen_estadistico"] = _resumen_estadistico(resultado_motor)
+    return resultado_motor
 
+
+async def _combinar_con_ia(db: Session, d: dict, resultado_motor: dict, match_id: str, usuario_id: str) -> tuple[dict | None, bool]:
+    """(combinado, ia_llamada_real). `ia_llamada_real` es True solo si se llamó de verdad al proveedor de IA en esta corrida — distinto de «combinado no es None», que también es True cuando el
+    resultado vino servido del consenso ya validado por otro usuario (ahí NO se llamó al proveedor). `procesar_job` usa este flag, no la presencia de `combinado`, para decidir si consume cupo de IA
+    del plan del usuario."""
+    # Consenso "N usuarios validan el mismo pick de IA" (2026-09-09, ver db/consenso_ia_repo.py) — distinto de CacheConsenso (esa cuenta análisis, no usuarios distintos). Si 2+ usuarios distintos
+    # ya coincidieron en el pick de IA de este partido dentro del TTL, se sirve ese resultado sin llamar al proveedor de IA real — ahorra la llamada, nunca la duplica.
+    validado = consenso_ia_repo.leer_validado(db, match_id)
+    if validado:
+        return consenso_ia.combinar_con_claude(resultado_motor, validado["texto_ia"]), False
     combinado = None
-    ia_llamada_real = False  # True solo si se llamó de verdad al proveedor de IA en esta
-    # corrida — distinto de "combinado no es None", que también es True cuando el resultado
-    # vino servido del consenso ya validado por otro usuario (ahí NO se llamó al proveedor).
-    # `procesar_job` usa este flag, no la presencia de `combinado`, para decidir si consume
-    # cupo de IA del plan del usuario (ver nota real de 2026-08 sobre `registrar_uso_ia_app`
-    # más abajo en `procesar_job`).
-    if resultado_motor.get("consenso", {}).get("nivel") == "SIN_MODULOS":
-        con_ia = False  # sin pronóstico propio la IA no tiene qué contrastar: no se gasta cupo ni se arriesga un pick inventado
-    if con_ia:
-        # Consenso "N usuarios validan el mismo pick de IA" (2026-09-09, ver
-        # db/consenso_ia_repo.py) — distinto de CacheConsenso (esa cuenta análisis, no
-        # usuarios distintos). Si 2+ usuarios distintos ya coincidieron en el pick de IA
-        # de este partido dentro del TTL, se sirve ese resultado sin llamar al proveedor
-        # de IA real — ahorra la llamada, nunca la duplica.
-        validado = consenso_ia_repo.leer_validado(db, match_id)
-        if validado:
-            combinado = consenso_ia.combinar_con_claude(resultado_motor, validado["texto_ia"])
-        else:
-            try:
-                prompt = ai_prompts.construir_prompt_analisis(d, estructurado=settings.AI_ANALISIS_JSON)
-                texto_ia = await generar_texto_ia(prompt)
-                try:
-                    texto_ia, formato_ia = ai_salida.normalizar_salida_analisis(texto_ia, d)
-                except ai_salida.SalidaInvalida as exc:
-                    log.warning("analizar_y_persistir: salida de IA inválida (match_id=%s): %s — se degrada a solo estadístico", match_id, exc)
-                    raise AnalisisIAError("salida de IA inválida") from exc
-                texto_ia, cifras_descartadas = consenso_ia.depurar_cifras(texto_ia, prompt)
-                if cifras_descartadas:
-                    log.warning("IA con cifras sin respaldo en el prompt (match_id=%s): se descartaron %d línea(s)", match_id, len(cifras_descartadas))
-                combinado = consenso_ia.combinar_con_claude(resultado_motor, texto_ia)
-                combinado["prompt_version"] = ai_prompts.PROMPT_VERSION_JSON if settings.AI_ANALISIS_JSON else ai_prompts.PROMPT_VERSION_TEXTO
-                combinado["formato_ia"] = formato_ia
-                if settings.AI_CRITICO:  # informativo: se registra con el resultado, no cambia nada
-                    combinado["critico"] = await ai_critico.criticar(d.get("resumen_estadistico", ""), texto_ia)
-                ia_llamada_real = True
-                consenso_ia_repo.registrar_resultado_ia(
-                    db, match_id, combinado["pick_claude"], combinado["confianza_final"],
-                    combinado["score_consolidado"], texto_ia, usuario_id,
-                )
-            except AnalisisIAError:
-                log.warning("analizar_y_persistir: todos los proveedores de IA fallaron para match_id=%s — degradando a solo estadístico", match_id, exc_info=True)
+    ia_llamada_real = False
+    try:
+        prompt = ai_prompts.construir_prompt_analisis(d, estructurado=settings.AI_ANALISIS_JSON)
+        texto_ia = await generar_texto_ia(prompt)
+        try:
+            texto_ia, formato_ia = ai_salida.normalizar_salida_analisis(texto_ia, d)
+        except ai_salida.SalidaInvalida as exc:
+            log.warning("analizar_y_persistir: salida de IA inválida (match_id=%s): %s — se degrada a solo estadístico", match_id, exc)
+            raise AnalisisIAError("salida de IA inválida") from exc
+        texto_ia, cifras_descartadas = consenso_ia.depurar_cifras(texto_ia, prompt)
+        if cifras_descartadas:
+            log.warning("IA con cifras sin respaldo en el prompt (match_id=%s): se descartaron %d línea(s)", match_id, len(cifras_descartadas))
+        combinado = consenso_ia.combinar_con_claude(resultado_motor, texto_ia)
+        combinado["prompt_version"] = ai_prompts.PROMPT_VERSION_JSON if settings.AI_ANALISIS_JSON else ai_prompts.PROMPT_VERSION_TEXTO
+        combinado["formato_ia"] = formato_ia
+        if settings.AI_CRITICO:  # informativo: se registra con el resultado, no cambia nada
+            combinado["critico"] = await ai_critico.criticar(d.get("resumen_estadistico", ""), texto_ia)
+        ia_llamada_real = True
+        consenso_ia_repo.registrar_resultado_ia(
+            db, match_id, combinado["pick_claude"], combinado["confianza_final"],
+            combinado["score_consolidado"], texto_ia, usuario_id,
+        )
+    except AnalisisIAError:
+        log.warning("analizar_y_persistir: todos los proveedores de IA fallaron para match_id=%s — degradando a solo estadístico", match_id, exc_info=True)
+    return combinado, ia_llamada_real
 
+
+def _decision_final(resultado_motor: dict, combinado: dict | None, calidad_datos: dict, d: dict) -> tuple[str, str, str, int]:
+    """(texto, pick, confianza, score) que se publican: con IA si la hubo, solo estadístico si no, y «Sin pronóstico» o «exploratorio» según la calidad de los datos."""
     if combinado:
         texto_final = mensajes_analisis.formatear_mensaje_con_ia(
             resultado_motor, combinado, settings.TELEGRAM_CANAL_ID, settings.TELEGRAM_GRUPO_URL
@@ -206,7 +189,13 @@ async def analizar_y_persistir(
     elif calidad_datos.get("tier") == "exploratoria":
         confianza_final, score_final = "BAJA", min(int(score_final or 0), 39)
         texto_final = f"Análisis exploratorio con confianza baja: {calidad_datos['reason']}\n\n{texto_final}"
+    return texto_final, pick_final, confianza_final, score_final
 
+
+def _guardar_o_registrar(db: Session, d: dict, fecha: str, match_id: str, resultado_motor: dict, combinado: dict | None, calidad_datos: dict,
+                         decision: tuple[str, str, str, int]) -> None:
+    """Un análisis con consenso real y datos elegibles va a las tablas; uno exploratorio solo queda en el laboratorio."""
+    texto_final, pick_final, confianza_final, score_final = decision
     tiene_consenso_real = (
         resultado_motor.get("consenso", {}).get("total_modulos", 0) > 0
         and pick_final not in ("", "Sin pronóstico")
@@ -228,6 +217,39 @@ async def analizar_y_persistir(
             modulos=resultado_motor.get("modulos", {}), combinado=None,
         )
         db.commit()
+
+
+async def analizar_y_persistir(
+    db: Session, client: httpx.AsyncClient, *, match_id: str, local: str, visitante: str,
+    liga: str, fecha: str, con_ia: bool, usuario_id: str = "", datos_enriquecidos: dict | None = None,
+) -> dict:
+    """Núcleo reusable de "analizar un partido y guardarlo en `analisis_comparativo`" —
+    extraído de `procesar_job` (2026-09-09) para que `laplace_agents.py` (auto-evaluación
+    diaria, sin usuario real detrás) use EXACTAMENTE la misma lógica que un request real de
+    usuario, en vez de reimplementarla — es la misma lección del fix de consistencia entre
+    `top_picks.py`/`analisis_completo.py` de una ronda anterior: una sola fuente de verdad de
+    "cómo se analiza y guarda un partido", no una tercera implementación divergente.
+
+    No hace I/O de job (no actualiza `jobs`, no envía Telegram) — eso queda en el caller
+    (`procesar_job` para requests reales; `laplace_agents` solo loguea/registra el run).
+    `con_ia=False` es el modo real que usa la auto-evaluación (no gasta cuota de IA en partidos
+    que nadie pidió); un request de usuario real decide `con_ia` con `_puede_usar_ia`.
+
+    Pasos (plan C, DT-2): sin fuentes → respuesta honesta; motor; IA (opcional); decisión final; guardar."""
+    partido = {"local": local, "visitante": visitante, "liga": liga}
+    d = datos_enriquecidos or await _enriquecer_partido(db, client, partido, match_id, fecha)
+    calidad_datos = d.get("calidad_datos", {"eligible": True, "sources": [], "source_count": 0, "reason": None})
+    if calidad_datos.get("source_count", 0) == 0:
+        return _resultado_sin_fuentes(d, match_id, local, visitante, liga, calidad_datos)
+
+    resultado_motor = _correr_motor(d, calidad_datos)
+    if resultado_motor.get("consenso", {}).get("nivel") == "SIN_MODULOS":
+        con_ia = False  # sin pronóstico propio la IA no tiene qué contrastar: no se gasta cupo ni se arriesga un pick inventado
+    combinado, ia_llamada_real = await _combinar_con_ia(db, d, resultado_motor, match_id, usuario_id) if con_ia else (None, False)
+
+    decision = _decision_final(resultado_motor, combinado, calidad_datos, d)
+    texto_final, pick_final, confianza_final, score_final = decision
+    _guardar_o_registrar(db, d, fecha, match_id, resultado_motor, combinado, calidad_datos, decision)
     # versión sin IA del mismo análisis, para quien esperó este partido sin tener derecho a la IA (revisión de seguridad 2026-11-11)
     texto_estadistico = mensajes_analisis.formatear_mensaje_free(resultado_motor, settings.TELEGRAM_CANAL_ID, settings.TELEGRAM_GRUPO_URL) if combinado else texto_final
     return {
@@ -247,6 +269,7 @@ def _texto_para(db: Session, espera: Job, texto_ia: str, texto_estadistico: str)
     try:
         return texto_ia if usuarios_repo.verificar_limite(db, espera.user_id or "", espera.plan)["puede"] else texto_estadistico
     except Exception:  # noqa: BLE001 — ante la duda, la versión sin IA
+        log.warning("_texto_para: error ignorado a propósito (el flujo sigue)", exc_info=True)
         return texto_estadistico
 
 
@@ -259,6 +282,7 @@ async def _atender_esperas(db: Session, client: httpx.AsyncClient, job: Job, tex
         try:
             ok = await telegram_client.enviar_mensaje(client, espera.chat_id, _texto_para(db, espera, texto_ia, texto_estadistico))
         except Exception:  # noqa: BLE001
+            log.warning("no se pudo enviar el análisis a Telegram", exc_info=True)
             ok = False
         jobs_repo.actualizar_job(db, espera.job_id, status=estado if ok else "error")
 

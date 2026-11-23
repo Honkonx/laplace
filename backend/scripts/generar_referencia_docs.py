@@ -25,12 +25,22 @@ PREFIJOS_SCRIPTS_DEV = ("qa_", "benchmark_", "sandbox_")
 SCRIPTS_QUE_NO_VIAJAN = {"actualizar_resultados_actuales.py"}  # descarga de fuentes con licencia propia: no se publica, así que tampoco figura en la referencia (el privado y el público generan el mismo documento)
 
 
+ETIQUETA_DE_PLAN = re.compile(r"\s*\((?=[^)]*(?:\bplan [A-Z]\b|\b[A-Z]{2,4}-\d+))[^)]*\)")
+
+
+def sin_etiquetas_de_planes(texto: str) -> str:
+    """Quita los paréntesis con identificadores del trabajo interno (`(plan B, MD-2)`, `(MM-22/MM-23)`): la referencia describe el código, no cómo se planificó."""
+    texto = ETIQUETA_DE_PLAN.sub("", texto)
+    texto = re.sub(r"^[A-Z]{2,4}-\d+[a-z]?:\s*", "", texto)            # prefijo «UI-6: …»
+    return re.sub(r"\s+del plan [A-Z]\b", "", texto)                   # «… con la puerta común del plan B»
+
+
 def _primera_linea(doc: str | None) -> str:
-    """Primera frase del primer párrafo del docstring (una frase completa, no una línea cortada)."""
+    """Primera frase del primer párrafo del docstring (una frase completa, no una línea cortada), sin etiquetas de planes."""
     if not doc:
         return "—"
     parrafo = " ".join(l.strip() for l in doc.strip().split("\n\n")[0].splitlines()).strip()
-    parrafo = re.sub(r"^[\w./-]+\.py\s*[—-]\s*", "", parrafo)
+    parrafo = sin_etiquetas_de_planes(re.sub(r"^[\w./-]+\.py\s*[—-]\s*", "", parrafo))
     frase = re.split(r"(?<=\.)\s", parrafo, maxsplit=1)[0]
     if len(frase) > 170:
         frase = frase[:167].rsplit(" ", 1)[0] + "…"

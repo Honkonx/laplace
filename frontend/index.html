@@ -6,8 +6,10 @@
     <meta name="color-scheme" content="light dark" />
     <script>
       try {
-        var t = localStorage.getItem("laplace_web_tema");
-        if (t === "claro" || t === "oscuro") document.documentElement.setAttribute("data-theme", t === "claro" ? "light" : "dark");
+        var a = localStorage, s = a.getItem("laplace_web_estilo"), t = a.getItem("laplace_web_tema"), d = document.documentElement;
+        s = s === "boletin" ? "boletin" : "atardecer";
+        var m = t === "claro" ? "light" : t === "oscuro" ? "dark" : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        d.setAttribute("data-estilo", s); d.setAttribute("data-modo", m); d.setAttribute("data-theme", m);
       } catch (e) {}
     </script>
     <title>Laplace — Predicciones deportivas</title>

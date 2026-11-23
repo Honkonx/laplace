@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from backend.api.core.tiempo import utc_ahora
 from backend.api.core.config import settings
 from backend.api.db import partidos_repo
-from backend.api.services import laboratorio_pronosticos, push_service, resultados as resultados_svc
+from backend.api.services import laboratorio_pronosticos, resultados as resultados_svc
 from backend.api.services.telegram_client import enviar_mensaje
 
 log = logging.getLogger("laplace.resultados_scheduler")
@@ -87,25 +87,12 @@ async def ejecutar_ciclo_resultados(db: Session, client: httpx.AsyncClient,
         }
 
     fixture_ids = [p["fixture_id"] for p in pendientes]
-    pend_por_id = {p["fixture_id"]: p for p in pendientes}
 
     # 3. Actualizar resultados reales (BSD primero, api-football fallback) — ya construido.
     resultado = await resultados_svc.actualizar_resultados(db, client, fixture_ids, fecha)
 
-    # 4. Push por partido actualizado (roto en n8n original — acá es real).
+    # 4. El envío de push a la app se archivó (plan D, PEND-9): sin app no hay a quién enviar. La clave `push_enviados` se conserva en la respuesta.
     push_enviados = 0
-    for item in resultado["detalle"]:
-        if item.get("estado") != "actualizado":
-            continue
-        p = pend_por_id.get(item["fixture_id"], {})
-        marcador = item.get("resultado", {}).get("resultado", "")
-        r = await push_service.enviar_push_a_subscriptores_match(
-            client, db, item["fixture_id"],
-            titulo="Resultado disponible",
-            body=f"{p.get('local', 'Local')} {marcador} {p.get('visitante', 'Visitante')}",
-            data={"screen": "Prediction", "params": {"match_id": item["fixture_id"]}},
-        )
-        push_enviados += r["enviados"]
 
     # 5. Resumen a Telegram admin.
     texto = _formatear_resumen(fecha, corrida, resultado["resumen"])

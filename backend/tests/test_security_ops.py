@@ -138,3 +138,10 @@ def test_configurar_logging_es_idempotente():
     configurar_logging()
     root = logging.getLogger()
     assert len(root.handlers) == 1
+
+
+def test_health_tiene_limite_de_peticiones():
+    """SEC-1: /health es público y hace trabajo por llamada; sin límite servía para cargar el servidor. Se comprueba el límite registrado (el contador del limitador es una ventana de un minuto)."""
+    from backend.api.core.rate_limit import limiter
+
+    assert [str(x.limit) for x in limiter._route_limits["backend.api.main.health"]] == ["120 per 1 minute"]

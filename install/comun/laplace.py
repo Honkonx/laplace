@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -262,7 +263,28 @@ def estado() -> int:
     return 0 if todo_bien else 1
 
 
+def _unidad_systemd(nombre: str) -> tuple[list[str], str] | None:
+    """La unidad `laplace-<nombre>.service` si existe en systemd (de usuario o del sistema); None en Windows, sin systemd o si no está instalada."""
+    if ES_WINDOWS or not shutil.which("systemctl") or not shutil.which("journalctl"):
+        return None
+    unidad = f"laplace-{nombre}.service"
+    for extra in (["--user"], []):
+        try:
+            if subprocess.run(["systemctl", *extra, "cat", unidad], capture_output=True, timeout=10).returncode == 0:
+                return extra, unidad
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+    return None
+
+
 def logs(nombre: str, lineas: int) -> int:
+    archivos = [LOGS / f"{nombre}.{sufijo}.log" for sufijo in ("out", "err")]
+    if not any(a.exists() for a in archivos):
+        systemd = _unidad_systemd(nombre)
+        if systemd:  # bajo systemd los registros van a journald, no a backend/logs/
+            extra, unidad = systemd
+            print(f"--- journalctl {' '.join(extra)} -u {unidad} ---".replace("  ", " "), flush=True)
+            return subprocess.run(["journalctl", *extra, "-u", unidad, "-n", str(lineas), "--no-pager"], timeout=30).returncode
     for sufijo in ("out", "err"):
         ruta = LOGS / f"{nombre}.{sufijo}.log"
         print(f"--- {ruta.name} ---")

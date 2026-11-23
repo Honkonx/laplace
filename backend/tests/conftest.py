@@ -18,6 +18,8 @@ os.environ.setdefault("CORS_ORIGINS", "http://localhost:4321")
 # parchear `SessionLocal` falla con «no such table» en lugar de escribir en `backend/db/bot_deportivo.db` (incidente del 2026-11-10: una división de módulos dejó una prueba
 # usando el `SessionLocal` real y escribió 3 códigos de acceso de prueba en la base real).
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+# El coordinador operativo corre en el servicio del agente y llama al backend y a Telegram: en las pruebas nunca arranca solo (cada prueba lo invoca con el exterior simulado).
+os.environ["OPS_COORDINADOR"] = "false"
 
 import pytest
 from sqlalchemy import create_engine
@@ -32,6 +34,121 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from backend.api.db.session import Base  # noqa: E402
 import backend.api.models  # noqa: E402,F401  (registra todos los modelos en Base.metadata)
+
+# ── El modelo propio necesita numpy, scipy y scikit-learn (plan A, DEB-3, 2026-11-18) ──────────────────────────────────────────────────────
+# En un Debian recién instalado sin `--con-ml` la suite daba 141 errores «No module named 'numpy'» (medido). Esas pruebas se OMITEN con el motivo y el comando para instalar
+# lo que falta, en vez de fallar de forma críptica. Con las dependencias instaladas corren todas.
+ARCHIVOS_QUE_NECESITAN_ML = frozenset({
+    "test_ml_robustez.py", "test_ml_laplace.py", "test_maquina_del_tiempo.py", "test_ml_v11.py", "test_ml_laplace_metas.py", "test_ml_auditoria.py",
+    "test_agente_ciclo.py", "test_modelo_cobertura_parcial.py", "test_ml_recencia_y_calibracion.py", "test_ml_estado_vivo.py", "test_ml_conexiones.py",
+    "test_ml_laboratorio_vivo.py", "test_ml_estado_cli.py",
+})
+
+
+def _falta_ml() -> list[str]:
+    import importlib.util
+
+    return [m for m in ("numpy", "scipy", "sklearn") if importlib.util.find_spec(m) is None]
+
+
+def pytest_collection_modifyitems(config, items):
+    faltan = _falta_ml()
+    if not faltan:
+        return
+    omitir = pytest.mark.skip(reason=f"necesita {', '.join(faltan)} (backend/requirements-ml.txt): ./instalar.sh --con-ml")
+    for item in items:
+        if Path(str(item.fspath)).name in ARCHIVOS_QUE_NECESITAN_ML:
+            item.add_marker(omitir)
+
+
+# ── Pruebas que miran SQLite por dentro (plan A, ING-3, 2026-11-18) ─────────────────────────────────────────────────────────────────────────
+# Con LAPLACE_TEST_DATABASE_URL (PostgreSQL) 7 pruebas fallaron medido: usan `PRAGMA`, `sqlite_master` o abren su propio archivo SQLite. Se omiten SOLO en ese modo, con motivo.
+SOLO_SQLITE = frozenset({
+    "test_avisos_agente_e2e.py::test_con_el_esquema_atrasado_no_se_envia_nada_en_vez_de_repetir_avisos",
+    "test_avisos_agente_e2e.py::test_la_migracion_real_crea_la_tabla_con_clave_unica",
+    "test_e2e_bot_agente_telegram.py::test_lo_exclusivo_del_administrador_no_corre_para_los_demas[admin-cmd_panel-()]",
+    "test_ligas_homonimas.py::test_con_aplicar_clasifica_solo_lo_resuelto_hace_copia_y_es_idempotente",
+    "test_ligas_homonimas.py::test_el_reclasificador_por_defecto_solo_informa_y_no_cambia_nada",
+    "test_ligas_homonimas.py::test_el_reclasificador_tambien_recalcula_el_identificador_de_filas_que_ya_tienen_pais",
+    "test_ml_auditoria.py::test_la_migracion_real_crea_las_columnas_del_sello_y_la_tabla_de_errores",
+})
+
+
+def pytest_collection_finish(session):
+    if not os.environ.get("LAPLACE_TEST_DATABASE_URL", "").strip():
+        return
+    omitir = pytest.mark.skip(reason="mira SQLite por dentro (PRAGMA, sqlite_master o su propio archivo): solo corre sin LAPLACE_TEST_DATABASE_URL")
+    for item in session.items:
+        nid = item.nodeid.replace("backend/tests/", "")
+        if nid in SOLO_SQLITE:
+            item.add_marker(omitir)
+
+
+# ── Sin red real (plan A, QA-1, 2026-11-18) ─────────────────────────────────────────────────────────────────────────────────────────────
+# Una prueba que pide una fecha sin filas en la caché disparó la cascada real y salió a internet (llegaron 26 partidos reales): gastó cuota y dependía de la
+# máquina. Desde ahora toda conexión a un host que no sea local falla con `RedBloqueadaEnPruebas`; las pruebas simulan el exterior (httpx.MockTransport,
+# monkeypatch). Una prueba que de verdad necesite red se marca `@pytest.mark.red_real` (hoy ninguna lo necesita).
+import ipaddress  # noqa: E402
+import socket  # noqa: E402
+
+
+class RedBloqueadaEnPruebas(OSError):
+    """La prueba intentó salir a internet. Se corrige simulando el exterior, no abriendo la red."""
+
+
+_HOSTS_LOCALES = {"localhost", "testserver", "127.0.0.1", "::1", "0.0.0.0", "::"}
+
+
+def _es_local(host) -> bool:
+    if host is None or host == b"":
+        return True
+    if isinstance(host, bytes):
+        host = host.decode("ascii", "ignore")
+    host = str(host).strip().lower().strip("[]")
+    if host in _HOSTS_LOCALES or host == "":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _mensaje_red(host, puerto=None) -> str:
+    destino = f"{host}:{puerto}" if puerto is not None else str(host)
+    return (f"La prueba intentó salir a internet ({destino}). Las pruebas simulan el exterior (httpx.MockTransport o monkeypatch) para no gastar cuota "
+            "ni depender de la máquina; si de verdad necesita red, márcala con @pytest.mark.red_real.")
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "red_real: la prueba necesita red real (excepción deliberada al bloqueo de red de las pruebas)")
+
+
+@pytest.fixture(autouse=True)
+def _sin_red_real(request, monkeypatch):
+    if request.node.get_closest_marker("red_real"):
+        yield
+        return
+    getaddrinfo_real, connect_real, connect_ex_real = socket.getaddrinfo, socket.socket.connect, socket.socket.connect_ex
+
+    def _getaddrinfo_bloqueado(host, *args, **kwargs):
+        if not _es_local(host):
+            raise RedBloqueadaEnPruebas(_mensaje_red(host))
+        return getaddrinfo_real(host, *args, **kwargs)
+
+    def _connect_bloqueado(self, address):
+        if isinstance(address, tuple) and address and not _es_local(address[0]):
+            raise RedBloqueadaEnPruebas(_mensaje_red(address[0], address[1] if len(address) > 1 else None))
+        return connect_real(self, address)
+
+    def _connect_ex_bloqueado(self, address):
+        if isinstance(address, tuple) and address and not _es_local(address[0]):
+            raise RedBloqueadaEnPruebas(_mensaje_red(address[0], address[1] if len(address) > 1 else None))
+        return connect_ex_real(self, address)
+
+    monkeypatch.setattr(socket, "getaddrinfo", _getaddrinfo_bloqueado)
+    monkeypatch.setattr(socket.socket, "connect", _connect_bloqueado)
+    monkeypatch.setattr(socket.socket, "connect_ex", _connect_ex_bloqueado)
+    yield
 
 
 @pytest.fixture()
@@ -144,25 +261,73 @@ def _resetear_estado_global_entre_tests(monkeypatch):
 
 @pytest.fixture()
 def base_migrada(tmp_path, monkeypatch):
-    """Fábrica de sesiones sobre una base SQLite construida con las MIGRACIONES REALES (no con `create_all`): así una tabla o columna sin migrar falla en la prueba, no en producción."""
+    """Fábrica de sesiones sobre una base SQLite construida con las MIGRACIONES REALES (no con `create_all`): así una tabla o columna sin migrar falla en la prueba, no en producción.
+
+    PostgreSQL (plan A, ING-3): con `LAPLACE_TEST_DATABASE_URL` (por ejemplo `postgresql+psycopg://usuario@127.0.0.1:55432/base`) cada base se construye con las mismas
+    migraciones en un ESQUEMA propio de ese servidor (`t_…`) y se borra al terminar la prueba; así la suite de acceso a datos corre contra el motor real y no solo contra SQLite."""
     import logging
+    import uuid
 
     from alembic import command
     from alembic.config import Config
 
     from backend.api.core.config import settings
-    from sqlalchemy import create_engine
+    from sqlalchemy import create_engine, text
     from sqlalchemy.orm import sessionmaker
 
-    def crear(revision: str = "head"):
-        ruta = tmp_path / f"migrada_{revision}.db"
+    url_pg = os.environ.get("LAPLACE_TEST_DATABASE_URL", "").strip()
+    esquemas: list[str] = []
+
+    def _migrar(url: str, revision: str) -> None:
         estado = {n: lg.disabled for n, lg in logging.root.manager.loggerDict.items() if isinstance(lg, logging.Logger)}
-        monkeypatch.setattr(settings, "DATABASE_URL", f"sqlite:///{ruta.as_posix()}")
+        monkeypatch.setattr(settings, "DATABASE_URL", url)
         try:
             command.upgrade(Config("backend/api/alembic.ini"), revision)
         finally:
             for nombre, desactivado in estado.items():
                 logging.getLogger(nombre).disabled = desactivado
+
+    def crear(revision: str = "head"):
+        if url_pg:
+            esquema = f"t_{uuid.uuid4().hex[:12]}"
+            admin = create_engine(url_pg, isolation_level="AUTOCOMMIT")
+            with admin.connect() as con:
+                con.execute(text(f'CREATE SCHEMA "{esquema}"'))
+            admin.dispose()
+            esquemas.append(esquema)
+            url = f"{url_pg}{'&' if '?' in url_pg else '?'}options=-csearch_path={esquema}"
+            _migrar(url, revision)
+            return sessionmaker(bind=create_engine(url))
+        ruta = tmp_path / f"migrada_{revision}.db"
+        _migrar(f"sqlite:///{ruta.as_posix()}", revision)
         return sessionmaker(bind=create_engine(f"sqlite:///{ruta.as_posix()}", connect_args={"check_same_thread": False}))
 
-    return crear
+    yield crear
+    if esquemas:
+        admin = create_engine(url_pg, isolation_level="AUTOCOMMIT")
+        with admin.connect() as con:
+            for esquema in esquemas:
+                con.execute(text(f'DROP SCHEMA IF EXISTS "{esquema}" CASCADE'))
+        admin.dispose()
+
+
+@pytest.fixture()
+def peticion(monkeypatch):
+    """Un `Request` real para llamar directamente a la función de un endpoint con el limitador apagado (DT-14).
+    Antes se saltaba el decorador del límite llamando a la función interna sin `Request`, lo que dependía de cómo está hecho ese decorador."""
+    from starlette.requests import Request
+
+    from backend.api.core.rate_limit import limiter
+
+    monkeypatch.setattr(limiter, "enabled", False)
+    return Request({"type": "http", "method": "GET", "path": "/", "headers": [], "query_string": b"", "client": ("testclient", 50000), "server": ("testserver", 80), "scheme": "http"})
+
+
+@pytest.fixture(autouse=True)
+def _cache_de_health_limpio():
+    """`/health` guarda 10 s la cola y el esquema (DT-8): cada prueba parte sin ese caché para no ver lo de la anterior."""
+    from backend.api import main
+
+    main.limpiar_cache_health()
+    yield
+

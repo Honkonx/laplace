@@ -1,10 +1,49 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ligasSimulables, simularLiga, type LigaSimulable, type ResultadoSimulador, ApiError } from "@/lib/api";
+import { ligasSimulables, obtenerTablaLiga, simularLiga, type LigaSimulable, type ResultadoSimulador, type TablaLiga, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/AuthContext";
+import { SelectorTemporada } from "@/components/SelectorTemporada";
 
 // El simulador es de los planes pro y max y de los administradores (el servidor lo exige: esta pantalla solo lo anticipa).
 const PLANES_CON_SIMULADOR = ["pro", "max"];
+
+/** La tabla de la liga elegida como barras de puntos (los resultados propios de la temporada en curso): lo que el simulador toma como punto de partida. */
+function PuntosDeLaLiga({ slug }: { slug: string }) {
+  const [t, setT] = useState<TablaLiga | null | undefined>(undefined);
+  const [temporada, setTemporada] = useState<string | undefined>(undefined);   // undefined = la actual; el padre reinicia este componente al cambiar de liga (key)
+  const [temporadas, setTemporadas] = useState<string[] | undefined>(undefined);
+  useEffect(() => {
+    let vivo = true;
+    setT(undefined);
+    obtenerTablaLiga(slug, temporada).then((r) => { if (vivo) { setT(r); if (r.temporadas) setTemporadas(r.temporadas); } }).catch(() => { if (vivo) setT(null); });
+    return () => { vivo = false; };
+  }, [slug, temporada]);
+  if (t === undefined && temporadas === undefined) return <p className="text-sm text-text-muted">Cargando la tabla…</p>;
+  if (t === undefined) return <section aria-label="Tabla actual" className="panel space-y-3 p-5"><SelectorTemporada temporadas={temporadas} valor={temporada} onCambio={setTemporada} /><p className="text-sm text-text-muted">Cargando la tabla…</p></section>;
+  if (t === null || !t.ok || !Array.isArray(t.tabla)) return <p className="text-sm text-text-muted">{t?.razon ?? "No hay tabla propia de esta liga todavía."}</p>;
+  const filas = t.tabla.slice(0, 8);
+  const maximo = Math.max(1, ...filas.map((f) => f.pts));
+  return (
+    <section aria-label="Tabla actual" className="panel space-y-3 p-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-base">{t.completa ? "Así terminó" : "Así va"} la temporada {t.temporada}</h2>
+        <Link to={`/liga/${slug}${temporada ? `?temporada=${encodeURIComponent(temporada)}` : ""}`} className="text-xs font-semibold text-accent">Ver la tabla completa →</Link>
+      </div>
+      <SelectorTemporada temporadas={temporadas} valor={temporada ?? t.temporada} onCambio={(x) => setTemporada(x === temporadas?.[0] ? undefined : x)} />
+      <ul className="space-y-2">
+        {filas.map((f) => (
+          <li key={f.equipo} className="grid grid-cols-[1.5rem_minmax(7rem,12rem)_1fr_2.5rem] items-center gap-3 text-sm">
+            <span className="num text-text-muted">{f.posicion}</span>
+            <span className="truncate font-medium">{f.equipo}</span>
+            <span className="h-2.5 overflow-hidden rounded-full bg-surface-light"><i className="block h-full rounded-full bg-accent transition-[width] duration-700" style={{ width: `${(f.pts / maximo) * 100}%` }} /></span>
+            <b className="num text-right">{f.pts}</b>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-text-dim">{t.partidos_jugados} partidos jugados{t.completa ? ", temporada terminada" : t.partidos_pendientes == null ? ", con datos parciales" : `, ${t.partidos_pendientes} por jugar`} · datos hasta {t.datos_hasta}. Resultados propios, no de una tabla oficial.</p>
+    </section>
+  );
+}
 
 export function Simulador() {
   const { username, plan, rol } = useAuth();
@@ -50,7 +89,7 @@ export function Simulador() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl">Simulador de liga</h1>
+        <h1 className="text-2xl">Temporadas</h1>
         <p className="mt-2 max-w-xl text-sm text-text-muted">
           Simula el resto de la temporada con los resultados hasta hoy y el modelo propio: opciones de campeón,
           de copa continental y de descenso. Son estimaciones, no certezas.
@@ -87,6 +126,8 @@ export function Simulador() {
           {cargando ? "Simulando…" : "Simular temporada"}
         </button>
       </div>
+
+      <PuntosDeLaLiga key={ligaSlug} slug={ligaSlug} />
 
       {error && <p role="alert" className="rounded-lg border border-conf-baja/50 p-3 text-sm text-conf-baja">{error}</p>}
 

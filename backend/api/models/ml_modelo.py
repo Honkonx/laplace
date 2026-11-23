@@ -1,6 +1,6 @@
 """models/ml_modelo.py — tablas del modelo propio de Laplace (prefijo `ml_`): datos, simulaciones, entrenamientos, modelos, predicciones y evaluaciones.
 
-Plan: `ANALISIS_PLAN_GPT_Y_AJUSTES_AL_MODELO_PROPIO_2026-11-10.md` (docs/archive/planes), sección 5. Reglas de diseño:
+Reglas de diseño:
 - El modelo **pronostica**; no guarda nada sobre publicar (esa política es del agente).
 - Toda muestra lleva `procedencia` (`real`, `sintetico`, `mixto`): una simulación nunca se confunde con un partido real.
 - Los pesos NO se guardan aquí: solo ruta, SHA-256 y metadatos del artefacto.

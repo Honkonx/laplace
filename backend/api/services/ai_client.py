@@ -243,6 +243,12 @@ def reiniciar_enfriamientos() -> None:
     _FUERA_HASTA.clear()
 
 
+def proveedores_fuera() -> dict[str, int]:
+    """Proveedores de IA apartados por un 401/402/403/404 y los segundos que les faltan para volver a intentarse (lo lee el coordinador)."""
+    ahora = time.monotonic()
+    return {nombre: int(hasta - ahora) for nombre, hasta in _FUERA_HASTA.items() if hasta > ahora}
+
+
 def _es_error_de_configuracion(error: Exception) -> bool:
     return isinstance(error, httpx.HTTPStatusError) and error.response.status_code in (401, 402, 403, 404)
 

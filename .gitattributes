@@ -1,6 +1,34 @@
+# Regla general (2026-11-18, plan A EOL-1): el repositorio guarda siempre LF. Git detecta lo que es texto; los binarios se marcan abajo.
+# Evita los avisos «LF will be replaced by CRLF» y los diffs de archivo entero cuando una herramienta reescribe un archivo.
+* text=auto eol=lf
+
 # Los scripts de shell necesitan LF aunque se editen o se clonen en Windows (con CRLF bash falla: "$'r: command not found").
 *.sh text eol=lf
 # Los de Windows, CRLF.
 *.bat text eol=crlf
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
+
+# Binarios: nunca se tocan sus bytes.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.svg text eol=lf
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.jar binary
+*.apk binary
+*.db binary
+*.sqlite binary
+*.onnx binary
+*.pkl binary
+*.npy binary
+*.npz binary

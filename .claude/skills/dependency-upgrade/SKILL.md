@@ -1,6 +1,6 @@
 ---
 name: dependency-upgrade
-description: Estrategia segura para actualizar dependencias npm (3 frontends) y pip (backend) — staged upgrade de a una por vez, protección contra supply-chain attacks, y checklist pre/post-actualización. Usar al subir una versión mayor de una librería, al ver un CVE reportado, o antes de un `npm audit fix`/`pip install --upgrade` grande.
+description: Usar cuando se suba una versión mayor de una dependencia de pnpm (frontends) o de pip (backend), al ver un CVE reportado o antes de una actualización grande, con actualización escalonada, protección contra ataques de cadena de suministro y checklist previo y posterior.
 ---
 
 # dependency-upgrade

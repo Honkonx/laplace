@@ -55,6 +55,20 @@ describe("Seguimientos", () => {
     expect(screen.queryByText(/Todavía no sigues nada/)).toBeNull();
   });
 
+  it("enlaza la liga que coincide con una del simulador (sin tildes ni mayúsculas) y deja el equipo como texto", async () => {
+    rutas["GET /api/v1/simulador"] = () => json({ ligas: [{ slug: "premier-league", nombre: "Premier League", disponible: true }], requiere: "pro", mensaje: "" });
+    montar();
+    const enlace = await screen.findByRole("link", { name: "Premier League" });
+    expect(enlace.getAttribute("href")).toBe("/liga/premier-league");
+    expect(screen.queryByRole("link", { name: "Colo-Colo" })).toBeNull();
+  });
+
+  it("si la lista del simulador no llega, la liga queda como texto sin romper la pantalla", async () => {
+    montar();
+    expect(await screen.findByText("Premier League")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Premier League" })).toBeNull();
+  });
+
   it("vacío muestra el texto de que no sigue nada", async () => {
     rutas["GET /api/v1/agent/seguimientos"] = () => json({ ...RESUMEN, equipos: [], ligas: [] });
     montar();
