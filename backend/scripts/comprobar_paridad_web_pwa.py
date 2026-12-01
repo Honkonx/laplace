@@ -1,6 +1,6 @@
 """backend/scripts/comprobar_paridad_web_pwa.py — guarda contra la divergencia entre el frontend y la PWA (plan C, DT-9).
 
-Seis pantallas y componentes están copiados en `frontend/src` y `pwa/src` (Ligas, Liga, Equipo, Partido, Transparencia, SelectorTemporada). Para cada par se normaliza el texto (sin las líneas de
+Las pantallas, componentes, `lib` y la capa de API están copiados en `frontend/src` y `pwa/src` (la PWA es la misma aplicación adaptada al teléfono). Para cada par se normaliza el texto (sin las líneas de
 `import`, sin el contenido de `className` y con los espacios colapsados) y se calcula la diferencia que queda; de esa diferencia se guarda una huella en `backend/tests/paridad_web_pwa_base.json`.
 `backend/tests/test_paridad_web_pwa.py` falla si la huella de algún par cambia: es decir, si alguien edita **una sola** de las dos copias. Si el cambio es intencional se regenera la línea base:
 
@@ -20,10 +20,17 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
 BASE = RAIZ / "backend" / "tests" / "paridad_web_pwa_base.json"
-PARES = {
-    "pages/Ligas.tsx": "src/pages/Ligas.tsx", "pages/Liga.tsx": "src/pages/Liga.tsx", "pages/Equipo.tsx": "src/pages/Equipo.tsx", "pages/Partido.tsx": "src/pages/Partido.tsx",
-    "components/Transparencia.tsx": "src/components/Transparencia.tsx", "components/SelectorTemporada.tsx": "src/components/SelectorTemporada.tsx",
-}
+def _pares() -> dict[str, str]:
+    """Todo archivo de `src/` que existe en las DOS aplicaciones (pantallas, componentes, lib y la capa de API, con sus pruebas, más el armazón y los estilos). Lo exclusivo de una de las dos
+    (por ejemplo, las pantallas propias de la PWA o la barra lateral) no tiene par y no entra. Lo propio de la PWA que sí existe en ambas (el cliente HTTP, la sesión, el armazón) entra con su
+    diferencia ya registrada en la línea base: cualquier cambio en una sola de las dos copias se nota."""
+    web, pwa = RAIZ / "frontend" / "src", RAIZ / "pwa" / "src"
+    rel = [p.relative_to(web).as_posix() for carpeta in ("pages", "components", "lib") for p in sorted((web / carpeta).rglob("*")) if p.is_file()]
+    rel += [n for n in ("App.tsx", "main.tsx", "index.css", "apariencia.css", "setupTests.ts") if (web / n).is_file()]
+    return {r: f"src/{r}" for r in rel if (pwa / r).is_file()}
+
+
+PARES = _pares()
 
 
 def normalizar(texto: str) -> list[str]:

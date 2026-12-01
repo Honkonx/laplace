@@ -115,3 +115,58 @@ def test_los_endpoints_son_publicos_y_responden_sin_sesion(db, monkeypatch):
             assert r.status_code == 200 and set(r.json()) == {"en_vivo", "historico", "lectura"}, (ruta, r.text[:200])
     finally:
         app.dependency_overrides.clear()
+
+
+def _caso_en(db, pid, fecha, prob, goles):
+    f = lab.registrar_pronostico(db, experimento_codigo="laplace_modelo", partido_id=pid, fecha_partido=fecha, local="A", visitante="B", fuente="t", variante=inf.VARIANTE_PRINCIPAL,
+                                 corte_datos_en=f"{fecha}T00:00:00", hora_kickoff=f"{fecha}T21:00:00", liga="Chile", prob_local=prob[0], prob_empate=prob[1], prob_visitante=prob[2])
+    f.goles_local_real, f.goles_visitante_real = goles
+    db.commit()
+
+
+def test_por_dia_cuenta_aciertos_y_total_de_cada_fecha_sin_partidos_sueltos(db):
+    for i in range(3):
+        _caso_en(db, f"d1-{i}", "2026-11-10", (0.6, 0.2, 0.2), (2, 0) if i < 2 else (0, 1))   # 2 de 3
+    _caso_en(db, "d2-0", "2026-11-12", (0.2, 0.2, 0.6), (0, 3))                              # 1 de 1
+    r = srv.por_dia(db, dias=30, hoy="2026-11-15")
+    assert r["disponible"] is True and r["origen"] == "en vivo"
+    assert r["dias"] == [{"fecha": "2026-11-10", "n": 3, "aciertos": 2}, {"fecha": "2026-11-12", "n": 1, "aciertos": 1}]
+    assert "partido" not in json.dumps(r).lower().replace("partidos", "")   # nunca ids ni equipos
+
+
+def test_por_dia_respeta_la_ventana_y_ordena_por_fecha(db):
+    _caso_en(db, "viejo", "2026-09-01", (0.6, 0.2, 0.2), (1, 0))
+    _caso_en(db, "nuevo", "2026-11-14", (0.6, 0.2, 0.2), (1, 0))
+    r = srv.por_dia(db, dias=30, hoy="2026-11-15")
+    assert [d["fecha"] for d in r["dias"]] == ["2026-11-14"]
+
+
+def test_por_dia_sin_datos_lo_dice_con_el_motivo(db):
+    r = srv.por_dia(db, dias=30, hoy="2026-11-15")
+    assert r["disponible"] is False and r["dias"] == [] and "Todavía" in r["motivo"]
+
+
+def test_por_dia_acota_los_dias_pedidos(db):
+    assert srv.por_dia(db, dias=0, hoy="2026-11-15")["ventana_dias"] == 1
+    assert srv.por_dia(db, dias=9999, hoy="2026-11-15")["ventana_dias"] == 120
+
+
+def test_muestra_de_liga_suma_la_medicion_historica_por_codigo_y_lo_verificado_en_vivo():
+    hist = {"CHL1": {"n": 364}, "ARG": {"n": 1872}}
+    en_vivo = {"Primera División: Clausura": 2, "Otra": 5}
+    r = srv.muestra_de_liga("Primera División: Clausura", "Chile", hist=hist, en_vivo=en_vivo, codigo=lambda n, p: "CHL1")
+    assert r == {"n": 366, "historico": 364, "en_vivo": 2}
+
+
+def test_muestra_de_liga_sin_codigo_usa_solo_lo_verificado_en_vivo_y_sin_nada_es_none():
+    assert srv.muestra_de_liga("Liga rara", "Narnia", hist={"CHL1": {"n": 364}}, en_vivo={"Liga rara": 3}, codigo=lambda n, p: None) == {"n": 3, "historico": 0, "en_vivo": 3}
+    assert srv.muestra_de_liga("Liga rara", "Narnia", hist={}, en_vivo={}, codigo=lambda n, p: None) is None
+    assert srv.muestra_de_liga("X", "Y", hist=None, en_vivo={}, codigo=lambda n, p: "CHL1") is None   # código sin medición histórica y sin en vivo
+
+
+def test_conteos_en_vivo_agrupa_por_nombre_de_liga_y_ignora_lo_sin_resultado(db):
+    _caso(db, "q1", "Chile", (0.6, 0.2, 0.2), (1, 0))
+    _caso(db, "q2", "Chile", (0.6, 0.2, 0.2), (0, 1))
+    _caso(db, "q3", "Peru", (0.6, 0.2, 0.2), (2, 2))
+    assert srv.conteos_en_vivo(db) == {"Chile": 2, "Peru": 1}
+

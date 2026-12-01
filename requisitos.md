@@ -8,18 +8,18 @@ Lo que necesitas para instalar y usar Laplace. Spoiler: casi nada, porque el ins
 |---|---|
 | **Sistema** | Windows 10/11 de 64 bits · Linux con glibc (Debian, Ubuntu, Fedora, Arch…) · WSL · macOS (instalador sin probar) |
 | **Procesador** | x86-64 o ARM64 |
-| **Disco libre** | al menos **2 GB** (el instalador lo revisa). El entorno de Python ocupa unos 0,2 GB; si además se compila la web con Node, unos 0,5 GB más |
+| **Disco libre** | al menos **2 GB** (el instalador lo revisa). El entorno de Python ocupa unos 0,2 GB; si además se compila la web y la PWA con `-ConWeb`, unos 0,5 GB más |
 | **Memoria** | 4 GB o más es lo razonable. No está medida: son dos procesos de Python (backend y agente) |
 | **Permisos** | ninguno especial: **no pide administrador** ni toca el Python, el Node ni el PATH de tu sistema |
-| **Internet** | sí, en la instalación (descarga uv, Python, y Node si hace falta, más las dependencias) y para usar las fuentes de datos y la IA |
+| **Internet** | sí, en la instalación (descarga uv, Python y las dependencias, y Node solo con `-ConWeb`) y para usar las fuentes de datos y la IA |
 
-**No funciona** en Alpine Linux (usa musl y Node no publica binarios oficiales para él). **Sin probar:** Termux/Android y macOS.
+**No funciona** en Alpine Linux (usa musl y Node no publica binarios oficiales para él). **Termux/Android ARM64** tiene su propio instalador (ver [Laplace en Termux](docs/termux/INDEX.md)): se instaló en un teléfono de pruebas; falta verificar el uso continuo y otros dispositivos. **Sin probar:** macOS.
 
 ## 🧩 Programas
 
 **Ninguno previo.** El instalador descarga y deja dentro de la carpeta:
 - **uv** → instala **Python 3.13** propio (en `runtime/`).
-- **Node** y **pnpm** → solo si falta la web compilada y hay que construirla.
+- **Node** y **pnpm** → solo con `-ConWeb` / `--con-web`, para compilar la web y la PWA.
 
 Lo único que sí debe existir en tu sistema:
 
@@ -68,7 +68,7 @@ Ni datos históricos ni modelos entrenados. Sin modelo propio el motor usa las c
 | Para | Necesitas |
 |---|---|
 | Backend y pruebas | lo que instala el propio instalador (Python 3.13 en `runtime/venv`) + `requirements-dev.txt` |
-| Web y PWA | **pnpm** (no npm). El instalador trae Node y pnpm con `-ConNode` / `--con-node` |
+| Web y PWA | **pnpm** (no npm). El instalador trae Node y pnpm con `-ConWeb` / `--con-web` |
 | Entrenar el modelo | `-ConML` / `--con-ml` (numpy, scipy y scikit-learn) y tus propios datos históricos |
 
 ¿Listo? Sigue la **[guía](guia.md)**.

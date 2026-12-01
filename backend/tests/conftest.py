@@ -199,6 +199,35 @@ def _sin_claves_de_ia_reales(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _puerto_muerto_rechaza_al_instante(monkeypatch):
+    """«Conexión rechazada» inmediata para el puerto 1 que `_sin_claves_de_ia_reales` declara muerto.
+
+    Medido el 2026-12-01: en Windows rechazar una conexión local tarda 2,03 s y `agent_tools._get_http` reintenta 3 veces, o sea ~6 s por cada prueba que pasa por el agente
+    (las 260 de `test_e2e_bot_agente_telegram` y la matriz de `test_e2e_agente_y_api` sumaban ~25 min de espera). Se lanza el mismo `httpx.ConnectError` que da el rechazo real,
+    solo que sin el temporizador del sistema; cualquier otro puerto o transporte (`MockTransport`, un servidor de prueba) queda igual."""
+    import httpx
+
+    def _muerto(solicitud) -> bool:
+        return solicitud.url.host == "127.0.0.1" and solicitud.url.port == 1
+
+    original_async = httpx.AsyncHTTPTransport.handle_async_request
+    original_sync = httpx.HTTPTransport.handle_request
+
+    async def async_rapido(self, solicitud):
+        if _muerto(solicitud):
+            raise httpx.ConnectError("conexión rechazada (puerto muerto de las pruebas)", request=solicitud)
+        return await original_async(self, solicitud)
+
+    def sync_rapido(self, solicitud):
+        if _muerto(solicitud):
+            raise httpx.ConnectError("conexión rechazada (puerto muerto de las pruebas)", request=solicitud)
+        return original_sync(self, solicitud)
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", async_rapido)
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", sync_rapido)
+
+
+@pytest.fixture(autouse=True)
 def _artefactos_ml_aislados(tmp_path, monkeypatch):
     """Los tests nunca dependen de `ml/artefactos/` ni de `knowledge/` reales: se regeneran con
     cada evaluación y harían que un partido de prueba (ej. River-Boca en "Liga Profesional")
@@ -259,8 +288,31 @@ def _resetear_estado_global_entre_tests(monkeypatch):
     ai_metrics.resetear()
 
 
+_PLANTILLA_HEAD: list = []  # una por proceso (con xdist, una por trabajador): la base migrada a `head` que se copia en vez de volver a migrar
+
+
+def _copiar_plantilla_head(tmp_path_factory, migrar, destino) -> None:
+    """Deja en `destino` una base SQLite migrada a `head`. Las migraciones reales corren UNA vez por proceso (la primera prueba que lo pide); las demás copian ese resultado.
+
+    Medido el 2026-12-01: migrar a `head` cuesta ~1,3 s y 45 archivos de prueba lo hacen en cada prueba (la matriz de Telegram y del agente suma cientos). La copia usa la API de respaldo de
+    SQLite, que es consistente aunque la plantilla use WAL. Una prueba que necesita otra revisión (`base_migrada("rev")`) sigue migrando de verdad."""
+    import sqlite3
+
+    if not _PLANTILLA_HEAD:
+        plantilla = tmp_path_factory.mktemp("plantilla_head") / "head.db"
+        migrar(f"sqlite:///{plantilla.as_posix()}", "head")
+        _PLANTILLA_HEAD.append(plantilla)
+    origen = sqlite3.connect(_PLANTILLA_HEAD[0])
+    copia = sqlite3.connect(destino)
+    try:
+        origen.backup(copia)
+    finally:
+        copia.close()
+        origen.close()
+
+
 @pytest.fixture()
-def base_migrada(tmp_path, monkeypatch):
+def base_migrada(tmp_path, tmp_path_factory, monkeypatch):
     """Fábrica de sesiones sobre una base SQLite construida con las MIGRACIONES REALES (no con `create_all`): así una tabla o columna sin migrar falla en la prueba, no en producción.
 
     PostgreSQL (plan A, ING-3): con `LAPLACE_TEST_DATABASE_URL` (por ejemplo `postgresql+psycopg://usuario@127.0.0.1:55432/base`) cada base se construye con las mismas
@@ -299,8 +351,13 @@ def base_migrada(tmp_path, monkeypatch):
             _migrar(url, revision)
             return sessionmaker(bind=create_engine(url))
         ruta = tmp_path / f"migrada_{revision}.db"
-        _migrar(f"sqlite:///{ruta.as_posix()}", revision)
-        return sessionmaker(bind=create_engine(f"sqlite:///{ruta.as_posix()}", connect_args={"check_same_thread": False}))
+        url_sqlite = f"sqlite:///{ruta.as_posix()}"
+        if revision == "head":
+            _copiar_plantilla_head(tmp_path_factory, _migrar, ruta)
+            monkeypatch.setattr(settings, "DATABASE_URL", url_sqlite)  # igual que dejaba `_migrar`: el código bajo prueba apunta a esta base
+        else:
+            _migrar(url_sqlite, revision)
+        return sessionmaker(bind=create_engine(url_sqlite, connect_args={"check_same_thread": False}))
 
     yield crear
     if esquemas:

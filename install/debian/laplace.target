@@ -1,7 +1,7 @@
 # Agrupa los servicios de Laplace: `systemctl start laplace.target` los enciende y `stop` los apaga juntos.
 [Unit]
-Description=Laplace (backend y agente)
-Wants=laplace-backend.service laplace-agente.service
+Description=Laplace (web/API, PWA y agente)
+Wants=laplace-backend.service laplace-pwa.service laplace-agente.service
 
 [Install]
 WantedBy=@OBJETIVO@

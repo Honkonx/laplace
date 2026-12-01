@@ -132,8 +132,13 @@ class FuenteReal:
     """Base local → LiveScore por fecha (una petición cubre todos los partidos de un día; con tope por corrida y el tope diario del colector) → BSD (sin cuota) → api-football
     (solo ids numéricos; el plan gratuito no da la temporada actual). Una instancia por corrida lleva sus contadores y la caché por fecha."""
 
-    def __init__(self, db: Session, tope_apif: int = MAX_APIF_POR_CORRIDA, tope_fechas: int = MAX_FECHAS_LIVESCORE_POR_CORRIDA):
-        self.db, self.restante_apif, self.restantes_fechas = db, tope_apif, tope_fechas
+    def __init__(self, db: Session, tope_apif: int | None = None, tope_fechas: int | None = None):
+        from backend.api.core import cuotas
+
+        # sin valor explícito, el que ajusta quien administra (`core/cuotas.py`; defectos 5 y 3)
+        self.db = db
+        self.restante_apif = cuotas.valor("apif_consultas_corrida") if tope_apif is None else tope_apif
+        self.restantes_fechas = cuotas.valor("livescore_fechas_corrida") if tope_fechas is None else tope_fechas
         self._livescore: dict[str, list[dict]] = {}
 
     async def _eventos_livescore(self, client: httpx.AsyncClient, fecha: str) -> list[dict]:

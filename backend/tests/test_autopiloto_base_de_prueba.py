@@ -100,3 +100,34 @@ def test_cada_registro_se_sella_antes_del_inicio_del_partido(db):
     lab.registrar_proximos(db, AHORA)
     for f in db.query(PronosticoExperimental).filter_by(variante="laplace_modelo"):
         assert f.corte_datos_en <= f.hora_kickoff, (f.partido_id, f.corte_datos_en, f.hora_kickoff)
+
+
+def _orden_de_proceso(db, monkeypatch, ranking):
+    """El orden en que `registrar_proximos` toma los partidos (se anota cada vez que consulta al módulo histórico)."""
+    from backend.api.services import prioridad_evidencia
+
+    visto: list[str] = []
+    def espia(datos):
+        visto.append(f"{datos['liga']}|{datos['local']}")
+        return False, "sin datos historicos en la prueba"    # no encadena con la llamada anterior
+
+    monkeypatch.setattr(modelo_historico, "validar_historico", espia)
+    monkeypatch.setattr(prioridad_evidencia, "ranking", lambda _db: ranking)
+    lab.registrar_proximos(db, AHORA)
+    return visto
+
+
+def test_los_partidos_de_las_ligas_mejor_evaluadas_se_toman_primero_dentro_de_cada_fecha(db, monkeypatch):
+    """AUT-5: con la liga ajena mejor evaluada que la cubierta, sus partidos de hoy se toman antes aunque empiecen más tarde; con ranking vacío rige la hora de siempre."""
+    _preparar(db)
+    sin_ranking = _orden_de_proceso(db, monkeypatch, {})
+    primeros_sin = [v.split("|")[0] for v in sin_ranking[:3]]
+    assert LIGA_CUBIERTA in primeros_sin                                                    # a las 18:00 y 19:00 hay partidos de la cubierta antes que los ajenos de las 19:00 en adelante
+
+    db.query(PronosticoExperimental).delete()
+    db.commit()
+    ranking = {"ligaajena": {"grupo": 0, "puntaje": 0.1, "n": 100, "origen": "en vivo", "log_loss": 0.9}, "ligacubierta": {"grupo": 2, "puntaje": -0.1, "n": 100, "origen": "en vivo", "log_loss": 1.2}}
+    con_ranking = _orden_de_proceso(db, monkeypatch, ranking)
+    hoy = [v for v in con_ranking if v.startswith(LIGA_AJENA)]
+    assert len(hoy) == 4 and [v.split("|")[0] for v in con_ranking[:4]] == [LIGA_AJENA] * 4   # los 4 de hoy de la liga mejor evaluada, primero
+    assert sorted(con_ranking) == sorted(sin_ranking)                                         # nada se excluyó ni se repitió: solo cambió el orden

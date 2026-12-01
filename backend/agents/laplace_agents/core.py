@@ -63,7 +63,8 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from backend.api.db import analisis_repo  # noqa: E402
-from backend.api.services import analisis_completo, gateway, ligas  # noqa: E402
+from backend.api.models.predicciones import AnalisisComparativo  # noqa: E402
+from backend.api.services import analisis_completo, gateway, ligas, prioridad_evidencia  # noqa: E402
 
 from laplace_agents import consistencia, deriva, memoria, seleccion, votos  # noqa: E402
 
@@ -89,6 +90,14 @@ TIPO_EVENTO_DERIVA_DETECTADA = "deriva_detectada"
 # INVESTIGACION_ARQUITECTURA_AGENTES_2026-09.md, así que el agente ya
 # funcionaba sin esta fila) — se agrega para que el agente tenga una identidad real y
 # listable en el futuro dashboard de admin, no solo un string.
+
+
+def _cupo_del_dia(db: Session, fecha_registro: str) -> int:
+    """Cuántos análisis más puede hacer el bot hoy: el tope diario de `core/cuotas.py` (`bot_partidos_dia`, ajustable; «sin límite» lo deja solo al tope por corrida) menos los ya guardados hoy."""
+    from backend.api.core import cuotas
+
+    hechos = db.query(AnalisisComparativo.id).filter(AnalisisComparativo.fecha == fecha_registro).count()
+    return max(0, cuotas.valor("bot_partidos_dia") - hechos)
 
 
 def _partidos_candidatos(stages: list[dict]) -> list[dict]:
@@ -139,7 +148,9 @@ async def _ejecutar_un_dia(db: Session, client: httpx.AsyncClient, fecha: str) -
     # es sobre todo orden de prioridad, no exclusión — si algún día el volumen supera el cap, los
     # partidos con más datos reales ya quedaron analizados.
     nuevos_priorizados = await seleccion.priorizar_candidatos(db, client, nuevos, fecha_livescore)
-    a_procesar = nuevos_priorizados[:CAP_PARTIDOS_POR_CORRIDA]
+    # Los mejor evaluados primero (AUT-5; estable: dentro de una liga sigue la riqueza de datos) y el tope diario ajustable de partidos del bot (AUT-34).
+    nuevos_priorizados = prioridad_evidencia.ordenar(nuevos_priorizados, prioridad_evidencia.ranking(db), lambda c: c["liga"])
+    a_procesar = nuevos_priorizados[:min(CAP_PARTIDOS_POR_CORRIDA, _cupo_del_dia(db, fecha_registro))]
 
     analizados, errores = 0, 0
     detalle: list[dict] = []

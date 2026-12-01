@@ -30,7 +30,9 @@ from backend.api.services import ops_senales
 
 log = logging.getLogger("laplace.agente_ciclo")
 USUARIO = "sistema:agente"
-ETAPAS = ("descubrir", "pronosticar", "analizar_ia", "verificar", "seguir")
+ETAPAS = ("descubrir", "pronosticar", "bot", "analizar_ia", "verificar", "seguir")
+CLAVE_BOT = "bot_etapa"
+BOT_CADA_MIN = 120   # el análisis completo del bot corre cada 2 horas como máximo; los topes diarios los fija `core/cuotas.py`
 TZ_CHILE = ZoneInfo("America/Santiago")
 CLAVE_CICLO, CLAVE_SEGUIR = "ciclo", "ciclo_seguir"
 
@@ -58,6 +60,117 @@ async def etapa_pronosticar(db: Session) -> dict:
     return dict(resumen)
 
 
+REFERENCIAS_POR_CICLO = 5
+
+
+async def etapa_referencia_api(db: Session, *, ahora: datetime | None = None, pedir=None) -> dict:
+    """AUT-12: la predicción de API-Football de cada partido próximo, guardada como `api_football_prediction` (referencia, sin peso en el consenso).
+
+    Solo para partidos con id de API-Football ya conocido (lo resuelve el análisis del bot): buscarlo costaría peticiones de más. Respeta el tope diario ajustable (`apif_referencia_dia`, que cuenta
+    las peticiones hechas hoy aunque vengan vacías) y un máximo por ciclo; los mejor evaluados primero. Sin clave de la fuente, se omite y lo dice."""
+    from backend.api.core import cuotas
+    from backend.api.services import laboratorio_pronosticos, prioridad_evidencia
+    from backend.api.services.laboratorio_modelo_laplace import HORIZONTE, MARGEN_ANTES_DEL_PARTIDO, _inicio_estimado
+
+    if not (settings.SPORTS_API_KEY or "").strip():
+        return {"omitida": True, "motivo": "no hay clave de API-Football"}
+    ahora = _ahora(ahora)
+    ahora_utc = ahora.replace(tzinfo=timezone.utc) if ahora.tzinfo is None else ahora.astimezone(timezone.utc)
+    clave_dia = f"apif_ref:{ahora_utc.astimezone(TZ_CHILE).date().isoformat()}"
+    gastadas = int((ops_senales.leer_estado(db, clave_dia)[0] or {}).get("peticiones", 0))
+    cupo = max(0, min(REFERENCIAS_POR_CICLO, cuotas.valor("apif_referencia_dia") - gastadas))
+    if cupo == 0:
+        return {"registradas": 0, "peticiones": 0, "cupo_agotado": True, "gastadas_hoy": gastadas}
+    con_referencia = {pid for (pid,) in db.query(PronosticoExperimental.partido_id).filter(PronosticoExperimental.variante == "api_football_prediction").all()}
+    hoy = ahora_utc.astimezone(TZ_CHILE).date()
+    fechas = {(hoy + timedelta(days=d)).isoformat() for d in (0, 1, 2)}
+    candidatos = []
+    for p in (db.query(PartidoDia).filter(PartidoDia.fecha.in_(fechas), PartidoDia.status == "scheduled", PartidoDia.apifootball_fixture_id.isnot(None)).order_by(PartidoDia.fecha, PartidoDia.hora_chile).all()):
+        if not (p.local and p.visitante and p.match_id) or str(p.match_id) in con_referencia:
+            continue
+        inicio = _inicio_estimado(p)
+        if inicio is None or inicio <= ahora_utc + MARGEN_ANTES_DEL_PARTIDO or inicio > ahora_utc + HORIZONTE:
+            continue
+        candidatos.append((p, inicio))
+    ranking = prioridad_evidencia.ranking(db)
+    candidatos.sort(key=lambda par: (par[0].fecha, *prioridad_evidencia.clave_de_orden(par[0].liga_nombre, ranking)))
+    if pedir is None:
+        import httpx as _httpx
+
+        from backend.api.services import top_picks
+
+        cliente = _httpx.AsyncClient()
+
+        async def pedir(fixture_id):
+            lista = (await top_picks._apif_get(cliente, f"predictions?fixture={fixture_id}")).get("response") or []   # noqa: SLF001
+            return lista[0] if lista else None
+    peticiones = registradas = 0
+    for p, inicio in candidatos[:cupo]:
+        peticiones += 1
+        respuesta = await pedir(p.apifootball_fixture_id)
+        if not respuesta:
+            continue
+        laboratorio_pronosticos.registrar_referencia_api_football(db, partido_id=str(p.match_id), fecha_partido=p.fecha, local=p.local, visitante=p.visitante, liga=p.liga_nombre or "",
+                                                                  hora_kickoff=inicio.strftime("%Y-%m-%dT%H:%M:%S"), respuesta=respuesta)
+        registradas += 1
+    ops_senales.guardar_estado(db, clave_dia, {"peticiones": gastadas + peticiones}, ahora)
+    db.commit()
+    return {"registradas": registradas, "peticiones": peticiones, "gastadas_hoy": gastadas + peticiones}
+
+
+def _candidatos_para_ia(db: Session, ahora: datetime) -> list:
+    """Los partidos próximos para los que se pide la hipótesis de la IA: los que el modelo ya cubre y TODOS los partidos conocidos de hoy a pasado mañana que no empiezan en menos de 30 minutos ni
+    pasado el horizonte del laboratorio. Primero la fecha más cercana y, dentro de ella, las ligas mejor evaluadas (`prioridad_evidencia`); dentro de una liga, por hora."""
+    from types import SimpleNamespace
+
+    from backend.api.services import prioridad_evidencia
+    from backend.api.services.laboratorio_modelo_laplace import HORIZONTE, MARGEN_ANTES_DEL_PARTIDO, _inicio_estimado
+
+    ahora_utc = ahora.replace(tzinfo=timezone.utc) if ahora.tzinfo is None else ahora.astimezone(timezone.utc)
+    por_id: dict[str, object] = {}
+    for f in (db.query(PronosticoExperimental).filter(PronosticoExperimental.variante == "laplace_modelo", PronosticoExperimental.resultado_real.is_(None))
+              .order_by(PronosticoExperimental.fecha_partido, PronosticoExperimental.hora_kickoff).limit(200).all()):
+        por_id[f.partido_id] = SimpleNamespace(partido_id=f.partido_id, fecha_partido=f.fecha_partido, local=f.local, visitante=f.visitante, liga=f.liga or "", hora_kickoff=f.hora_kickoff)
+    hoy = ahora_utc.astimezone(TZ_CHILE).date()
+    fechas = {(hoy + timedelta(days=d)).isoformat() for d in (0, 1, 2)}
+    for p in (db.query(PartidoDia).filter(PartidoDia.fecha.in_(fechas), PartidoDia.status == "scheduled").order_by(PartidoDia.fecha, PartidoDia.hora_chile).limit(3000).all()):
+        if not (p.local and p.visitante and p.match_id) or str(p.match_id) in por_id:
+            continue
+        inicio = _inicio_estimado(p)
+        if inicio is None or inicio <= ahora_utc + MARGEN_ANTES_DEL_PARTIDO or inicio > ahora_utc + HORIZONTE:
+            continue
+        por_id[str(p.match_id)] = SimpleNamespace(partido_id=str(p.match_id), fecha_partido=p.fecha, local=p.local, visitante=p.visitante, liga=p.liga_nombre or "",
+                                                  hora_kickoff=inicio.strftime("%Y-%m-%dT%H:%M:%S"))
+    ranking = prioridad_evidencia.ranking(db)
+    return sorted(por_id.values(), key=lambda c: (c.fecha_partido, *prioridad_evidencia.clave_de_orden(c.liga, ranking), c.hora_kickoff or ""))
+
+
+def _ya_empezo(hora_kickoff: str | None, ahora: datetime) -> bool:
+    """Verdadero si la hora de inicio (UTC) ya pasó. Sin hora no se asume nada: se deja pasar y que decida el laboratorio."""
+    inicio = a_utc(hora_kickoff) if hora_kickoff else None
+    return inicio is not None and inicio.replace(tzinfo=None) <= ahora.replace(tzinfo=None)
+
+
+async def etapa_bot(db: Session, *, ahora: datetime | None = None, correr=None) -> dict:
+    """El bot (consenso, comparadores del motor, `analisis_comparativo`) pronostica solo: corre el análisis completo de hoy y mañana con el mismo núcleo que ya usaba la auto-evaluación de las 08:00,
+    pero dentro del ciclo del agente, con el tope diario ajustable (`bot_partidos_dia`) y los mejor evaluados primero. Idempotente (lo ya analizado se salta) y, para no repetir la lectura de fixtures y
+    el cálculo, a lo más cada `BOT_CADA_MIN` minutos. No usa IA (`con_ia=False`): la IA simple tiene su propia etapa y nunca entra al consenso."""
+    ahora = _ahora(ahora)
+    previo, _ = ops_senales.leer_estado(db, CLAVE_BOT)
+    ultimo = a_utc((previo or {}).get("en"))
+    if ultimo is not None and ahora.replace(tzinfo=None) - ultimo.replace(tzinfo=None) < timedelta(minutes=BOT_CADA_MIN):
+        return {"omitida": True, "motivo": f"ya corrió hace menos de {BOT_CADA_MIN} min"}
+    if correr is None:
+        import laplace_agents
+
+        correr = laplace_agents.ejecutar_ciclo_autoevaluacion
+    async with httpx.AsyncClient() as client:
+        r = await correr(db, client)
+    ops_senales.guardar_estado(db, CLAVE_BOT, {"en": a_texto_utc(ahora)}, ahora)
+    db.commit()
+    return {"analizados": int(r.get("analizados", 0)), "errores": int(r.get("errores", 0)), "candidatos": int(r.get("candidatos_liga_conocida", 0)), "ya_existian": int(r.get("ya_existian", 0))}
+
+
 async def etapa_analizar_ia(db: Session, *, generar=None, ahora: datetime | None = None) -> dict:
     """Hipótesis de la IA por API para los próximos partidos cubiertos por el modelo que aún no tienen la suya. Con tope por ciclo y por día."""
     if not (settings.LAB_IA_SIMPLE_ACTIVA and settings.AGENT_IA_ACTIVA):
@@ -68,13 +181,16 @@ async def etapa_analizar_ia(db: Session, *, generar=None, ahora: datetime | None
     generar = generar or ia_simple_laboratorio.generar_hipotesis
     hoy = _ahora(ahora).strftime("%Y-%m-%d")
     hechas_hoy = db.query(PronosticoExperimental).filter(PronosticoExperimental.variante == "ia_simple", PronosticoExperimental.creado_en.like(f"{hoy}%")).count()
-    cupo = max(0, min(settings.AGENTE_CICLO_IA_POR_CICLO, settings.AGENTE_CICLO_IA_POR_DIA - hechas_hoy))
+    from backend.api.core import cuotas
+
+    cupo = max(0, min(cuotas.valor("ia_hipotesis_ciclo"), cuotas.valor("ia_hipotesis_dia") - hechas_hoy))   # ajustables por quien administra (`core/cuotas.py`)
     if cupo == 0:
         return {"generadas": 0, "errores": 0, "cupo_agotado": True, "hechas_hoy": hechas_hoy}
     con_ia = {pid for (pid,) in db.query(PronosticoExperimental.partido_id).filter(PronosticoExperimental.variante == "ia_simple").all()}
-    cubiertos = (db.query(PronosticoExperimental).filter(PronosticoExperimental.variante == "laplace_modelo", PronosticoExperimental.resultado_real.is_(None))
-                 .order_by(PronosticoExperimental.fecha_partido, PronosticoExperimental.hora_kickoff).limit(80).all())
-    elegidos = [c for c in cubiertos if c.partido_id not in con_ia][:cupo]
+    cubiertos = _candidatos_para_ia(db, _ahora(ahora))
+    ahora_utc = _ahora(ahora)
+    # un partido que ya empezó no se puede pronosticar (el laboratorio lo rechaza) y, si se elige, se queda en la lista y le quita el cupo a los que sí faltan (2026-11-23: 12 de 56 intentos)
+    elegidos = [c for c in cubiertos if c.partido_id not in con_ia and not _ya_empezo(c.hora_kickoff, ahora_utc)][:cupo]
     generadas = errores = 0
     for c in elegidos:
         try:
@@ -123,8 +239,16 @@ async def ejecutar_etapa(db: Session, etapa: str) -> dict:
         return await etapa_descubrir(db)
     if etapa == "pronosticar":
         return await etapa_pronosticar(db)
+    if etapa == "bot":
+        return await etapa_bot(db)
     if etapa == "analizar_ia":
-        return await etapa_analizar_ia(db)
+        r = await etapa_analizar_ia(db)
+        try:                                                  # la referencia de API-Football viaja con la etapa de la IA: son dos referencias sin peso
+            r["api_football"] = await etapa_referencia_api(db)
+        except Exception as exc:  # noqa: BLE001 — una referencia que falla no tumba la etapa
+            log.warning("ciclo: la referencia de API-Football falló", exc_info=True)
+            r["api_football"] = {"error": f"{type(exc).__name__}: {str(exc)[:100]}"}
+        return r
     if etapa == "verificar":
         return await etapa_verificar(db)
     if etapa == "seguir":
@@ -145,6 +269,9 @@ def evaluar_ciclo(res: dict) -> dict:
     v = res.get("verificar") or {}
     if (v.get("atrasadas") or 0) >= settings.OPS_ATRASADAS_AVISO:
         problemas.append(f"{v['atrasadas']} verificaciones atrasadas")
+    b = res.get("bot") or {}
+    if b.get("errores") and not b.get("analizados"):
+        problemas.append("el bot no pudo analizar ningún partido en este ciclo")
     i = res.get("analizar_ia") or {}
     if i.get("errores") and not i.get("generadas"):
         problemas.append("la IA no respondió en este ciclo")
@@ -153,9 +280,9 @@ def evaluar_ciclo(res: dict) -> dict:
 
 
 def texto_resumen(res: dict, evaluacion: dict, ahora_chile: str) -> str:
-    d, p, i, v = (res.get(k) or {} for k in ("descubrir", "pronosticar", "analizar_ia", "verificar"))
+    d, p, i, v, b = (res.get(k) or {} for k in ("descubrir", "pronosticar", "analizar_ia", "verificar", "bot"))
     partes = [f"Ciclo de las {ahora_chile}: {d.get('partidos', 0)} partidos conocidos en {d.get('ligas', 0)} ligas",
-              f"{p.get('registrados', 0)} pronósticos nuevos del modelo", f"{i.get('generadas', 0)} hipótesis de IA", f"{v.get('final', 0)} resultados verificados"]
+              f"{p.get('registrados', 0)} pronósticos nuevos del modelo", f"{b.get('analizados', 0)} análisis del bot", f"{i.get('generadas', 0)} hipótesis de IA", f"{v.get('final', 0)} resultados verificados"]
     if evaluacion["problemas"]:
         partes.append("atención: " + "; ".join(evaluacion["problemas"]))
     return "; ".join(partes) + f" — estado {evaluacion['estado']}."

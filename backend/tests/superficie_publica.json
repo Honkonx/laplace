@@ -920,7 +920,28 @@
   {
    "servicio": "backend",
    "metodo": "GET",
+   "ruta": "/api/v1/ops/cuotas",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "POST",
+   "ruta": "/api/v1/ops/cuotas",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
    "ruta": "/api/v1/ops/eventos",
+   "tipo": "admin",
+   "limite": ""
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/ops/informe-diario",
    "tipo": "admin",
    "limite": ""
   },
@@ -1039,6 +1060,13 @@
   {
    "servicio": "backend",
    "metodo": "GET",
+   "ruta": "/api/v1/track-record/por-dia",
+   "tipo": "publica",
+   "limite": "30 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
    "ruta": "/api/v1/track-record/por-liga",
    "tipo": "publica",
    "limite": "30 per 1 minute"
@@ -1068,6 +1096,13 @@
    "servicio": "backend",
    "metodo": "GET",
    "ruta": "/api/v1/web/fixtures",
+   "tipo": "publica",
+   "limite": "60 per 1 minute"
+  },
+  {
+   "servicio": "backend",
+   "metodo": "GET",
+   "ruta": "/api/v1/web/fixtures/conteo",
    "tipo": "publica",
    "limite": "60 per 1 minute"
   },

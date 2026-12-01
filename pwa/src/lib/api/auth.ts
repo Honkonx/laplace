@@ -6,24 +6,15 @@ export interface SesionUsuario {
   token: string;
   username: string;
   plan: string;
-  // rol — separado de plan (igual que frontend/): «admin» ya no vive como plan.
+  // rol — 2026-09-10, separado de plan (ver backend/api/models/usuarios.py §v7). "admin" vivía
+  // antes como pseudo-valor de `plan`; el backend ahora lo devuelve en su propio campo.
   rol: string;
 }
 
-export async function registrarse(username: string, password: string, termsAccepted: boolean) {  // sin valor por defecto: aceptar los términos es un acto de la persona (H-021)
-  // origen: el backend valida contra ORIGENES_VALIDOS = {"app", "web"} (backend/api/routers/
-  // auth.py) — no existe un tercer valor "pwa"; un registro real con "pwa" devolvería 400. La
-  // PWA es una superficie web (browser, JWT vía Authorization), así que usa "web" — mismo
-  // origen que frontend/, no se infló el contrato del backend por esto.
+export async function registrarse(username: string, password: string, termsAccepted: boolean) {
   return request<SesionUsuario>("/api/v1/auth/registro", {
     method: "POST",
-    body: JSON.stringify({
-      username,
-      password,
-      origen: "web",
-      terms_accepted: termsAccepted,
-      terms_version: "2026-09-25",
-    }),
+    body: JSON.stringify({ username, password, origen: "web", terms_accepted: termsAccepted, terms_version: "2026-09-25" }),
   });
 }
 

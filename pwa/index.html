@@ -7,8 +7,8 @@
     <script>
       try {
         var a = localStorage, s = a.getItem("laplace_pwa_estilo"), t = a.getItem("laplace_pwa_tema"), d = document.documentElement;
-        s = s === "boletin" ? "boletin" : "atardecer";
-        var m = t === "claro" ? "light" : t === "oscuro" ? "dark" : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        s = ["atardecer", "boletin", "esmeralda", "cancha", "marcador", "laboratorio"].indexOf(s) < 0 ? "esmeralda" : s;
+        var m = t === "claro" ? "light" : t === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : "dark";
         d.setAttribute("data-estilo", s); d.setAttribute("data-modo", m); d.setAttribute("data-theme", m);
       } catch (e) {}
     </script>

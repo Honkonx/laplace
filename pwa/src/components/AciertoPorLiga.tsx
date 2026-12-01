@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { obtenerAciertoPorLiga, type AciertoPorLiga as Datos, type BloqueLigas } from "@/lib/transparencia";
+import { obtenerAciertoPorLiga, type AciertoPorLiga as Datos, type BloqueLigas } from "@/lib/api/transparencia";
 import { describirError } from "@/lib/errores";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)} %`;

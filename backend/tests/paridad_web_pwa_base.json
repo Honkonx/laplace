@@ -1,5 +1,205 @@
 {
+ "App.tsx": {
+  "huella": "7a99f8a913568a8e",
+  "lineas_que_difieren": 5
+ },
+ "apariencia.css": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/AciertoPorLiga.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/AciertoPorLiga.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/Apariencia.test.tsx": {
+  "huella": "4b01ab9b9ff12667",
+  "lineas_que_difieren": 2
+ },
+ "components/Apariencia.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/Bandera.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/CalendarioAciertos.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/CalibracionModelo.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/CalibracionModelo.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/ConfianzaBadge.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/CuotasTopes.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/CuotasTopes.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/DescargarCsv.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/DescargarCsv.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/Escudo.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/EsqueletoPartidos.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/EstadoVacioPartidos.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/FilaPartido.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/FondoAtardecer.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/FormaLista.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/GolesPorEquipo.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/GolesPorEquipo.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/HoyPorFuente.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/HoyPorFuente.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/Icono.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/InsigniaMuestra.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/LaplaceMark.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/Layout.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/Layout.tsx": {
+  "huella": "84a6cb77c44aeebb",
+  "lineas_que_difieren": 5
+ },
+ "components/LigaAcordeon.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/LigaMarca.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/ModoAutomatico.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/ModoAutomatico.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/Orquestacion.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/Orquestacion.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/PartidoCard.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/PrediccionCard.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/PrediccionCard.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/PrediccionResultado.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/PrediccionResultado.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/ProbabilidadBar.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/ProbabilidadBar.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/RequiereAdmin.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/SelectorPronostico.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/SelectorPronostico.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
  "components/SelectorTemporada.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/TarjetaPartido.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/ThemeToggle.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/TiraDias.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/Transparencia.test.tsx": {
   "huella": "e3b0c44298fc1c14",
   "lineas_que_difieren": 0
  },
@@ -7,7 +207,227 @@
   "huella": "e3b0c44298fc1c14",
   "lineas_que_difieren": 0
  },
+ "components/chat/AprobacionesPanel.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/chat/AvisoError.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/chat/Composer.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/chat/ListaSesiones.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/chat/MarkdownLite.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/chat/MensajeBurbuja.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/chat/PanelOpciones.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "components/portada.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "index.css": {
+  "huella": "05e15547926a1306",
+  "lineas_que_difieren": 8
+ },
+ "lib/AuthContext.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/api/admin.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/api/agente.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/api/auth.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/api/calendario.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/api/cliente.ts": {
+  "huella": "b3cbae73c86c8a51",
+  "lineas_que_difieren": 70
+ },
+ "lib/api/cliente.urls.test.ts": {
+  "huella": "58b973224578abcc",
+  "lineas_que_difieren": 53
+ },
+ "lib/api/index.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/api/lecturas.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/api/ligas.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/api/ops.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/api/partidos.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/api/prediccion.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/api/transparencia.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/chat.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/chat.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/dias.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/errores.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/hora.test.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/hora.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/muestra.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/paises.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/portada.test.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/prediccion.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/pronosticables.test.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/pronosticables.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/registrarServiceWorker.ts": {
+  "huella": "ffeef017739284f6",
+  "lineas_que_difieren": 2
+ },
+ "lib/seguimientos.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/tema.test.ts": {
+  "huella": "d48c8ff26eac1173",
+  "lineas_que_difieren": 14
+ },
+ "lib/tema.ts": {
+  "huella": "4534578372fb5af8",
+  "lineas_que_difieren": 4
+ },
+ "lib/useAdminData.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/usePortada.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "lib/useUsoAgente.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "main.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Admin.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Agente.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Ajustes.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Automatico.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Entrar.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
  "pages/Equipo.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/EstadoBot.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Historial.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Historial.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Home.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Home.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Inicio.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Inicio.tsx": {
   "huella": "e3b0c44298fc1c14",
   "lineas_que_difieren": 0
  },
@@ -15,12 +435,124 @@
   "huella": "e3b0c44298fc1c14",
   "lineas_que_difieren": 0
  },
+ "pages/LigaYEquipo.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Ligas.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
  "pages/Ligas.tsx": {
   "huella": "e3b0c44298fc1c14",
   "lineas_que_difieren": 0
  },
+ "pages/Mas.tsx": {
+  "huella": "0a6d66f9706e1f4a",
+  "lineas_que_difieren": 8
+ },
+ "pages/NoEncontrada.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/NoEncontrada.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Partido.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
  "pages/Partido.tsx": {
-  "huella": "504904ef95bc0b2d",
-  "lineas_que_difieren": 6
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Seguimientos.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Seguimientos.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Simulador.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/Simulador.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminCodigos.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminCodigos.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminConexiones.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminConexiones.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminHistorialPlan.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminHistorialPlan.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminIA.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminIntentosLogin.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminIntentosLogin.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminJobs.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminJobs.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminSistema.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminSistema.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminStats.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminStats.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminUsuarios.test.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "pages/admin/AdminUsuarios.tsx": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
+ },
+ "setupTests.ts": {
+  "huella": "e3b0c44298fc1c14",
+  "lineas_que_difieren": 0
  }
 }

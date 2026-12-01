@@ -48,7 +48,7 @@ export function ModoAutomatico() {
           </p>
         </div>
         <button
-          type="button" role="switch" aria-checked={d.activo} aria-label="Modo automático" disabled={ocupado}
+          type="button" role="switch" aria-checked={d.activo} aria-label="Modo automático" data-en-vivo={d.activo} disabled={ocupado}
           onClick={() => (d.activo ? setConfirmando(true) : void cambiar(true))}
           className={`relative h-8 w-14 shrink-0 rounded-full border border-border transition-colors ${d.activo ? "bg-conf-alta" : "bg-surface"}`}
         >

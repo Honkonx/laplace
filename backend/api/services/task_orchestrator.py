@@ -29,6 +29,7 @@ EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="laplace-agent-t
 TASK_KINDS = {"agent.chat", "sports.capabilities", "agent.qa", "agent.parallel"}
 TASK_KINDS_INTERNOS = {"agent.ciclo", "ciclo.etapa"}
 MAX_TIMEOUT_SEGUNDOS = 120
+TIMEOUT_POR_ETAPA = {"bot": 600}   # el bot analiza partidos reales con sus fuentes: 120 s los cortaba a medias (AUT-6)
 MAX_REINTENTOS = 2
 _EN_COLA: set[str] = set()
 _EN_COLA_LOCK = threading.Lock()
@@ -273,7 +274,7 @@ def ciclo_agente(user_id: str | None = None) -> dict:
     resultados: dict[str, dict] = {}
     hijos: list[dict] = []
     for etapa in agente_ciclo.ETAPAS:
-        hijo = AgentTask(id=str(uuid.uuid4()), parent_id=madre_id, user_id=user_id, kind="ciclo.etapa", status="queued", input_json=json.dumps({"etapa": etapa, "es_admin": True}), output_json="{}", creado_en=_ahora(), max_attempts=1, timeout_seconds=MAX_TIMEOUT_SEGUNDOS)
+        hijo = AgentTask(id=str(uuid.uuid4()), parent_id=madre_id, user_id=user_id, kind="ciclo.etapa", status="queued", input_json=json.dumps({"etapa": etapa, "es_admin": True}), output_json="{}", creado_en=_ahora(), max_attempts=1, timeout_seconds=TIMEOUT_POR_ETAPA.get(etapa, MAX_TIMEOUT_SEGUNDOS))
         hijo_id = hijo.id
         with SessionLocal() as db:
             db.add(hijo)

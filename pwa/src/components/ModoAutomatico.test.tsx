@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ModoAutomatico } from "./ModoAutomatico";
 
 const api = vi.hoisted(() => ({ obtenerAutomatico: vi.fn(), fijarAutomatico: vi.fn() }));
-vi.mock("@/lib/ops", async (original) => ({ ...(await original<typeof import("@/lib/ops")>()), ...api }));
+vi.mock("@/lib/api", async (original) => ({ ...(await original<typeof import("@/lib/api")>()), ...api }));
 
 const ACTIVO = {
   activo: true, cambiado_en: null, cambiado_por: null, motivo: null, exentos: ["ops_latido"],

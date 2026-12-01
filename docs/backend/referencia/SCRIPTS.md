@@ -30,6 +30,7 @@ Se ejecutan con el Python del entorno: `python backend/scripts/<nombre>.py --hel
 | `comprobar_paridad_web_pwa.py` | guarda contra la divergencia entre el frontend y la PWA. |
 | `construir_go.py` | compila los programas en Go: el núcleo Monte Carlo de respaldo (`modelo/go/lsim`) y el microservicio del simulador (`modelo/go/simd`) a `modelo/go/bin/`. |
 | `construir_rust.py` | compila el núcleo Monte Carlo en Rust (`modelo/rust/lsim`) a `modelo/rust/bin/lsim[.exe]`. |
+| `correr_suite.py` | Corre TODA la verificación local a la vez: backend (pytest en paralelo con xdist), agentes, web y PWA (vitest). |
 | `create_admin.py` | Crea o actualiza un administrador global local. |
 | `diagnostico_cobertura_vivo.py` | ¿qué responde HOY el bot a los partidos reales de una fecha? |
 | `diagnostico_telegram.py` | comprueba contra el Telegram REAL que cada bot configurado puede recibir tus clics. |
@@ -54,6 +55,7 @@ Se ejecutan con el Python del entorno: `python backend/scripts/<nombre>.py --hel
 | `generar_superficie.py` | Superficie de rutas del backend y del agente: método, ruta y cómo se protege cada una. |
 | `laplace_auditor.py` | Auditoría real de winrate/calibración, contra la BD real. |
 | `limpiar_huerfanos.py` | retira de la base SQLite los datos de prueba y las filas corruptas conocidas, con respaldo previo y un archivo de lo retirado. |
+| `limpiar_qa.py` | Limpia las carpetas temporales de pytest que se acumulan en `.qa/`. |
 | `maquina_del_tiempo.py` | repite el pasado con reloj simulado para probar que el sistema se verifica solo con la cola de verificación real y una fuente de resultados simulada. |
 | `medir_acierto_por_liga.py` | acierto por liga y calibración del modelo, FUERA DE MUESTRA, con intervalos. |
 | `medir_aporte_ia.py` | informe del aporte de la IA (python_baseline vs python_plus_ia del laboratorio). |

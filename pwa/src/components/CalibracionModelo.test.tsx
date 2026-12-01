@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CalibracionModelo } from "./CalibracionModelo";
-import { obtenerCalibracion } from "@/lib/transparencia";
+import { obtenerCalibracion } from "@/lib/api/transparencia";
 
-vi.mock("@/lib/transparencia", () => ({ obtenerCalibracion: vi.fn() }));
+vi.mock("@/lib/api/transparencia", () => ({ obtenerCalibracion: vi.fn() }));
 const llamar = vi.mocked(obtenerCalibracion);
 const tramo = { tramo: "60-70 %", n: 5627, predicho: 0.6426, real: 0.6344, ic95_real: [0.6218, 0.6469] as [number, number] };
 

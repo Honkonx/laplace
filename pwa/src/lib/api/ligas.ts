@@ -1,6 +1,5 @@
-import { request } from "./cliente";
-
 // Tabla de una liga y memoria de un equipo (GET /api/v1/ligas/{slug} y /api/v1/ml/equipo/{codigo}/{equipo}). Públicos y de solo lectura.
+import { request } from "./cliente";
 
 export interface FilaTabla { posicion: number; equipo: string; pj: number; pts: number; gf: number; gc: number; dg: number }
 export interface TablaLiga {

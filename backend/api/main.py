@@ -40,7 +40,7 @@ if str(_LAPLACE_AGENTS_DIR) not in sys.path:
     sys.path.insert(0, str(_LAPLACE_AGENTS_DIR))
 
 # (E402 en los imports de abajo es intencional: dependen del sys.path de laplace-agents de arriba.)
-from backend.api.core.config import settings, validar_secretos_arranque  # noqa: E402
+from backend.api.core.config import opciones_de_documentacion, settings, validar_secretos_arranque  # noqa: E402
 from backend.api.core.logging_config import configurar_logging  # noqa: E402
 from backend.api.core.rate_limit import limiter  # noqa: E402
 from backend.api.db.session import SessionLocal  # noqa: E402
@@ -64,6 +64,7 @@ from backend.api.jobs_programados import (  # noqa: E402,F401
     _job_ciclo_agente,
     _job_colectar_resultados,
     _job_estado_vivo,
+    _job_informe_diario,
     _job_informe_semanal,
     _job_laplace_agents,
     _job_latido,
@@ -169,6 +170,20 @@ async def _reintentar_bot_telegram(app: FastAPI) -> None:
             return
 
 
+async def _job_recuperar_perdidos() -> None:
+    """Al arrancar, corre una vez los trabajos diarios de hoy que no corrieron por haber encendido tarde (`services/recuperacion_trabajos.py`)."""
+    from backend.api.services import recuperacion_trabajos
+
+    funciones = {
+        "colector_resultados": _job_colectar_resultados, "refresco_cuotas": _job_refresco_cuotas, "fuentes_deportivas_health": _job_verificar_fuentes,
+        "modelo_laplace_sombra": _job_modelo_laplace, "laplace_agents_autoeval": _job_laplace_agents, "wfd_top_picks": _job_top_picks,
+    }
+    try:
+        await recuperacion_trabajos.recuperar(funciones)
+    except Exception:  # noqa: BLE001 — la recuperación nunca debe tumbar el arranque
+        log.exception("Fallo _job_recuperar_perdidos")
+
+
 def _registrar_trabajos(ap_scheduler: AsyncIOScheduler) -> None:
     """Los trabajos programados (ids, horarios en hora de Chile): los mismos que antes, en el mismo orden.
 
@@ -193,9 +208,14 @@ def _registrar_trabajos(ap_scheduler: AsyncIOScheduler) -> None:
     # Verificación por hora de partido (AU-2): cada 10 min, y 45 s después de arrancar para recuperar lo vencido con el backend apagado.
     ap_scheduler.add_job(_job_verificar_partidos, CronTrigger(minute="*/10", timezone=timezone.utc), id="verificar_partidos")
     ap_scheduler.add_job(_job_informe_semanal, CronTrigger(day_of_week="sun", hour=21, minute=30, timezone=TZ_CHILE), id="informe_semanal")
+    # Evaluación de fin de día (AUT-14): 21:30 el de hoy (antes de la parada de las 22:00 de un día de prueba) y 09:30 el de ayer, ya con los partidos nocturnos cerrados.
+    ap_scheduler.add_job(_job_informe_diario, CronTrigger(hour=21, minute=30, timezone=TZ_CHILE), kwargs={"dias_atras": 0}, id="informe_diario")
+    ap_scheduler.add_job(_job_informe_diario, CronTrigger(hour=9, minute=30, timezone=TZ_CHILE), kwargs={"dias_atras": 1}, id="informe_diario_ayer")
     if settings.AGENTE_CICLO_ACTIVO:
         ap_scheduler.add_job(_job_ciclo_agente, CronTrigger(minute="*/30", timezone=timezone.utc), id="ciclo_agente")
         ap_scheduler.add_job(_job_ciclo_agente, "date", run_date=datetime.now(TZ_CHILE) + timedelta(seconds=150), id="ciclo_agente_arranque")
+    # Recupera lo de hoy que no corrió por haber encendido tarde (AUT-7); 60 s después de arrancar, con el modo automático activo.
+    ap_scheduler.add_job(_job_recuperar_perdidos, "date", run_date=datetime.now(TZ_CHILE) + timedelta(seconds=60), id="recuperacion_arranque")
     ap_scheduler.add_job(_job_latido, CronTrigger(minute="*", timezone=timezone.utc), id="ops_latido")
     ap_scheduler.add_job(_job_revision_modelo, CronTrigger(minute=5, timezone=timezone.utc), id="ops_revision_modelo")
     ap_scheduler.add_job(_job_revision_modelo, "date", run_date=datetime.now(TZ_CHILE) + timedelta(seconds=90), id="ops_revision_modelo_arranque")
@@ -274,8 +294,9 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Laplace API",
     description="Motor de predicciones deportivas + bot Telegram + gateway app — backend FastAPI",
-    version="0.3.0",
+    version="0.4.0",
     lifespan=lifespan,
+    **opciones_de_documentacion(),
 )
 
 # Rate limiting (slowapi) — ver backend/api/core/rate_limit.py para el límite elegido y por
@@ -359,7 +380,9 @@ def health(request: Request) -> dict:
     from backend.api.services import consenso as _consenso
 
     verificacion, esquema = _partes_caras_de_health()
-    return {"status": "ok", "component": "sports-bot", "version": app.version, "verificacion": verificacion,
+    from backend.api.core import version_commit as _version_commit
+
+    return {"status": "ok", "component": "sports-bot", "version": app.version, "commit": _version_commit.commit_corto(), "verificacion": verificacion,
             "consenso": {"contrato": _consenso.CONTRATO_CONSENSO, "pesos": dict(_consenso.PESOS_BASE)}, "esquema": esquema}  # MB-44: el agente registra esto como estado de la pieza «bot»
 
 
@@ -381,13 +404,14 @@ async def agent_dependency(request: Request) -> dict:
         async with httpx.AsyncClient(timeout=2.0) as client:
             response = await client.get(f"{settings.AGENT_URL.rstrip('/')}/capabilities")
             response.raise_for_status()
-            return {"available": True, "url": settings.AGENT_URL, "capabilities": response.json()}
+            return {"available": True, "capabilities": response.json()}   # sin la URL interna: la ruta no pide sesión
     except Exception as exc:
         log.debug("agent_dependency: error ignorado a propósito (el flujo sigue)", exc_info=True)
-        return {"available": False, "url": settings.AGENT_URL, "reason": type(exc).__name__}
+        return {"available": False, "reason": type(exc).__name__}
 
 
 # La web compilada (frontend/dist), si existe, se entrega desde este mismo puerto: instalación portable sin Node.
-from backend.api.web_estatico import montar_web  # noqa: E402
+from backend.api.web_estatico import montar_pagina_sin_web, montar_web  # noqa: E402
 
-montar_web(app, settings.repo_root)
+if not montar_web(app, settings.repo_root):
+    montar_pagina_sin_web(app)

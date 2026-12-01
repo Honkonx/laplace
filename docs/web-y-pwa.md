@@ -1,7 +1,7 @@
 # Web y PWA
 
 ## Web (`frontend/`)
-React 19 + Vite + Tailwind. **No hace falta compilarla a mano:** el instalador compila `frontend/dist` y el backend la sirve en <http://127.0.0.1:9001/> (mismo origen, sin CORS). Pantallas: partidos con pronóstico, agente, historial, estado del bot, simulador y administración.
+React 19 + Vite + Tailwind. **No hace falta compilarla a mano:** `instalar.bat -ConWeb` (o `./instalar.sh --con-web`) compila `frontend/dist` y `pwa/dist`, y el backend sirve la web en <http://127.0.0.1:9001/> (mismo origen, sin CORS). Pantallas: partidos con pronóstico, agente, historial, estado del bot, simulador y administración.
 
 ```
 cd frontend

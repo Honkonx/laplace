@@ -1,9 +1,9 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Transparencia } from "./Transparencia";
-import { obtenerTransparencia } from "@/lib/transparencia";
+import { obtenerTransparencia } from "@/lib/api/transparencia";
 
-vi.mock("@/lib/transparencia", () => ({ obtenerTransparencia: vi.fn() }));
+vi.mock("@/lib/api/transparencia", () => ({ obtenerTransparencia: vi.fn() }));
 
 const base = {
   modelo: "laplace_modelo", mercado: { disponible: false, motivo: "el pronóstico no guarda las cuotas del momento" },

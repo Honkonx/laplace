@@ -1,6 +1,6 @@
 # Instalación portable
 
-Laplace se instala en una carpeta autocontenida: Python propio (instalado con `uv`), Node y pnpm propios si hace falta compilar la web, y todo bajo `runtime/`. No toca el Python ni el Node del sistema. Las descargas se verifican con SHA-256 contra `install/runtime-pins.json`.
+Laplace se instala en una carpeta autocontenida: Python propio (instalado con `uv`), Node y pnpm propios solo con `-ConWeb` / `--con-web` (para compilar la web y la PWA), y todo bajo `runtime/`. No toca el Python ni el Node del sistema. Las descargas se verifican con SHA-256 contra `install/runtime-pins.json`.
 
 ## Los cuatro comandos
 | Comando | Qué hace |
@@ -10,7 +10,7 @@ Laplace se instala en una carpeta autocontenida: Python propio (instalado con `u
 | `iniciar` | Enciende API + bot de Telegram + planificador + web (puerto 9001) y el agente (9100); avisa qué falta y abre la web si hay terminal |
 | `laplace` | Control: `iniciar`, `detener`, `reiniciar`, `estado`, `logs`, `doctor`, `abrir`, `configurar` |
 
-Opciones de `instalar`: `-SinAsistente` / `--sin-asistente` (sin preguntas), `-Reconfigurar` / `--reconfigurar` (abre `configurar` sobre una instalación existente), `-ConNode` / `--con-node` (instala Node y pnpm y recompila la web), `-ConML` / `--con-ml` (numpy, scipy y scikit-learn para el reajuste de modelos), `-Rehacer` / `--rehacer` (recrea `runtime/venv`). La primera forma es de `instalar.ps1`; la segunda, de `instalar.sh`.
+Opciones de `instalar`: `-SinAsistente` / `--sin-asistente` (sin preguntas), `-Reconfigurar` / `--reconfigurar` (abre `configurar` sobre una instalación existente), `-ConWeb` / `--con-web` (instala Node y pnpm y compila la web y la PWA si faltan; sin esto no se compilan y el sistema funciona igual), `-ConNode` / `--con-node` (como la anterior, recompilando siempre), `-ConML` / `--con-ml` (numpy, scipy y scikit-learn para el reajuste de modelos), `-Rehacer` / `--rehacer` (recrea `runtime/venv`). La primera forma es de `instalar.ps1`; la segunda, de `instalar.sh`.
 
 Los `.bat` esperan una tecla antes de cerrarse solo si se abrieron con doble clic; `LAPLACE_SIN_PAUSA=1` lo desactiva. Buscan el entorno en `runtime/venv`, `.venv` y `.venv_backend`.
 

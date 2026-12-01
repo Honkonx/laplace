@@ -1,5 +1,5 @@
 // Cliente de solo lectura del coordinador operativo (GET /api/v1/ops/*, JWT de administrador).
-import { request } from "./api";
+import { request } from "./api/cliente";
 
 export interface TrabajoOps { nombre: string; estado: string; atrasado: boolean; edad_minutos: number | null; ultimo_exitoso_en: string | null }
 export interface CuotaOps { restante: number | null; limite: number | null; pct_restante: number | null; agotada: boolean; visto_en: string | null }
@@ -52,3 +52,20 @@ export interface Automatico {
 }
 export const obtenerAutomatico = () => request<Automatico>("/api/v1/ops/automatico");
 export const fijarAutomatico = (activo: boolean, motivo?: string) => request<Automatico>("/api/v1/ops/automatico", { method: "POST", body: JSON.stringify({ activo, motivo: motivo ?? null }) });
+
+export interface TopeCuota {
+  clave: string; fuente: string; nombre: string; unidad: string; periodo: string; defecto: number; vigente: number | null; modo: "defecto" | "limite" | "sin_limite";
+  cambiado_por: string | null; cambiado_en: string | null; hoy: { gastado: number; restante_fuente: string | number | null } | null;
+}
+export interface Cuotas { topes: TopeCuota[]; confirmacion_sin_limite: string; ejemplos: number[] }
+export const obtenerCuotas = () => request<Cuotas>("/api/v1/ops/cuotas");
+export const fijarCuota = (clave: string, modo: "limite" | "sin_limite" | "defecto", valor?: number, confirmarSinLimite = false) =>
+  request<Cuotas>("/api/v1/ops/cuotas", { method: "POST", body: JSON.stringify({ clave, modo, valor: valor ?? null, confirmar_sin_limite: confirmarSinLimite }) });
+
+export interface FuenteInforme { nombre: string; cubiertos: number; cobertura?: number | null; cerrados: number; pendientes: number; aciertos: number; acierto: number | null; log_loss: number | null; rps: number | null }
+export interface AcuerdoInforme { a: string; b: string; en_comun: number; coinciden: number; difieren: number; acierta_a: number; acierta_b: number; ninguno: number }
+export interface InformeDiario {
+  fecha: string; partidos_del_dia?: number; partidos_con_pronostico: number; partidos_cerrados: number; partidos_pendientes: number; fuentes: Record<string, FuenteInforme>;
+  referencias: { partidos_cerrados: number; siempre_local: number; log_loss_tasa_base: number | null }; acuerdos: AcuerdoInforme[]; lectura: string;
+}
+export const obtenerInformeDiario = (fecha?: string) => request<{ informe: InformeDiario; texto: string }>(`/api/v1/ops/informe-diario${fecha ? `?fecha=${encodeURIComponent(fecha)}` : ""}`);

@@ -24,7 +24,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 IGNORAR = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "*.db", "*.db-wal", "*.db-shm", ".pytest_cache", "*.log", "node_modules")
 
 # (origen, destino) relativos a la raíz; las carpetas se copian completas (menos IGNORAR).
-CARPETAS = ["backend/api", "backend/scripts", "backend/agents", "backend/knowledge", "install", "frontend/dist"]
+CARPETAS = ["backend/api", "backend/scripts", "backend/agents", "backend/knowledge", "install", "frontend/dist", "pwa/dist"]
 ARCHIVOS = ["backend/requirements.txt", "backend/requirements-dev.txt", "backend/requirements-postgres.txt", "backend/requirements-ml.txt",
             ".env.example", "instalar.bat", "instalar.sh", "configurar.bat", "configurar.sh", "iniciar.bat", "iniciar.sh", "laplace.bat", "laplace.sh", "pytest.ini"]
 DATOS_MINIMOS = ["backend/data/datos/football-data/equipos_alias.json", "backend/data/datos/vivo", "backend/data/datos/catalogo_ligas.json"]
@@ -52,24 +52,24 @@ su clave por número (sin mostrarla). Todas son opcionales y puedes volver cuand
 | Ver los registros | `laplace.bat logs` | `./laplace.sh logs` |
 | Abrir la web | `laplace.bat abrir` | `./laplace.sh abrir` |
 
-La web queda en http://127.0.0.1:9001/ . Por defecto solo se abre en este equipo; `iniciar --lan` la abre a tu red local (otra PC, el celular).
+La web queda en http://127.0.0.1:9001/ y la PWA compilada en http://127.0.0.1:9004/ . Por defecto solo se abren en este equipo; `iniciar --lan` las abre a tu red local (otra PC, el celular). El puerto 9003 queda para Vite durante desarrollo.
+El agente se sirve por separado en el puerto 9100. Detrás de Cloudflare Tunnel, usa hostnames independientes configurados para los tres servicios y agrega el origen HTTPS de la PWA a `CORS_ORIGINS`.
 
 ## Qué hay dentro
-`backend/` (API, bot de Telegram, planificador), `backend/agents/` y `backend/knowledge/` (agente y base de conocimiento), `frontend/dist/` (la web ya
-compilada), `install/` (instalador, asistente de claves, control) y, tras instalar, `runtime/` (Python propio) y `.env` (tus claves; no lo compartas).
+`backend/` (API, bot de Telegram, planificador), `backend/agents/` y `backend/knowledge/` (agente y base de conocimiento), `frontend/dist/` (web) y `pwa/dist/` (PWA), `install/` (instalador, asistente de claves, control) y, tras instalar, `runtime/` (Python propio) y `.env` (tus claves; no lo compartas).
 
 Más datos de entrenamiento (para el reajuste semanal del modelo) no vienen en el paquete básico: se generan con los resultados que el propio
 bot recoge, o se empaqueta con `--con-datos`.
 """
 
 
-def compilar_web() -> None:
-    web = RAIZ / "frontend"
+def compilar_spa(carpeta: str) -> None:
+    web = RAIZ / carpeta
     if (web / "dist" / "index.html").exists():
         return
     pnpm = shutil.which("pnpm")
     if not pnpm:
-        sys.exit("Falta frontend/dist y pnpm no está en el PATH: compila la web (cd frontend && pnpm install && pnpm build) o pasa --sin-compilar.")
+        sys.exit(f"Falta {carpeta}/dist y pnpm no está en el PATH: compílala (cd {carpeta} && pnpm install && pnpm build) o pasa --sin-compilar.")
     subprocess.run([pnpm, "install", "--frozen-lockfile"], cwd=web, check=True)  # noqa: S603
     subprocess.run([pnpm, "build"], cwd=web, check=True)  # noqa: S603
 
@@ -144,9 +144,12 @@ def main() -> int:
     ap.add_argument("--con-datos", action="store_true")
     args = ap.parse_args()
     if not args.sin_compilar:
-        compilar_web()
+        compilar_spa("frontend")
+        compilar_spa("pwa")
     if not (RAIZ / "frontend" / "dist" / "index.html").exists():
         print("aviso: el paquete saldrá SIN la web compilada (frontend/dist no existe)")
+    if not (RAIZ / "pwa" / "dist" / "index.html").exists():
+        print("aviso: el paquete saldrá SIN la PWA compilada (pwa/dist no existe)")
     paquete = armar(Path(args.salida), args.con_datos)
     tamano = sum(f.stat().st_size for f in paquete.rglob("*") if f.is_file())
     print(f"paquete: {paquete} ({tamano / 1_048_576:.1f} MB, {sum(1 for f in paquete.rglob('*') if f.is_file())} archivos)")

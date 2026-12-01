@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { obtenerPartidos, type Liga, ApiError } from "@/lib/api";
-import { PartidoCard } from "@/components/PartidoCard";
+import { PartidoCardPwa as PartidoCard } from "@/components/PartidoCardPwa";
 
 function aYyyymmdd(fecha: Date): string {
   return `${fecha.getFullYear()}${String(fecha.getMonth() + 1).padStart(2, "0")}${String(fecha.getDate()).padStart(2, "0")}`;

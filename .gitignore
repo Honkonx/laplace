@@ -2,6 +2,7 @@
 .env
 .env.local
 .env.*.local
+.secrets/
 
 # Python
 __pycache__/
@@ -97,7 +98,9 @@ backend/data/datos/api-football/raw/
 backend/data/datos/football-data-org/raw/
 
 # Instalación portable (2026-11-09): runtimes descargados y paquetes generados
-/runtime/
+# Sin barra final: en Termux «runtime» es un enlace simbólico a runtime-<modo>, y una barra final solo ignora carpetas.
+/runtime
+/runtime-*/
 /dist-portable/
 
 # Sandbox (2026-11-21): lo que genera (datos importados, modelos, informes) no se versiona ni se publica; solo el comando, las plantillas y la documentación
@@ -116,3 +119,6 @@ runtime/bin/
 
 # caché de Hypothesis (generada al correr las pruebas; contiene rutas de la máquina de quien las corre)
 .hypothesis/
+
+# Copias comprimidas del proyecto (2 GB, pueden llevar .env y la base)
+*.7z

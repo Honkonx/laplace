@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import logging
 
-from backend.api.core.config import settings
+from backend.api.core.config import opciones_de_documentacion, settings
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from slowapi import _rate_limit_exceeded_handler
@@ -66,7 +66,7 @@ async def lifespan(app: FastAPI):
         await bot_app.stop()
         await bot_app.shutdown()
 
-app = FastAPI(title="Laplace Agent", description="Agente superior universal de Laplace", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Laplace Agent", description="Agente superior universal de Laplace", version="0.1.0", lifespan=lifespan, **opciones_de_documentacion())
 if settings.cors_origins_list:
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins_list, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 app.add_exception_handler(RequestValidationError, manejador_validacion)
@@ -94,7 +94,7 @@ async def sports_dependency(request: Request) -> dict:
         async with httpx.AsyncClient(timeout=2.0) as client:
             response = await client.get(f"{url}/capabilities")
             response.raise_for_status()
-            return {"available": True, "url": url, "capabilities": response.json()}
+            return {"available": True, "capabilities": response.json()}   # sin la URL interna: la ruta no pide sesión
     except Exception as exc:
         log.debug("sports_dependency: error ignorado a propósito (el flujo sigue)", exc_info=True)
-        return {"available": False, "url": url, "reason": type(exc).__name__}
+        return {"available": False, "reason": type(exc).__name__}

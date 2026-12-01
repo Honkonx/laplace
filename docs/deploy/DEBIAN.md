@@ -6,6 +6,7 @@ Describe el código de hoy. Cada comando de esta guía se probó en Debian 13 (t
 | Servicio | Módulo | Puerto | Qué hace |
 |---|---|---|---|
 | backend | `backend.api.main:app` | 9001 | la API, el bot de Telegram, el planificador y la web compilada |
+| PWA | `backend.api.pwa_estatica:app` | 9004 | la SPA `pwa/dist`, si está compilada |
 | agente | `backend.api.agent_main:app` | 9100 | el agente de chat |
 | simulador (opcional) | binario Go `simd` | 9200 | el simulador de ligas; sin él se usa Python |
 
@@ -42,6 +43,25 @@ journalctl -u laplace-backend -f
 ```
 Qué dejan las unidades del sistema: usuario `laplace` sin shell, `NoNewPrivileges`, `ProtectSystem=strict` (solo la carpeta de Laplace es escribible), `ProtectHome`, `PrivateTmp`, `Restart=on-failure` cada 5 s y registros en `journald`. `/etc/laplace/laplace.env` es opcional (por ejemplo `LAPLACE_PUERTO_BACKEND`); los secretos van en el `.env` de la carpeta, que queda en modo 600.
 **Medido** (unidades de usuario en WSL): `systemd-analyze verify` sin errores; el backend responde `/health` a los 8 s de encender; si se mata el proceso con `kill -9`, la unidad vuelve a `active` a los 5 s y responde 6 s después; al detener no quedan procesos ni puertos ocupados. **No se probó** el modo `--sistema` contra el equipo (pide sudo); sí se verificaron sus unidades con `systemd-analyze verify`.
+
+## Cloudflare Tunnel
+
+El launcher host permite operar `cloudflared`, pero no instala el binario, crea las rutas remotas ni lo inicia junto con `laplace.target`. Instala `cloudflared` siguiendo la [guía oficial de Debian/Ubuntu](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/create-local-tunnel/) y configura un túnel remoto con hostnames separados para web/API, PWA y agente.
+
+Guarda el token del túnel en un archivo local legible solo por la cuenta que ejecuta el conector. En `.env`, configura `CLOUDFLARE_TUNNEL_TOKEN_FILE` con la ruta a ese archivo; no pegues el token como valor. `--token-file` requiere `cloudflared` 2025.4.0 o posterior; el launcher comprueba que la ayuda instalada anuncie esa opción antes de iniciar ([parámetros oficiales](https://developers.cloudflare.com/tunnel/reference/run-parameters/)). Añade los orígenes HTTPS públicos de `web` y `pwa` a `CORS_ORIGINS` para que el backend y el agente permitan las llamadas de las interfaces.
+
+Configura las rutas del túnel hacia `http://127.0.0.1:9001` (web/API), `http://127.0.0.1:9004` (PWA compilada) y `http://127.0.0.1:9100` (agente). Desde la raíz del repositorio, inicia y administra el conector con:
+
+```sh
+./laplace.sh tunnel iniciar
+./laplace.sh tunnel estado
+./laplace.sh tunnel logs
+./laplace.sh tunnel detener
+```
+
+Si Laplace se ejecuta como servicio del sistema bajo la cuenta `laplace`, ejecuta también el launcher con esa cuenta y verifica que pueda leer el archivo del token y escribir en `runtime/pids/` y `backend/logs/`. El conector es independiente de `laplace.target`: se inicia manualmente y no vuelve a arrancar automáticamente tras reiniciar el host. No expongas los puertos de origen en la interfaz pública del servidor.
+
+La matriz de ejecución Linux sigue pendiente en [`PLAN_PRUEBAS_CLOUDFLARE_MULTIPLATAFORMA.md`](PLAN_PRUEBAS_CLOUDFLARE_MULTIPLATAFORMA.md).
 
 ## Actualizar
 ```

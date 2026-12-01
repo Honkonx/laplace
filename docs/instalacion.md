@@ -8,7 +8,7 @@
 1. Revisan el equipo (sistema, arquitectura, espacio libre ≥ 2 GB, puertos 9001 y 9100).
 2. Descargan **uv** y, con él, instalan **Python 3.13** dentro de `runtime/python`. No se toca el Python del sistema ni el `PATH`.
 3. Crean `runtime/venv` e instalan `backend/requirements.txt`.
-4. Si falta `frontend/dist` (la web compilada), descargan **Node** y **pnpm** propios y la compilan.
+4. La web y la PWA **no** se compilan por defecto (el backend, el bot y el agente funcionan igual). Con `-ConWeb` / `--con-web` descargan **Node** y **pnpm** propios y compilan `frontend/dist` y `pwa/dist` si faltan; si el paquete ya las trae compiladas, no hace falta Node.
 5. Crean `.env` con secretos propios (no piden claves: de eso se encarga `configurar`).
 6. Crean la base de datos (`alembic upgrade head`) y corren `doctor`.
 7. Si hay terminal y no usaste `-SinAsistente`: ofrecen abrir `configurar` (detecta y prueba tus APIs) y crear tu administrador de la web (`create_admin.py --si-no-hay`: nunca cambia el de una instalación existente; la contraseña se muestra una sola vez).
@@ -20,7 +20,8 @@ Cada descarga se compara con la huella SHA-256 fijada en `install/runtime-pins.j
 |---|---|---|
 | `-SinAsistente` | `--sin-asistente` | no pregunta claves |
 | `-Reconfigurar` | `--reconfigurar` | al final abre directamente `configurar` (no toca los secretos propios) |
-| `-ConNode` | `--con-node` | instala Node/pnpm y recompila la web |
+| `-ConWeb` | `--con-web` | instala Node/pnpm y compila la web y la PWA si faltan |
+| `-ConNode` | `--con-node` | como `-ConWeb`, pero recompilando siempre (desarrollo) |
 | `-ConML` | `--con-ml` | instala numpy, scipy y scikit-learn (reajuste del modelo y evaluaciones) |
 | `-Rehacer` | `--rehacer` | recrea `runtime/venv` |
 

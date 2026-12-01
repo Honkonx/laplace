@@ -27,7 +27,7 @@ def _extraer_json(texto: str) -> dict:
     limpio = re.sub(r"^```(?:json)?\s*|\s*```$", "", limpio, flags=re.IGNORECASE)
     inicio, fin = limpio.find("{"), limpio.rfind("}")
     if inicio < 0 or fin < inicio:
-        raise ValueError("la IA no devolvió JSON")
+        raise ValueError(f"la IA no devolvió JSON: {limpio[:120]!r}")
     data = json.loads(limpio[inicio:fin + 1])
     if not isinstance(data, dict):
         raise ValueError("la IA no devolvió un objeto JSON")
@@ -54,7 +54,7 @@ async def generar_hipotesis(local: str, visitante: str, liga: str) -> tuple[dict
     """Devuelve hipótesis validada, respuesta cruda, proveedor y modelo."""
     try:
         texto, proveedor, modelo = await generar_texto_ia_con_meta(
-            construir_prompt(local, visitante, liga), max_tokens=180, temperature=0.2, rol="laboratorio"
+            construir_prompt(local, visitante, liga), max_tokens=600, temperature=0.2, rol="laboratorio"
         )
     except AnalisisIAError:
         raise

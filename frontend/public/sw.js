@@ -44,7 +44,13 @@ function esNavegacion(request) {
 function esAssetConHash(url) {
   // Vite emite JS/CSS versionados bajo /assets/ con hash en el nombre — esos son los únicos
   // seguros para cache-first (un build nuevo nunca reutiliza el mismo nombre de archivo).
-  return url.pathname.startsWith("/assets/");
+  return url.pathname.startsWith("/assets/") || esFuenteLocal(url);
+}
+
+// Las tipografías de /fuentes/ no llevan hash, pero no cambian de contenido: si una cambia, se renombra el archivo.
+// Guardarlas permite ver los estilos nuevos sin conexión.
+function esFuenteLocal(url) {
+  return url.pathname.startsWith("/fuentes/") && url.pathname.endsWith(".woff2");
 }
 
 self.addEventListener("fetch", (event) => {

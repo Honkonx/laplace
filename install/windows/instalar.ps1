@@ -1,11 +1,12 @@
 ﻿<#
 Instalador de Laplace para Windows: detecta, descarga, instala y configura todo lo necesario SIN tocar el Python, el Node ni el PATH del sistema.
 
-  instalar.bat                       instalación normal (Python propio + dependencias + .env + base de datos; compila la web si hace falta) y al final
+  instalar.bat                       instalación normal (Python propio + dependencias + .env + base de datos; la web y la PWA NO se compilan) y al final
                                      ofrece configurar tus conexiones (APIs) y crear tu administrador de la web
   instalar.bat -SinAsistente         no pregunta nada (solo crea el .env con los secretos propios); luego: configurar.bat
   instalar.bat -Reconfigurar         al final abre directamente configurar (cambiar claves); no toca los secretos propios
-  instalar.bat -ConNode              instala también Node + pnpm propios y recompila la web (desarrollo)
+  instalar.bat -ConWeb               instala Node + pnpm propios y compila la web y la PWA si faltan (sin esto el bot, el agente y la API funcionan igual)
+  instalar.bat -ConNode              como -ConWeb, pero recompila siempre (desarrollo)
   instalar.bat -ConML                instala numpy/scipy/scikit-learn (reajuste semanal del modelo y evaluaciones)
   instalar.bat -ConPruebas           instala pytest, pytest-xdist, ruff y hypothesis (la suite: pytest backend/tests -n 6)
   instalar.bat -Rehacer              borra y recrea el entorno de Python (runtime\venv)
@@ -17,6 +18,7 @@ param(
     [switch]$SinAsistente,
     [switch]$Reconfigurar,
     [switch]$ConNode,
+    [switch]$ConWeb,
     [switch]$ConML,
     [switch]$ConPruebas,
     [switch]$Rehacer
@@ -127,8 +129,9 @@ Ok 'dependencias instaladas'
 
 # ---------------------------------------------------------------------------------------------------------------------------------
 $hayWeb = Test-Path (Join-Path $Raiz 'frontend\dist\index.html')
-if ($ConNode -or -not $hayWeb) {
-    Paso "Node $($pines.node.version) y pnpm $($pines.pnpm) propios (para compilar la web)"
+$hayPwa = Test-Path (Join-Path $Raiz 'pwa\dist\index.html')
+if ($ConNode -or $ConWeb) {
+    Paso "Node $($pines.node.version) y pnpm $($pines.pnpm) propios (para compilar web y PWA)"
     $nodeDir = Join-Path $Runtime 'node'
     $archivoNode = $pines.node.archivos.$plataforma
     if (-not (Test-Path (Join-Path $nodeDir 'node.exe'))) {
@@ -145,9 +148,7 @@ if ($ConNode -or -not $hayWeb) {
     $env:COREPACK_HOME = Join-Path $Runtime 'corepack'
     $env:COREPACK_ENABLE_DOWNLOAD_PROMPT = '0'
     $env:npm_config_store_dir = Join-Path $Runtime 'pnpm-store'
-    if (-not (Test-Path (Join-Path $Raiz 'frontend\package.json'))) {
-        Aviso 'Este paquete no incluye los fuentes de la web (frontend\package.json): no se puede compilar. Usa el paquete que trae frontend\dist ya compilada.'
-    } elseif ($ConNode -or -not $hayWeb) {
+    if ((Test-Path (Join-Path $Raiz 'frontend\package.json')) -and ($ConNode -or -not $hayWeb)) {
         Push-Location (Join-Path $Raiz 'frontend')
         try {
             & (Join-Path $nodeDir 'corepack.cmd') pnpm install --frozen-lockfile
@@ -156,10 +157,28 @@ if ($ConNode -or -not $hayWeb) {
             if ($LASTEXITCODE -ne 0) { Fallo 'pnpm build falló en frontend\' }
         } finally { Pop-Location }
         Ok 'web compilada en frontend\dist'
+    } elseif (-not $hayWeb) {
+        Aviso 'Este paquete no incluye los fuentes de la web (frontend\package.json): no se puede compilar. Usa el paquete que trae frontend\dist ya compilada.'
+    }
+    if ((Test-Path (Join-Path $Raiz 'pwa\package.json')) -and ($ConNode -or -not $hayPwa)) {
+        Push-Location (Join-Path $Raiz 'pwa')
+        try {
+            & (Join-Path $nodeDir 'corepack.cmd') pnpm install --frozen-lockfile
+            if ($LASTEXITCODE -ne 0) { Fallo 'pnpm install falló en pwa\' }
+            & (Join-Path $nodeDir 'corepack.cmd') pnpm build
+            if ($LASTEXITCODE -ne 0) { Fallo 'pnpm build falló en pwa\' }
+        } finally { Pop-Location }
+        Ok 'PWA compilada en pwa\dist'
+    } elseif (-not $hayPwa) {
+        Aviso 'Este paquete no incluye pwa\dist ni los fuentes pwa\package.json: la PWA hermana no estará disponible.'
     }
 } else {
-    Paso 'Web'
-    Ok 'frontend\dist ya está compilada (no hace falta Node)'
+    Paso 'Web y PWA'
+    if ($hayWeb -and $hayPwa) {
+        Ok 'frontend\dist y pwa\dist ya están compiladas (no hace falta Node)'
+    } else {
+        Aviso 'La web y la PWA no se compilan en esta instalación: el bot, el agente y la API funcionan igual. Para agregarlas: instalar.bat -ConWeb'
+    }
 }
 
 # ---------------------------------------------------------------------------------------------------------------------------------
@@ -202,3 +221,4 @@ if ($interactivo -and (-not $SinAsistente -or $Reconfigurar)) {
 
 Write-Host "`nListo. Para encender Laplace:  iniciar.bat" -ForegroundColor Green
 Write-Host '   cambiar claves o proveedores: configurar.bat   |   control completo: laplace.bat (estado, detener, logs, doctor)' -ForegroundColor Green
+if (-not (Test-Path (Join-Path $Raiz 'frontend\dist\index.html'))) { Write-Host '   la web no está compilada: instalar.bat -ConWeb  (descarga Node y la compila; el resto funciona sin ella)' -ForegroundColor Yellow }

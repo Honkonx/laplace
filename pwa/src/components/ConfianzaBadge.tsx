@@ -1,16 +1,19 @@
-const ESTILOS: Record<string, { color: string; label: string }> = {
-  ALTA: { color: "var(--color-conf-alta)", label: "Confianza alta" },
-  MEDIA: { color: "var(--color-conf-media)", label: "Confianza media" },
-  BAJA: { color: "var(--color-conf-baja)", label: "Confianza baja" },
+import { CONFIANZA_DEFINICION, type NivelConfianza } from "@/lib/prediccion";
+
+const ESTILOS: Record<NivelConfianza, { clase: string; etiqueta: string }> = {
+  ALTA: { clase: "text-conf-alta", etiqueta: "Confianza alta" },
+  MEDIA: { clase: "text-conf-media", etiqueta: "Confianza media" },
+  BAJA: { clase: "text-conf-baja", etiqueta: "Confianza baja" },
 };
 
+/** Etiqueta con la definición exacta de la banda al pasar el cursor o enfocar; con `score`, también el puntaje (0 a 100). */
 export function ConfianzaBadge({ nivel, score }: { nivel: string; score?: number }) {
-  const estilo = ESTILOS[nivel] ?? ESTILOS.BAJA;
+  const clave: NivelConfianza = nivel === "ALTA" || nivel === "MEDIA" ? nivel : "BAJA";
+  const estilo = ESTILOS[clave];
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium">
-      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: estilo.color }} aria-hidden />
-      <span style={{ color: estilo.color }}>{estilo.label}</span>
-      {score !== undefined && <span className="font-mono text-text-dim">{score}/100</span>}
+    <span className={`chip font-medium ${estilo.clase}`} title={CONFIANZA_DEFINICION[clave]}>
+      {estilo.etiqueta}
+      {score !== undefined && <span className="num text-text-dim">{score}/100</span>}
     </span>
   );
 }

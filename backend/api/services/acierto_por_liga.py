@@ -8,6 +8,7 @@ Nunca devuelve partidos sueltos. Si no hay datos lo dice con el motivo, no inven
 from __future__ import annotations
 
 import json
+import logging
 import math
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from backend.api.models.predicciones import PronosticoExperimental
 from backend.api.services import informe_semanal as inf
 from backend.api.services.transparencia import wilson
 
+log = logging.getLogger("laplace.acierto_por_liga")
 RAIZ = Path(__file__).resolve().parents[3]
 RUTA_HISTORICO = RAIZ / "backend" / "data" / "resultados" / "acierto_por_liga_historico.json"
 ORIGEN_EN_VIVO = "en vivo"
@@ -79,6 +81,39 @@ def _sin_datos(origen: str, motivo: str) -> dict:
     return {"origen": origen, "disponible": False, "motivo": motivo}
 
 
+def conteos_en_vivo(db: Session) -> dict[str, int]:
+    """Pronósticos en vivo ya verificados por nombre de liga (una sola consulta agrupada)."""
+    from sqlalchemy import func
+
+    filas = (db.query(PronosticoExperimental.liga, func.count()).filter(
+        PronosticoExperimental.variante == inf.VARIANTE_PRINCIPAL, PronosticoExperimental.goles_local_real.isnot(None), PronosticoExperimental.goles_visitante_real.isnot(None),
+        PronosticoExperimental.prob_local.isnot(None), PronosticoExperimental.prob_empate.isnot(None), PronosticoExperimental.prob_visitante.isnot(None)).group_by(PronosticoExperimental.liga).all())
+    return {((liga or "Sin liga").strip() or "Sin liga"): n for liga, n in filas}
+
+
+def muestra_de_liga(nombre: str, pais: str | None, *, hist: dict | None, en_vivo: dict[str, int], codigo) -> dict | None:
+    """Cuántos pronósticos verificados respaldan al modelo en una liga: la medición histórica (por código de liga, que resuelve `codigo`) más lo verificado en vivo (por nombre).
+    None si no hay ninguno: es «sin muestra», no un cero inventado."""
+    cod = None
+    try:
+        cod = codigo(nombre, pais or "")
+    except Exception as exc:  # noqa: BLE001 — un resolvedor que falla no debe romper el catálogo: la liga queda sin muestra histórica, pero se deja constancia
+        log.warning("no se pudo resolver la liga %r para su muestra: %s", nombre, exc)
+        cod = None
+    historico = int(((hist or {}).get(cod) or {}).get("n", 0)) if cod else 0
+    vivo = int(en_vivo.get((nombre or "").strip(), 0))
+    return None if historico + vivo <= 0 else {"n": historico + vivo, "historico": historico, "en_vivo": vivo}
+
+
+def muestras_para(db: Session, ligas: list[tuple[str, str | None]]) -> dict[tuple[str, str | None], dict | None]:
+    """La muestra de cada (nombre, país) del catálogo, con una sola lectura de la medición histórica y una consulta agrupada."""
+    from backend.api.services.colector_resultados import codigo_de_liga_con_modelo
+
+    hist = ((_historico() or {}).get("por_liga")) or {}
+    vivo = conteos_en_vivo(db)
+    return {(n, p): muestra_de_liga(n, p, hist=hist, en_vivo=vivo, codigo=codigo_de_liga_con_modelo) for n, p in ligas}
+
+
 def por_liga(db: Session) -> dict:
     vivo = _casos_en_vivo(db)
     n_vivo = sum(len(v) for v in vivo.values())
@@ -95,6 +130,34 @@ def por_liga(db: Session) -> dict:
                      "ligas": [{"liga": liga, **v, "confiable": v["n"] >= MIN_CASOS} for liga, v in sorted(h["por_liga"].items(), key=lambda kv: -kv[1]["n"])]}
     return {"en_vivo": en_vivo, "historico": historico,
             "lectura": "El acierto es la frecuencia con que la opción más probable fue la correcta; es una estimación con su intervalo, no una promesa."}
+
+
+MAX_DIAS_POR_DIA = 120
+
+
+def por_dia(db: Session, dias: int = 30, hoy: str | None = None) -> dict:
+    """Aciertos por día del partido (en vivo): n y aciertos de la opción más probable, solo conteos agregados, sin partidos sueltos ni equipos. Alimenta el calendario de Estadísticas.
+    `hoy` (AAAA-MM-DD) permite repetir el pasado en pruebas; la ventana se acota a 1..120 días."""
+    from datetime import date, timedelta
+
+    dias = max(1, min(int(dias), MAX_DIAS_POR_DIA))
+    fin = date.fromisoformat(hoy) if hoy else date.today()
+    desde = (fin - timedelta(days=dias - 1)).isoformat()
+    cuenta: dict[str, list[int]] = {}
+    for f in db.query(PronosticoExperimental).filter(PronosticoExperimental.variante == inf.VARIANTE_PRINCIPAL, PronosticoExperimental.fecha_partido >= desde,
+                                                     PronosticoExperimental.fecha_partido <= fin.isoformat()).all():
+        if f.goles_local_real is None or f.goles_visitante_real is None or None in (f.prob_local, f.prob_empate, f.prob_visitante):
+            continue
+        y = "H" if f.goles_local_real > f.goles_visitante_real else "A" if f.goles_visitante_real > f.goles_local_real else "D"
+        p = (f.prob_local, f.prob_empate, f.prob_visitante)
+        fila = cuenta.setdefault(f.fecha_partido, [0, 0])
+        fila[0] += 1
+        fila[1] += 1 if CLASES[max(range(3), key=lambda i: p[i])] == y else 0
+    lista = [{"fecha": d, "n": n, "aciertos": a} for d, (n, a) in sorted(cuenta.items())]
+    base = {"origen": ORIGEN_EN_VIVO, "ventana_dias": dias, "desde": desde, "hasta": fin.isoformat(), "dias": lista}
+    if not lista:
+        return {**base, "disponible": False, "motivo": "Todavía no hay pronósticos guardados antes del partido que ya tengan resultado en esta ventana"}
+    return {**base, "disponible": True, "lectura": "Cada día muestra los aciertos de la opción más probable sobre los pronósticos verificados de ese día; con pocos partidos un día no es una tendencia."}
 
 
 def calibracion(db: Session) -> dict:

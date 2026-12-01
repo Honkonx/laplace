@@ -115,6 +115,53 @@ def test_el_control_respeta_los_puertos_por_variable_de_entorno(monkeypatch):
     assert modulo.SERVICIOS["backend"]["puerto"] == 9555 and modulo.SERVICIOS["agente"]["puerto"] == 9556
 
 
+def _arrancar_con_popen_falso(tmp_path, monkeypatch, puerto_backend: str | None, url_previa: str | None = None) -> dict[str, dict]:
+    """Corre `iniciar` con Popen simulado y devuelve el entorno que recibió cada servicio."""
+    for variable in ("LAPLACE_PUERTO_BACKEND", "SPORTS_BACKEND_URL"):
+        monkeypatch.delenv(variable, raising=False)
+    if puerto_backend:
+        monkeypatch.setenv("LAPLACE_PUERTO_BACKEND", puerto_backend)
+    if url_previa:
+        monkeypatch.setenv("SPORTS_BACKEND_URL", url_previa)
+    monkeypatch.setenv("LAPLACE_MOTOR_SIM", "python")
+    modulo = _cargar("install/comun/laplace.py", "laplace_entorno_prueba")
+    (tmp_path / ".env").write_text("CORS_ORIGINS=http://a.test\n", encoding="utf-8")
+    for nombre, valor in (("RAIZ", tmp_path), ("PIDS", tmp_path / "pids"), ("LOGS", tmp_path / "logs")):
+        monkeypatch.setattr(modulo, nombre, valor)
+    lanzados: dict[str, dict] = {}
+
+    class _Proceso:
+        pid, returncode = 4242, None
+
+        def poll(self):
+            return None
+
+    def _popen(orden, **opciones):
+        lanzados[orden[orden.index("uvicorn") + 1].split(".")[-1].split(":")[0]] = opciones["env"]
+        puertos.add(int(orden[orden.index("--port") + 1]))
+        return _Proceso()
+
+    puertos: set[int] = set()
+    monkeypatch.setattr(modulo.subprocess, "Popen", _popen)
+    monkeypatch.setattr(modulo, "_leer_pid", lambda nombre: None)
+    monkeypatch.setattr(modulo, "_responde", lambda puerto, ruta="/health": puerto in puertos)
+    modulo.iniciar(lan=False, con_agente=True)
+    return lanzados
+
+
+def test_el_agente_apunta_al_backend_del_puerto_elegido(tmp_path, monkeypatch):
+    """Una segunda copia con otro puerto: el agente y su coordinador deben sondear ese puerto, no el 9001 (día de prueba 2026-11-23, WSL)."""
+    entornos = _arrancar_con_popen_falso(tmp_path, monkeypatch, "9011")
+    assert entornos["agent_main"]["SPORTS_BACKEND_URL"] == "http://127.0.0.1:9011"
+
+
+def test_con_el_puerto_por_defecto_o_una_url_explicita_no_se_toca_la_url_del_backend(tmp_path, monkeypatch):
+    por_defecto = _arrancar_con_popen_falso(tmp_path, monkeypatch, None)
+    assert "SPORTS_BACKEND_URL" not in por_defecto["agent_main"]
+    explicita = _arrancar_con_popen_falso(tmp_path, monkeypatch, "9011", url_previa="http://otro.test:7000")
+    assert explicita["agent_main"]["SPORTS_BACKEND_URL"] == "http://otro.test:7000"
+
+
 def test_el_control_agrega_los_origenes_cors_sin_quitar_los_existentes(tmp_path, monkeypatch):
     modulo = _cargar("install/comun/laplace.py", "laplace_cors_prueba")
     (tmp_path / ".env").write_text("CORS_ORIGINS=http://a.test,http://b.test\n", encoding="utf-8")

@@ -3,7 +3,7 @@
 
 pytest==8.3.4
 pytest-cov==6.0.0
-pytest-xdist==3.8.0  # reparte la suite en procesos: `pytest backend/tests -n 6` (~15 min en 8 núcleos; en serie, más de 90)
+pytest-xdist==3.8.0  # reparte la suite en procesos: `pytest backend/tests -n 6` (en serie, más de 90 min); todo junto: `python backend/scripts/correr_suite.py` (~10 min en 8 hilos)
 jsonschema>=4.20,<5  # MD-18: la prueba del contrato valida las respuestas del modelo contra su esquema JSON
 ruff==0.8.4
 hypothesis==6.170.15  # pruebas de propiedades y fuzzing (el plan de pruebas «como usuario» (repositorio de trabajo))

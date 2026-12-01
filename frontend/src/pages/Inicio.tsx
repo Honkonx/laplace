@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { ligasSimulables, obtenerAutomatico, obtenerCatalogoPartidos, obtenerTransparencia, type Automatico, type LigaSimulable, type Transparencia, type WebFixture } from "@/lib/api";
 import { TarjetaPartido } from "@/components/TarjetaPartido";
+import { TiraDias } from "@/components/TiraDias";
+import { diasDeLaTira } from "@/lib/dias";
+import { useConteoPorDia } from "@/lib/usePortada";
 
 const hoyYmd = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`; };
 const pct = (x: number) => `${(x * 100).toFixed(1).replace(".", ",")} %`;
@@ -24,6 +27,9 @@ export function Inicio() {
   const [ligas, setLigas] = useState<LigaSimulable[]>([]);
   const [tr, setTr] = useState<Transparencia | null | undefined>(undefined);   // undefined = cargando; null = no se pudo leer
   const [auto, setAuto] = useState<Automatico | null>(null);
+  const navegar = useNavigate();
+  const dias = useMemo(() => diasDeLaTira(10), []);
+  const conteoDias = useConteoPorDia(dias[0]?.iso ?? "", dias.length);
 
   useEffect(() => {
     obtenerCatalogoPartidos({ date: hoyYmd(), scope: "priority" }).then((r) => setPartidos(r.fixtures)).catch(() => setPartidos([]));
@@ -78,6 +84,11 @@ export function Inicio() {
         ) : (
           <Indicador titulo="Evaluados" valor={tr === undefined ? "…" : String(tr?.n ?? 0)} nota="pronósticos con resultado real" a="/estado" />
         )}
+      </section>
+
+      <section className="space-y-3" aria-label="Próximos días">
+        <h2 className="text-lg">Próximos 10 días</h2>
+        <TiraDias dias={dias} activo="" conteo={conteoDias} onElegir={(iso) => navegar(`/partidos?fecha=${iso}`)} />
       </section>
 
       <section className="space-y-3">

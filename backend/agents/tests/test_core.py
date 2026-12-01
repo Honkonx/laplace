@@ -365,3 +365,61 @@ def test_ejecutar_ciclo_incluye_partido_resuelto_con_votos_en_la_comparacion(db_
     assert comparacion["total_partidos_con_voto_y_resultado"] == 1
     assert comparacion["motor_winrate_pct"] == 100.0
     assert comparacion["usuarios_winrate_pct"] == 100.0
+
+
+def _fixtures_dos_ligas(monkeypatch):
+    """Premier League (601) y Liga Profesional (602) el mismo día."""
+    async def _fixtures_cascada(db, client, fecha):
+        return [
+            {"Snm": "Premier League", "Events": [{"Eid": "601", "Eps": "NS", "T1": [{"Nm": "Arsenal"}], "T2": [{"Nm": "Chelsea"}]}]},
+            {"Snm": "Liga Profesional", "Events": [{"Eid": "602", "Eps": "NS", "T1": [{"Nm": "Racing"}], "T2": [{"Nm": "Independiente"}]}]},
+        ], "test"
+
+    monkeypatch.setattr(analisis_completo.gateway, "obtener_fixtures_cascada", _fixtures_cascada)
+
+
+def _ajustar_bot(monkeypatch, ajuste):
+    from backend.api.core import cuotas
+
+    monkeypatch.setattr(cuotas, "_leer_ajustes", lambda: {"bot_partidos_dia": ajuste} if ajuste else {})
+
+
+def test_el_tope_diario_de_partidos_del_bot_se_respeta_y_cuenta_lo_ya_analizado(db_session, mocks_2_partidos, monkeypatch):
+    """AUT-6: con el tope en 1 el bot analiza uno; una segunda corrida el mismo día ya no encuentra cupo."""
+    _ajustar_bot(monkeypatch, {"modo": "limite", "valor": 1})
+
+    async def _go():
+        async with httpx.AsyncClient() as client:
+            return await laplace_agents_core.ejecutar_ciclo_autoevaluacion(db_session, client, fecha="2026-06-01")
+
+    assert _run(_go())["analizados"] == 1
+    assert _run(_go())["analizados"] == 0
+    assert db_session.query(AnalisisComparativo).filter(AnalisisComparativo.partido_id.in_(["501", "502"])).count() == 1
+
+
+def test_sin_limite_el_bot_analiza_todo_lo_que_hay(db_session, mocks_2_partidos, monkeypatch):
+    _ajustar_bot(monkeypatch, {"modo": "sin_limite"})
+
+    async def _go():
+        async with httpx.AsyncClient() as client:
+            return await laplace_agents_core.ejecutar_ciclo_autoevaluacion(db_session, client, fecha="2026-06-01")
+
+    assert _run(_go())["analizados"] == 2
+
+
+def test_con_cupo_chico_el_bot_analiza_primero_la_liga_mejor_evaluada(db_session, mocks_2_partidos, monkeypatch):
+    """AUT-6 y AUT-5: con cupo para uno, se analiza el de la liga con mejor evidencia (Liga Profesional) y no el primero de la lista (Premier League)."""
+    from backend.api.services import prioridad_evidencia
+
+    _fixtures_dos_ligas(monkeypatch)
+    _ajustar_bot(monkeypatch, {"modo": "limite", "valor": 1})
+    monkeypatch.setattr(prioridad_evidencia, "ranking", lambda _db: {
+        "ligaprofesional": {"grupo": 0, "puntaje": 0.2, "n": 200, "origen": "en vivo", "log_loss": 0.9},
+        "premierleague": {"grupo": 2, "puntaje": -0.1, "n": 200, "origen": "en vivo", "log_loss": 1.2}})
+
+    async def _go():
+        async with httpx.AsyncClient() as client:
+            return await laplace_agents_core.ejecutar_ciclo_autoevaluacion(db_session, client, fecha="2026-06-01")
+
+    assert _run(_go())["analizados"] == 1
+    assert [f.partido_id for f in db_session.query(AnalisisComparativo).filter(AnalisisComparativo.partido_id.in_(["601", "602"]))] == ["602"]

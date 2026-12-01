@@ -37,15 +37,16 @@ export function Historial() {
   return (
     <section className="space-y-4">
       <div>
-        <h1 className="text-2xl">Historial de pronósticos</h1>
+        <h1 className="text-2xl md:text-3xl">Historial de pronósticos</h1>
         <p className="mt-1 text-sm text-text-muted">Los pronósticos que pediste, guardados solo en tu cuenta.</p>
       </div>
       {precision && precision.picks_consultados > 0 && (
-        <div className="panel p-3 text-sm" aria-label="Tu acierto">
-          <p><span className="text-text-muted">Tu acierto: </span>
-            {precision.acierto_pct == null ? "sin partidos terminados todavía" : <strong className="num">{precision.aciertos} de {precision.verificados} ({precision.acierto_pct}%)</strong>}
+        <div className="panel p-4 text-sm" aria-label="Tu acierto">
+          <p className="text-xs text-text-muted">Tu acierto</p>
+          <p className="mt-1">
+            {precision.acierto_pct == null ? "sin partidos terminados todavía" : <strong className="num text-2xl">{precision.aciertos} de {precision.verificados} ({precision.acierto_pct}%)</strong>}
           </p>
-          <p className="mt-1 text-xs text-text-dim">{precision.nota} Pendientes: {precision.pendientes}.</p>
+          <p className="mt-2 text-xs text-text-dim">{precision.nota} Pendientes: {precision.pendientes}.</p>
         </div>
       )}
       {error && <p role="alert" className="rounded-lg border border-conf-baja/50 p-3 text-sm text-conf-baja">{error}</p>}
@@ -53,12 +54,12 @@ export function Historial() {
       {items?.length === 0 && (
         <div className="panel border-dashed p-6 text-sm text-text-muted">
           <p className="font-medium text-text">Aún no pediste ningún pronóstico.</p>
-          <p className="mt-1">Abre <Link to="/" className="text-accent underline underline-offset-2">Partidos</Link> y elige «Ver pronóstico» en uno.</p>
+          <p className="mt-1">Abre <Link to="/partidos" className="text-accent underline underline-offset-2">Partidos</Link> y elige «Ver pronóstico» en uno.</p>
         </div>
       )}
       <ul className="grid gap-2 md:grid-cols-2">
         {items?.map((i) => (
-          <li key={i.id} className="panel p-4 text-sm">
+          <li key={i.id} className="panel tarjeta p-4 text-sm">
             <p className="text-xs text-text-muted">{fechaLarga(i.date)} · {i.league}</p>
             <p className="mt-1 font-medium">
               <Link to={`/partido/${encodeURIComponent(i.match_id)}`} className="hover:underline">{i.home} <span className="text-text-dim">vs</span> {i.away}</Link>

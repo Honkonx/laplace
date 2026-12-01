@@ -32,11 +32,11 @@ export interface WebFixture {
   pronosticable?: boolean;
   id: string; date: string; kickoff: string | null; status: string;
   score: { home: number | null; away: number | null };
-  league: { id: string; name: string; logo: string | null };
+  league: { id: string; name: string; logo: string | null; country?: string | null };
   home: { name: string; logo: string | null };
   away: { name: string; logo: string | null };
 }
-export interface WebLeague { id: string; name: string; logo: string | null; count: number; priority: boolean; }
+export interface WebLeague { id: string; name: string; logo: string | null; count: number; priority: boolean; country?: string | null; /** Pronósticos verificados que respaldan al modelo en la liga (histórico + en vivo); null = sin muestra. */ muestra?: { n: number; historico: number; en_vivo: number } | null; }
 export async function obtenerCatalogoPartidos(params: { date: string; scope: "priority" | "all"; league?: string; q?: string }) {
   const query = new URLSearchParams({ date: params.date, scope: params.scope });
   if (params.league) query.set("league", params.league);

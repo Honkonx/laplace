@@ -1,50 +1,43 @@
 import type { WebFixture } from "@/lib/api";
 
-export type Vista = "con" | "todos";
+export type ModoPronostico = "con" | "todos";
 
-export interface Conteo { con: number; todos: number }
-export interface GrupoLiga { id: string; nombre: string; partidos: WebFixture[]; con: number }
+const CLAVE_MODO = "laplace_web_modo_pronostico";
 
-const CLAVE_VISTA = "laplace.vistaPartidos";
+export interface Conteo { con: number; total: number; }
 
-export function contar(partidos: WebFixture[]): Conteo {
-  return { con: partidos.filter((p) => p.pronosticable).length, todos: partidos.length };
+export function contarPronosticables(fixtures: ReadonlyArray<Pick<WebFixture, "pronosticable">>): Conteo {
+  return { con: fixtures.filter((f) => f.pronosticable === true).length, total: fixtures.length };
 }
 
-export function vistaPorDefecto(conteo: Conteo, guardada: Vista | null): Vista {
-  if (conteo.con === 0) return "todos";
-  return guardada ?? "con";
+/** Sin elección guardada del usuario: «con» solo si hay algo que mostrar. */
+export function modoPorDefecto(conteo: Conteo, elegido: ModoPronostico | null): ModoPronostico {
+  return elegido ?? (conteo.con > 0 ? "con" : "todos");
 }
 
-export function filtrarPorVista(partidos: WebFixture[], vista: Vista): WebFixture[] {
-  return vista === "con" ? partidos.filter((p) => p.pronosticable) : partidos;
+export function filtrarPorModo<T extends Pick<WebFixture, "pronosticable">>(fixtures: readonly T[], modo: ModoPronostico): T[] {
+  return modo === "con" ? fixtures.filter((f) => f.pronosticable === true) : [...fixtures];
 }
 
-export function agruparPorLiga(partidos: WebFixture[]): GrupoLiga[] {
-  const grupos = new Map<string, GrupoLiga>();
-  for (const partido of partidos) {
-    const clave = `${partido.league.id}-${partido.league.name}`;
-    const grupo = grupos.get(clave) ?? { id: clave, nombre: partido.league.name, partidos: [], con: 0 };
-    grupo.partidos.push(partido);
-    if (partido.pronosticable) grupo.con += 1;
-    grupos.set(clave, grupo);
-  }
-  return [...grupos.values()].sort((a, b) => b.con - a.con);
+/** Los pronosticables primero; el orden relativo del resto se conserva. */
+export function pronosticablesPrimero<T extends Pick<WebFixture, "pronosticable">>(fixtures: readonly T[]): T[] {
+  return [...fixtures].sort((a, b) => Number(b.pronosticable === true) - Number(a.pronosticable === true));
 }
 
-export function leerVistaGuardada(): Vista | null {
+// El storage puede no existir (modo privado, política del navegador): la pantalla funciona igual.
+export function leerModoGuardado(): ModoPronostico | null {
   try {
-    const valor = window.localStorage.getItem(CLAVE_VISTA);
+    const valor = window.localStorage.getItem(CLAVE_MODO);
     return valor === "con" || valor === "todos" ? valor : null;
   } catch {
     return null;
   }
 }
 
-export function guardarVista(vista: Vista): void {
+export function guardarModo(modo: ModoPronostico): void {
   try {
-    window.localStorage.setItem(CLAVE_VISTA, vista);
+    window.localStorage.setItem(CLAVE_MODO, modo);
   } catch {
-    // Sin storage (modo privado): la elección vale solo para esta sesión.
+    /* sin storage: la elección solo dura la sesión */
   }
 }

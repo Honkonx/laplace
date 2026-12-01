@@ -29,8 +29,8 @@ ETAPAS = (
     ("descubrir", "Ver ligas y partidos", ("colector_resultados", "wfd_top_picks", "fuentes_deportivas_health")),
     ("pronosticar", "Pronosticar y guardar", ("modelo_laplace_sombra", "refresco_cuotas", "laplace_agents_autoeval")),
     ("verificar", "Verificar y comparar con el resultado", ("verificar_partidos", "wfe_resultados")),
-    ("orquestar", "El agente orquesta y vigila", ("ciclo_agente",)),
-    ("aprender", "Aprender y reportar", ("modelo_laplace_reentreno", "reajuste_modelos", "informe_semanal")),
+    ("orquestar", "El agente orquesta: bot, IA y referencias, y vigila", ("ciclo_agente",)),
+    ("aprender", "Aprender y reportar", ("modelo_laplace_reentreno", "reajuste_modelos", "informe_semanal", "informe_diario")),
 )
 POR_DEFECTO = {"activo": True, "cambiado_en": None, "cambiado_por": None, "motivo": None}
 

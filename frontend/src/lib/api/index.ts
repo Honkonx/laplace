@@ -9,3 +9,4 @@ export * from "./ops";
 export * from "./transparencia";
 export * from "./ligas";
 export * from "./lecturas";
+export * from "./calendario";

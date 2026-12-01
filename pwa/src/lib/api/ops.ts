@@ -1,26 +1,81 @@
-import { descargarArchivo, request } from "./cliente";
+// Cliente de solo lectura del coordinador operativo (GET /api/v1/ops/*, JWT de administrador).
+import { request } from "./cliente";
 
-// ---- Historial y estado (mismas llamadas que frontend/) ----
+export interface TrabajoOps { nombre: string; estado: string; atrasado: boolean; edad_minutos: number | null; ultimo_exitoso_en: string | null }
+export interface CuotaOps { restante: number | null; limite: number | null; pct_restante: number | null; agotada: boolean; visto_en: string | null }
+export interface FuenteOps { fuente: string; configurada: boolean; saludable: boolean | null; detalle: string | null; verificado_en: string | null; cuota_restante: number | null }
 
-export interface PrecisionUsuario { picks_consultados: number; sin_pronostico: number; verificados: number; aciertos: number; pendientes: number; acierto_pct: number | null; por_confianza: Record<string, { verificados: number; aciertos: number }>; muestra_minima: number; concluyente: boolean; nota: string; }
-
-export async function obtenerPrecisionUsuario() { return request<PrecisionUsuario>("/api/v1/web/history/accuracy"); }
-
-export async function obtenerHistorialWeb() { return request<{ total: number; items: Array<{ id: number; match_id: string; date: string; league: string | null; home: string | null; away: string | null; pick: string | null; confidence: string | null; created_at: string }> }>("/api/v1/web/history"); }
-
-export async function obtenerTrackRecord() { return request<{ volumen_real: { total?: number; evaluados?: number }; pick_final: { winrate?: number | null; muestra?: number }; brier_score: { valor?: number | null; muestra?: number }; rps: { rps_promedio: number | null; muestra: number; confiable: boolean; nota: string }; advertencia_general?: string }>("/api/v1/track-record"); }
-
-export interface FuenteDeportiva { id: string; configured: boolean; role: string; healthy: boolean | null; status_http: number | null; latency_ms: number | null; quota_remaining: string | null; detail: string | null; last_verified: string | null; }
-
-export async function obtenerFuentesDeportivas() {
-  return request<{ sources: FuenteDeportiva[]; note: string }>("/api/v1/admin/sports/fuentes");
+export interface SenalesOps {
+  generado_en: string;
+  latido: { en: string | null; edad_s: number | null };
+  esquema: { actual: string | null; cabeza: string | null; al_dia: boolean };
+  scheduler: { corriendo: boolean; trabajos: TrabajoOps[] };
+  verificacion: { por_estado: Record<string, number>; atrasadas: number; total: number };
+  cuotas: Record<string, CuotaOps>;
+  fuentes: FuenteOps[];
+  breakers: Record<string, string>;
+  ia: { fuera: Record<string, number> };
+  modelo: {
+    deriva: { alarma: boolean; psi: number | Record<string, number> | null } | null;
+    cadena: { ok: boolean; detalle: string | null } | null;
+    revisado_en: string | null;
+  };
+  recursos: { disco_libre_gb: number | null; base_mb: number | null };
 }
 
-export interface JobScheduler { ultimo_exitoso_en: string | null; ultima_corrida_en: string | null; ultima_corrida_ok: boolean | null; estado: string; atrasado: boolean; edad_minutos: number | null; ventana_minutos: number; }
-
-export async function obtenerEstadoScheduler() {
-  return request<{ scheduler_corriendo: boolean; saludable: boolean; jobs: Record<string, JobScheduler> }>("/api/v1/scheduler/status");
+export interface EventoOps {
+  id: number;
+  clave: string;
+  nivel: "critico" | "aviso" | "info";
+  estado: string;
+  titulo: string;
+  detalle: string | null;
+  veces: number;
+  primera_vez: string | null;
+  ultima_vez: string | null;
+  resuelto_en: string | null;
+  accion: string | null;
+  pendiente: boolean;
+  decision: string | null;
 }
 
-/** PEND-7: los últimos pronósticos ya verificados en CSV (con sesión; hasta 1.000 partidos). */
-export const descargarPronosticosCsv = () => descargarArchivo("/api/v1/track-record/pronosticos.csv", "laplace_pronosticos_verificados.csv");
+export interface EventosOps { abiertos: EventoOps[]; resueltos: EventoOps[] }
+
+export const obtenerSenalesOps = () => request<SenalesOps>("/api/v1/ops/senales");
+export const obtenerEventosOps = () => request<EventosOps>("/api/v1/ops/eventos");
+
+export interface EtapaAutomatica { codigo: string; titulo: string; atrasada: boolean; trabajos: Array<{ nombre: string; estado: string; atrasado: boolean; edad_minutos: number | null }> }
+export interface CicloAgente { en: string; estado: "ok" | "parcial" | "fallo"; problemas: string[]; etapas?: Record<string, Record<string, unknown>> }
+export interface Automatico {
+  activo: boolean; cambiado_en: string | null; cambiado_por: string | null; motivo: string | null;
+  etapas: EtapaAutomatica[]; guardado: { pronosticos_24h: number; verificados_24h: number; en_cola: number }; exentos: string[]; ciclo?: CicloAgente | null;
+}
+export const obtenerAutomatico = () => request<Automatico>("/api/v1/ops/automatico");
+export const fijarAutomatico = (activo: boolean, motivo?: string) => request<Automatico>("/api/v1/ops/automatico", { method: "POST", body: JSON.stringify({ activo, motivo: motivo ?? null }) });
+
+/** El backend entrega el PSI como un número o como un diccionario por variable (vacío si no hay muestra): se muestra el mayor, nunca «[object Object]». */
+export function textoPsi(psi: unknown): string {
+  if (typeof psi === "number") return psi.toFixed(2);
+  if (psi && typeof psi === "object") {
+    const valores = Object.values(psi as Record<string, unknown>).filter((x): x is number => typeof x === "number");
+    return valores.length ? `máx. ${Math.max(...valores).toFixed(2)}` : "sin lectura";
+  }
+  return "—";
+}
+
+export interface TopeCuota {
+  clave: string; fuente: string; nombre: string; unidad: string; periodo: string; defecto: number; vigente: number | null; modo: "defecto" | "limite" | "sin_limite";
+  cambiado_por: string | null; cambiado_en: string | null; hoy: { gastado: number; restante_fuente: string | number | null } | null;
+}
+export interface Cuotas { topes: TopeCuota[]; confirmacion_sin_limite: string; ejemplos: number[] }
+export const obtenerCuotas = () => request<Cuotas>("/api/v1/ops/cuotas");
+export const fijarCuota = (clave: string, modo: "limite" | "sin_limite" | "defecto", valor?: number, confirmarSinLimite = false) =>
+  request<Cuotas>("/api/v1/ops/cuotas", { method: "POST", body: JSON.stringify({ clave, modo, valor: valor ?? null, confirmar_sin_limite: confirmarSinLimite }) });
+
+export interface FuenteInforme { nombre: string; cubiertos: number; cobertura?: number | null; cerrados: number; pendientes: number; aciertos: number; acierto: number | null; log_loss: number | null; rps: number | null }
+export interface AcuerdoInforme { a: string; b: string; en_comun: number; coinciden: number; difieren: number; acierta_a: number; acierta_b: number; ninguno: number }
+export interface InformeDiario {
+  fecha: string; partidos_del_dia?: number; partidos_con_pronostico: number; partidos_cerrados: number; partidos_pendientes: number; fuentes: Record<string, FuenteInforme>;
+  referencias: { partidos_cerrados: number; siempre_local: number; log_loss_tasa_base: number | null }; acuerdos: AcuerdoInforme[]; lectura: string;
+}
+export const obtenerInformeDiario = (fecha?: string) => request<{ informe: InformeDiario; texto: string }>(`/api/v1/ops/informe-diario${fecha ? `?fecha=${encodeURIComponent(fecha)}` : ""}`);

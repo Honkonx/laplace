@@ -83,6 +83,8 @@ def calcular() -> list[dict]:
     filas: list[dict] = []
     for servicio, app in (("backend", main.app), ("agente", agent_main.app)):
         for r in app.routes:
+            if isinstance(r, APIRoute) and r.path == "/" and getattr(r.endpoint, "__name__", "") == "_raiz_sin_web":
+                continue   # la raíz sin `frontend/dist` es una página fija que explica cómo agregar la web, no una ruta de la API: no se cuenta para que el resultado no dependa de si la web está compilada (un clon limpio no la trae)
             if isinstance(r, APIRoute):
                 for m in sorted(r.methods - {"HEAD", "OPTIONS"}):
                     filas.append({"servicio": servicio, "metodo": m, "ruta": r.path, "tipo": _tipo(r, m, servicio), "limite": _limite(r)})

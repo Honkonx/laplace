@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AciertoPorLiga } from "./AciertoPorLiga";
-import { obtenerAciertoPorLiga } from "@/lib/transparencia";
+import { obtenerAciertoPorLiga } from "@/lib/api/transparencia";
 
-vi.mock("@/lib/transparencia", () => ({ obtenerAciertoPorLiga: vi.fn() }));
+vi.mock("@/lib/api/transparencia", () => ({ obtenerAciertoPorLiga: vi.fn() }));
 const llamar = vi.mocked(obtenerAciertoPorLiga);
 const fila = { liga: "Chile", n: 8, acierto: 0.75, ic95_acierto: [0.4, 0.93] as [number, number], log_loss: 0.9, ic95_log_loss: null, confiable: false };
 

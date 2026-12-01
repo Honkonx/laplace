@@ -22,5 +22,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/setupTests.ts"],
+    // 5 s (por omisión) no alcanza para el primer render en frío si la máquina está ocupada (por ejemplo, corriendo el backend en paralelo con `backend/scripts/correr_suite.py`):
+    // el 2026-12-01 fallaron 3 pruebas web y 1 de la PWA solo por eso. El tiempo extra es un tope, no una espera: una prueba sana sigue terminando en milisegundos.
+    testTimeout: 30000,
   },
 });

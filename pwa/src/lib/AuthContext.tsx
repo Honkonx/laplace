@@ -19,20 +19,20 @@ const AuthContext = createContext<AuthState | null>(null);
 // servidor que setee una cookie httpOnly acá) — más simple, pero un XSS real podría robar el
 // token. Aceptable para este alcance; si en el futuro esto necesita más seguridad, la opción
 // real es agregar un backend-for-frontend que sí pueda setear cookies httpOnly.
-// Claves prefijadas "laplace_" (no "laplace_" a secas, mismo prefijo que pwa/src/lib/
+// Claves prefijadas "laplace_web_" (no "laplace_" a secas, mismo prefijo que pwa/src/lib/
 // AuthContext.tsx) para que esta web de escritorio y la PWA, si algún día corren en el mismo
 // dominio/subdominio, no compartan ni pisen la sesión guardada de la otra por accidente.
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [username, setUsername] = useState<string | null>(() => localStorage.getItem("laplace_username"));
-  const [plan, setPlan] = useState<string | null>(() => localStorage.getItem("laplace_plan"));
-  const [rol, setRol] = useState<string | null>(() => localStorage.getItem("laplace_rol"));
+  const [username, setUsername] = useState<string | null>(() => localStorage.getItem("laplace_web_username"));
+  const [plan, setPlan] = useState<string | null>(() => localStorage.getItem("laplace_web_plan"));
+  const [rol, setRol] = useState<string | null>(() => localStorage.getItem("laplace_web_rol"));
   const [cargando, setCargando] = useState(false);
 
   const guardarSesion = (sesion: api.SesionUsuario) => {
-    localStorage.setItem("laplace_token", sesion.token);
-    localStorage.setItem("laplace_username", sesion.username);
-    localStorage.setItem("laplace_plan", sesion.plan);
-    localStorage.setItem("laplace_rol", sesion.rol);
+    localStorage.setItem("laplace_web_token", sesion.token);
+    localStorage.setItem("laplace_web_username", sesion.username);
+    localStorage.setItem("laplace_web_plan", sesion.plan);
+    localStorage.setItem("laplace_web_rol", sesion.rol);
     setUsername(sesion.username);
     setPlan(sesion.plan);
     setRol(sesion.rol);
@@ -60,10 +60,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCargando(true);
     try {
       const res = await api.activarCodigoWeb(codigo);
-      if (res.token) localStorage.setItem("laplace_token", res.token);
-      localStorage.setItem("laplace_plan", res.plan);
+      if (res.token) localStorage.setItem("laplace_web_token", res.token);
+      localStorage.setItem("laplace_web_plan", res.plan);
       if (res.rol) {
-        localStorage.setItem("laplace_rol", res.rol);
+        localStorage.setItem("laplace_web_rol", res.rol);
         setRol(res.rol);
       }
       setPlan(res.plan);
@@ -80,10 +80,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // si el logout contra el backend falla (token ya vencido, red caída) igual limpiamos
       // la sesión local — el usuario espera quedar desconectado en su navegador.
     }
-    localStorage.removeItem("laplace_token");
-    localStorage.removeItem("laplace_username");
-    localStorage.removeItem("laplace_plan");
-    localStorage.removeItem("laplace_rol");
+    localStorage.removeItem("laplace_web_token");
+    localStorage.removeItem("laplace_web_username");
+    localStorage.removeItem("laplace_web_plan");
+    localStorage.removeItem("laplace_web_rol");
     setUsername(null);
     setPlan(null);
     setRol(null);

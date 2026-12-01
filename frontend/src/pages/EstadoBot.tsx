@@ -3,6 +3,7 @@ import { obtenerEstadoScheduler, obtenerFuentesDeportivas, obtenerTrackRecord, t
 import { describirError } from "@/lib/errores";
 import { useAuth } from "@/lib/AuthContext";
 import { AciertoPorLiga } from "@/components/AciertoPorLiga";
+import { CalendarioAciertos } from "@/components/CalendarioAciertos";
 import { CalibracionModelo } from "@/components/CalibracionModelo";
 import { DescargarCsv } from "@/components/DescargarCsv";
 import { Transparencia } from "@/components/Transparencia";
@@ -119,6 +120,10 @@ export function EstadoBot() {
       </header>
       <Transparencia />
       <DescargarCsv />
+      <section aria-labelledby="h-cal" className="space-y-3">
+        <h2 id="h-cal" className="text-lg">Aciertos por día</h2>
+        <CalendarioAciertos />
+      </section>
       <AciertoPorLiga />
       <CalibracionModelo />
       <section aria-labelledby="h-historial" className="space-y-3">

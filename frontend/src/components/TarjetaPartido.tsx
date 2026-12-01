@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Bandera } from "@/components/Bandera";
 import { Escudo } from "@/components/Escudo";
 import { formatearInicio } from "@/lib/hora";
 import type { WebFixture } from "@/lib/api";
@@ -8,7 +9,7 @@ export function TarjetaPartido({ f }: { f: WebFixture }) {
   return (
     <Link to={`/partido/${encodeURIComponent(f.id)}`} className="panel tarjeta flex flex-col gap-3 p-4 no-underline">
       <div className="flex items-center justify-between gap-2 text-xs text-text-muted">
-        <span className="flex min-w-0 items-center gap-2"><Escudo src={f.league.logo} nombre={f.league.name} tamano="h-5 w-5" /><span className="truncate">{f.league.name}</span></span>
+        <span className="flex min-w-0 items-center gap-2"><Bandera pais={f.league.country} /><Escudo src={f.league.logo} nombre={f.league.name} tamano="h-5 w-5" /><span className="truncate">{f.league.name}</span></span>
         <span className="num whitespace-nowrap font-semibold">{formatearInicio(f.kickoff, "—")}</span>
       </div>
       <div className="space-y-1.5 text-sm font-semibold">

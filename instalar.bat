@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-rem Instalador de Laplace para Windows. Opciones: instalar.bat -SinAsistente ^| -Reconfigurar ^| -ConNode ^| -ConML ^| -Rehacer
+rem Instalador de Laplace para Windows. Opciones: instalar.bat -SinAsistente ^| -Reconfigurar ^| -ConWeb ^| -ConNode ^| -ConML ^| -Rehacer
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install\windows\instalar.ps1" %*
 set "CODIGO=%ERRORLEVEL%"
 rem Con doble clic la ventana se cierra sola al terminar y no deja leer nada: se espera una tecla.

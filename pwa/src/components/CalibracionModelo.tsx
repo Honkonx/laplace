@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { obtenerCalibracion, type BloqueCalibracion, type Calibracion as Datos } from "@/lib/transparencia";
+import { obtenerCalibracion, type BloqueCalibracion, type Calibracion as Datos } from "@/lib/api/transparencia";
 import { describirError } from "@/lib/errores";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)} %`;

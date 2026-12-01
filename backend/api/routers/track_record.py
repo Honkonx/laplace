@@ -14,7 +14,7 @@ queries agregadas), y es justamente el endpoint que se espera que se linkee/cons
 afuera (web, futuro canal público)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from backend.api.core.auth_deps import obtener_usuario_actual
@@ -51,6 +51,15 @@ def acierto_por_liga(request: Request, db: Session = Depends(get_db)) -> dict:
     from backend.api.services import acierto_por_liga as servicio
 
     return servicio.por_liga(db)
+
+
+@router.get("/track-record/por-dia")
+@limitar("30/minute")
+def acierto_por_dia(request: Request, dias: int = Query(30, ge=1, le=120), db: Session = Depends(get_db)) -> dict:
+    """Aciertos por día de los últimos `dias` (en vivo): solo conteos agregados, nunca partidos sueltos. Público y de solo lectura."""
+    from backend.api.services import acierto_por_liga as servicio
+
+    return servicio.por_dia(db, dias=dias)
 
 
 @router.get("/track-record/calibracion")

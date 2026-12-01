@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { Sistema } from "@/pages/Sistema";
 
-const api = vi.hoisted(() => ({ obtenerSenalesOps: vi.fn(), obtenerEventosOps: vi.fn(), obtenerAutomatico: vi.fn(() => Promise.resolve({ activo: true, cambiado_en: null, cambiado_por: null, motivo: null, exentos: [], etapas: [], guardado: { pronosticos_24h: 0, verificados_24h: 0, en_cola: 0 } })), fijarAutomatico: vi.fn() }));
+const api = vi.hoisted(() => ({ obtenerSenalesOps: vi.fn(), obtenerEventosOps: vi.fn(), obtenerCuotas: vi.fn(() => Promise.resolve({ topes: [], confirmacion_sin_limite: "", ejemplos: [] })), fijarCuota: vi.fn(), obtenerInformeDiario: vi.fn(() => Promise.resolve({ informe: { fecha: "2026-11-25", partidos_con_pronostico: 0, partidos_cerrados: 0, partidos_pendientes: 0, fuentes: {}, referencias: { partidos_cerrados: 0, siempre_local: 0, log_loss_tasa_base: null }, acuerdos: [], lectura: "" }, texto: "" })), obtenerAutomatico: vi.fn(() => Promise.resolve({ activo: true, cambiado_en: null, cambiado_por: null, motivo: null, exentos: [], etapas: [], guardado: { pronosticos_24h: 0, verificados_24h: 0, en_cola: 0 } })), fijarAutomatico: vi.fn() }));
 vi.mock("@/lib/ops", () => api);
 
 const SENALES = {

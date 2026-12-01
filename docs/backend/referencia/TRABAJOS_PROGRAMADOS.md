@@ -19,6 +19,8 @@ El planificador (APScheduler) corre dentro del backend, en la zona horaria de Ch
 | `wfe_resultados_7am` | hour=7, minute=0 | `_job_resultados` | — |
 | `verificar_partidos` | minute=*/10 | `_job_verificar_partidos` | — |
 | `informe_semanal` | day_of_week=sun, hour=21, minute=30 | `_job_informe_semanal` | — |
+| `informe_diario` | hour=21, minute=30 | `_job_informe_diario` | — |
+| `informe_diario_ayer` | hour=9, minute=30 | `_job_informe_diario` | — |
 | `ciclo_agente` | minute=*/30 | `_job_ciclo_agente` | — |
 | `ops_latido` | minute=* | `_job_latido` | — |
 | `ops_revision_modelo` | minute=5 | `_job_revision_modelo` | — |

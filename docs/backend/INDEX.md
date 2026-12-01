@@ -8,6 +8,7 @@
 | [`HOJA_DE_DATOS_MODELO.md`](HOJA_DE_DATOS_MODELO.md) | Con qué datos se entrena y se mide el modelo: composición, fuentes, licencias, sesgos y lo no verificado |
 | [`esquemas/`](esquemas/ml_predict_salida.schema.json) | Esquemas JSON versionados del contrato `ml-1` de `POST /api/v1/ml/predict` (entrada generada del código, salida fijada por prueba) |
 | [`SUPERFICIE_PUBLICA.md`](SUPERFICIE_PUBLICA.md) | Cada ruta que se puede llamar sin sesión y por qué; la vigila una prueba |
+| [`CUOTAS_Y_TOPES.md`](CUOTAS_Y_TOPES.md) | Cómo se ajustan los topes de consumo de las fuentes (terminal, dashboard y API) y qué significa «sin límite» |
 | [`referencia/API.md`](referencia/API.md) | Todas las rutas de la API y quién puede llamarlas (generado del código) |
 | [`referencia/BASE_DE_DATOS.md`](referencia/BASE_DE_DATOS.md) | Tablas, columnas, claves e índices (generado de los modelos) |
 | [`referencia/SCRIPTS.md`](referencia/SCRIPTS.md) | Qué hace cada script y cada lanzador (generado de sus docstrings) |

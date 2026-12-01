@@ -5,12 +5,34 @@
 // acá (eso es solo para la app móvil compilada). Lo que sí requiere identidad usa el JWT de
 // `/api/v1/auth/login` vía el header Authorization.
 
-// Compilada (producción) la web la sirve el propio backend (backend/api/web_estatico.py): la API está en el MISMO origen y el
-// agente en el puerto 9100 del mismo equipo, así funciona igual abierta desde otra PC o el celular de la red. En desarrollo
-// (`pnpm dev`, puerto 9002) se apunta a 127.0.0.1. Las variables VITE_* siempre mandan.
+// Producción: `web.<dominio>` sirve la web/API en 9001 y `agente.<dominio>` publica el
+// proceso independiente en 9100. En localhost/LAN se conservan los puertos locales. Las
+// variables VITE_* permiten sustituir el descubrimiento si se usan otros hostnames.
 const ES_PRODUCCION = import.meta.env.PROD && typeof window !== "undefined";
-const BASE_URL = import.meta.env.VITE_KAIROS_BACKEND_URL ?? (ES_PRODUCCION ? window.location.origin : "http://127.0.0.1:9001");
-export const AGENT_URL = import.meta.env.VITE_LAPLACE_AGENT_URL ?? (ES_PRODUCCION ? `${window.location.protocol}//${window.location.hostname}:9100` : "http://127.0.0.1:9100");
+const backendOverride = import.meta.env.VITE_KAIROS_BACKEND_URL?.trim();
+const agentOverride = import.meta.env.VITE_LAPLACE_AGENT_URL?.trim();
+
+function urlBackend(): string {
+  if (backendOverride) return backendOverride;
+  if (typeof window === "undefined") return "http://127.0.0.1:9001";
+  if (ES_PRODUCCION) return window.location.origin;
+  // En Vite dev, el navegador puede abrirse desde otro dispositivo de la LAN; usar su host
+  // actual para alcanzar el backend que escucha en el mismo equipo, puerto 9001.
+  return `${window.location.protocol}//${window.location.hostname}:9001`;
+}
+
+const BASE_URL = urlBackend();
+
+function urlAgente(): string {
+  if (agentOverride) return agentOverride;
+  if (typeof window === "undefined") return "http://127.0.0.1:9100";
+  const { hostname, protocol, port } = window.location;
+  if (!ES_PRODUCCION || port) return `${protocol}//${hostname}:9100`;
+  const hostAgente = hostname.replace(/^(web|pwa)(?=\.|-)/i, "agente");
+  return `${protocol}//${hostAgente}`;
+}
+
+export const AGENT_URL = urlAgente();
 
 export class ApiError extends Error {
   constructor(

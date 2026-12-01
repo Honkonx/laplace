@@ -22,5 +22,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/setupTests.ts"],
+    // Igual que en frontend/: el tope de 5 s por omisión falla por carga de la máquina, no por un defecto (ver el comentario de allá).
+    testTimeout: 30000,
   },
 });

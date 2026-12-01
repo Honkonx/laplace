@@ -138,3 +138,32 @@ def test_fixtures_tiene_limite_de_peticiones():
     from backend.api.core.rate_limit import limiter
 
     assert [str(x.limit) for x in limiter._route_limits["backend.api.routers.web_catalog.fixtures"]] == ["60 per 1 minute"]
+
+
+def test_conteo_por_dia_cuenta_relevantes_y_total_solo_desde_la_cache(cliente, sesion):
+    sesion.add_all([_fila("c1", "Liga MX: Apertura", "A", "B"), _fila("c2", "Liga MX: Apertura", "C", "D"), _fila("c3", "Club Friendlies", "E", "F")])
+    sesion.commit()
+    r = cliente.get("/api/v1/web/fixtures/conteo", params={"desde": "20261007", "dias": 3})
+    assert r.status_code == 200
+    d = r.json()["dias"]
+    assert [x["fecha"] for x in d] == ["2026-10-07", "2026-10-08", "2026-10-09"]
+    assert d[0] == {"fecha": "2026-10-07", "total": 3, "relevantes": 2}
+    assert d[1]["total"] == 0 and d[2]["total"] == 0
+
+
+def test_conteo_por_dia_valida_los_parametros(cliente):
+    assert cliente.get("/api/v1/web/fixtures/conteo", params={"desde": "2026-10-07", "dias": 3}).status_code == 422
+    assert cliente.get("/api/v1/web/fixtures/conteo", params={"desde": "20261007", "dias": 99}).status_code == 422
+    assert cliente.get("/api/v1/web/fixtures/conteo", params={"desde": "20261340", "dias": 3}).status_code in (400, 422)
+
+
+def test_las_ligas_del_catalogo_traen_la_muestra_del_modelo(cliente, sesion, monkeypatch):
+    from backend.api.services import acierto_por_liga as apl
+
+    sesion.add_all([_fila("m1", "Liga MX: Apertura", "A", "B"), _fila("m2", "Liga Rara", "C", "D")])
+    sesion.commit()
+    monkeypatch.setattr(apl, "muestras_para", lambda db, ligas: {(nombre, pais): ({"n": 250, "historico": 240, "en_vivo": 10} if nombre == "Liga MX: Apertura" else None) for nombre, pais in ligas})
+    ligas = {l["name"]: l for l in cliente.get("/api/v1/web/fixtures", params={"date": "20261007", "scope": "all"}).json()["leagues"]}
+    assert ligas["Liga MX: Apertura"]["muestra"] == {"n": 250, "historico": 240, "en_vivo": 10}
+    assert ligas["Liga Rara"]["muestra"] is None
+

@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -183,6 +183,30 @@ async def _avisar_verificaciones_atrasadas(db, client, atrasadas: int) -> None:
         return
     guardar_stats_cache(db, clave, "aviso", {"atrasadas": atrasadas}, ttl_horas_override=30)
     await enviar_mensaje(client, settings.SPORTS_ADMIN_ID, f"⚠️ {atrasadas} verificaciones llevan más de 90 min vencidas: revisa las fuentes de resultados y la cuota (GET /health).")
+
+
+async def _job_informe_diario(dias_atras: int = 0) -> None:
+    """Fin de día (21:30 Chile): el informe comparativo de hoy (quién acertó más y en qué se diferencian el modelo, el bot y las referencias), guardado y enviado al administrador; a las 09:30 del día
+    siguiente se recalcula el de ayer con los partidos nocturnos que ya cerraron (AUT-14)."""
+    from backend.api.db import scheduler_repo
+    from backend.api.db.cache import guardar_stats_cache
+    from backend.api.routers.scheduler import JOB_INFORME_DIARIO
+    from backend.api.services import informe_diario
+    from backend.api.services.telegram_client import enviar_mensaje
+
+    fecha = (datetime.now(TZ_CHILE) - timedelta(days=dias_atras)).strftime("%Y-%m-%d")
+    async with httpx.AsyncClient() as client:
+        with SessionLocal() as db:
+            try:
+                informe = informe_diario.generar(db, fecha)
+                guardar_stats_cache(db, f"informe_diario:{fecha}", "informe_diario", informe, ttl_horas_override=24 * 365)
+                if settings.SPORTS_ADMIN_ID and informe["partidos_con_pronostico"]:
+                    await enviar_mensaje(client, settings.SPORTS_ADMIN_ID, informe_diario.texto(informe))
+                scheduler_repo.registrar_run(db, JOB_INFORME_DIARIO, ok=True, detalle=f"{fecha}: {informe['partidos_cerrados']} cerrados de {informe['partidos_con_pronostico']}")
+            except Exception:
+                log.exception("Fallo _job_informe_diario")
+                scheduler_repo.registrar_run(db, JOB_INFORME_DIARIO, ok=False)
+                raise
 
 
 async def _job_informe_semanal() -> None:

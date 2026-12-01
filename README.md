@@ -64,14 +64,47 @@ Detalle: [cómo funciona de punta a punta](docs/arquitectura/COMO_FUNCIONA.md) y
 
 ## Empezar rápido ⚡
 
+Laplace vive en **una carpeta llamada `laplace`** dentro de tu carpeta personal: `C:\Users\<tu usuario>\laplace` en Windows, `~/laplace` en Linux, macOS y WSL, y `$HOME/Laplace` en Termux. Ahí quedan también tu `.env`, tu base de datos y el entorno de Python, así que no la borres. Evita Documentos u otras carpetas que se sincronizan con OneDrive, y en WSL clónala **en el disco de Linux** (`~/laplace`), no en `/mnt/c`: es unas 40 veces más lento al crear archivos.
+
+Un comando clona el repositorio y ejecuta el instalador (Python propio, dependencias, `.env` y base de datos; unos 20 segundos más tu conexión):
+
+**Windows (PowerShell)**
+```powershell
+git clone https://github.com/Honkonx/laplace.git "$HOME\laplace"; if ($?) { & "$HOME\laplace\instalar.bat" }
+```
+**Windows (cmd)**
+```bat
+git clone https://github.com/Honkonx/laplace.git "%USERPROFILE%\laplace" && "%USERPROFILE%\laplace\instalar.bat"
+```
+**Git Bash (Windows)**
+```bash
+git clone https://github.com/Honkonx/laplace.git ~/laplace && ~/laplace/instalar.bat
+```
+**Linux, macOS y WSL**
+```bash
+git clone https://github.com/Honkonx/laplace.git ~/laplace && bash ~/laplace/instalar.sh
+```
+**Termux (Android ARM64)**
+```bash
+pkg install -y git && git clone https://github.com/Honkonx/laplace.git "$HOME/Laplace" && bash "$HOME/Laplace/instalar-termux.sh"
+```
+El instalador de Termux prepara el entorno y el proyecto; con `--con-web` compila también la web y la PWA. Elige solo si quieres forzar un modo: `--modo nativo`, `--modo proot` o `--modo udocker`; en un Termux sin el repositorio glibc usa `proot` o agrega `--glibc`. Detalle: [Laplace en Termux](docs/termux/INDEX.md) · [Cloudflare en Termux](docs/termux/CLOUDFLARE_TERMUX.md).
+
+¿Windows sin git? Instálalo con `winget install --id Git.Git` o descarga el `.zip` del botón **Code** y descomprímelo en `C:\Users\<tu usuario>\laplace`.
+
+Después, **desde esa carpeta** (`cd ~/laplace`, o `cd $HOME\laplace` en PowerShell):
+
 | | Windows | Linux / macOS / WSL |
 |---|---|---|
-| 1. Instalar | `instalar.bat` | `bash instalar.sh` |
-| 2. Configurar tus APIs | `configurar.bat` | `./configurar.sh` |
-| 3. Iniciar | `iniciar.bat` | `./iniciar.sh` |
+| 2. Configurar tus APIs | `.\configurar.bat` | `./configurar.sh` |
+| 3. Iniciar | `.\iniciar.bat` | `./iniciar.sh` |
 | 4. Abrir | <http://127.0.0.1:9001/> | <http://127.0.0.1:9001/> |
 
-`iniciar` te avisa si falta algo clave y abre la web. Para apagar, ver el estado o revisar la instalación está `laplace.bat` (`detener`, `estado`, `doctor`). La receta completa —clonar, configurar tus claves, primer uso, actualizar— está en **[guia.md](guia.md)**, y lo que necesitas antes de empezar, en **[requisitos.md](requisitos.md)**.
+En **Termux**, desde `$HOME/Laplace`: `./configurar-termux.sh` y `./iniciar-termux.sh` (web en 9001; PWA en 9004 si compilaste con `--con-web`). `./termux/cloudflare.sh` controla el túnel.
+
+La instalación **no compila la web ni la PWA**: el backend, el bot de Telegram y el agente funcionan igual y `http://127.0.0.1:9001/` explica cómo agregarlas. Para tenerlas (descarga Node y compila, unos 2 minutos más): `instalar.bat -ConWeb` en Windows o `./instalar.sh --con-web` en Linux. La web (`http://127.0.0.1:9001/`) y la PWA (`http://127.0.0.1:9004/`) se abren en `localhost` sin configurar nada. Para publicarlas con tu propio dominio por Cloudflare Tunnel hay una guía aparte: [Windows](docs/deploy/CLOUDFLARE_WINDOWS.md) · [Linux](docs/deploy/CLOUDFLARE_LINUX.md).
+
+`iniciar` te avisa si falta algo clave y abre el navegador. Para apagar, ver el estado o revisar la instalación está `laplace.bat` (`detener`, `estado`, `doctor`). La receta completa —configurar tus claves, primer uso, actualizar— está en **[guia.md](guia.md)**, y lo que necesitas antes de empezar, en **[requisitos.md](requisitos.md)**.
 
 ## Qué no trae este repositorio 🧩
 
@@ -96,7 +129,7 @@ Más de cuatro mil pruebas automáticas: `pytest` para `backend/tests` y `backen
 
 ## Documentación 📚
 
-[Primeros pasos](docs/primeros-pasos.md) · [Guía paso a paso](guia.md) · [Requisitos](requisitos.md) · [Configuración del `.env`](docs/configuracion.md) · [Arquitectura](docs/arquitectura/VISION_GENERAL.md) · [Motor de pronóstico](docs/motor-de-pronostico.md) · [Telegram y agente](docs/telegram-y-agente.md) · [Web y PWA](docs/web-y-pwa.md) · [Seguridad y datos](docs/seguridad-y-datos.md) · [Glosario](docs/GLOSARIO.md) · [Sandbox](sandbox/README.md)
+[Primeros pasos](docs/primeros-pasos.md) · [Guía paso a paso](guia.md) · [Requisitos](requisitos.md) · [Configuración del `.env`](docs/configuracion.md) · [Arquitectura](docs/arquitectura/VISION_GENERAL.md) · [Motor de pronóstico](docs/motor-de-pronostico.md) · [Telegram y agente](docs/telegram-y-agente.md) · [Web y PWA](docs/web-y-pwa.md) · [Cloudflare en Windows](docs/deploy/CLOUDFLARE_WINDOWS.md) · [Cloudflare en Linux](docs/deploy/CLOUDFLARE_LINUX.md) · [Laplace en Termux](docs/termux/INDEX.md) · [Cloudflare en Termux](docs/termux/CLOUDFLARE_TERMUX.md) · [Seguridad y datos](docs/seguridad-y-datos.md) · [Glosario](docs/GLOSARIO.md) · [Sandbox](sandbox/README.md)
 
 ## Contribuir 🙌
 

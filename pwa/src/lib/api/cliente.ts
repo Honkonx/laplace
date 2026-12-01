@@ -11,8 +11,34 @@
 // backend/api/core/config.py) — excepción protegida real, no una migración pendiente. Se
 // mantiene el mismo nombre de variable que frontend/ para no crear una segunda convención.
 
-export const BASE_URL = import.meta.env.VITE_KAIROS_BACKEND_URL ?? "http://127.0.0.1:9001";
-export const AGENT_URL = import.meta.env.VITE_LAPLACE_AGENT_URL ?? "http://127.0.0.1:9100";
+const backendOverride = import.meta.env.VITE_KAIROS_BACKEND_URL?.trim();
+const agentOverride = import.meta.env.VITE_LAPLACE_AGENT_URL?.trim();
+
+function urlBackend(): string {
+  if (backendOverride) return backendOverride;
+  if (typeof window === "undefined") return "http://127.0.0.1:9001";
+  const { hostname, protocol, port } = window.location;
+  if (port || hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") {
+    return `${protocol}//${hostname}:9001`;
+  }
+  const hostWeb = hostname.replace(/^(pwa)(?=\.|-)/i, "web");
+  return `${protocol}//${hostWeb}`;
+}
+
+export const BASE_URL = urlBackend();
+
+function urlAgente(): string {
+  if (agentOverride) return agentOverride;
+  if (typeof window === "undefined") return "http://127.0.0.1:9100";
+  const { hostname, protocol, port } = window.location;
+  if (port || hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") {
+    return `${protocol}//${hostname}:9100`;
+  }
+  const hostAgente = hostname.replace(/^(web|pwa)(?=\.|-)/i, "agente");
+  return `${protocol}//${hostAgente}`;
+}
+
+export const AGENT_URL = urlAgente();
 
 export class ApiError extends Error {
   constructor(
@@ -27,7 +53,7 @@ export class ApiError extends Error {
 }
 
 function obtenerToken(): string | null {
-  return localStorage.getItem("laplace_token") ?? localStorage.getItem("laplace_web_token");
+  return localStorage.getItem("laplace_web_token") ?? localStorage.getItem("laplace_token");   // la sesión usa las mismas claves que la web (otro origen: no se mezclan); «laplace_token» es la anterior
 }
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {

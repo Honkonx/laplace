@@ -117,8 +117,10 @@ async def _refrescar_standings(db: Session, client: httpx.AsyncClient, por_tabla
 async def ejecutar_refresco_cuotas(db: Session, client: httpx.AsyncClient, ahora: datetime | None = None) -> dict:
     """Refresca odds y standings de hoy/mañana dentro del presupuesto. Nunca lanza por un fallo de
     fuente: lo cuenta en `fallidas` (el job lo refleja en `scheduler_runs.ok`)."""
-    tope_odds = _tope_desde_entorno("LAPLACE_REFRESCO_ODDS_MAX_DIA", MAX_PETICIONES_ODDS_DIA_DEFECTO)
-    tope_standings = _tope_desde_entorno("LAPLACE_REFRESCO_STANDINGS_MAX_DIA", MAX_PETICIONES_STANDINGS_DIA_DEFECTO)
+    from backend.api.core import cuotas
+
+    tope_odds = cuotas.valor("odds_refresco_dia")           # ajuste guardado > LAPLACE_REFRESCO_ODDS_MAX_DIA > 4
+    tope_standings = cuotas.valor("standings_refresco_dia")   # ajuste guardado > LAPLACE_REFRESCO_STANDINGS_MAX_DIA > 12
     partidos = partidos_a_refrescar(db, ahora)
     por_odds, por_tabla = _agrupar(partidos)
     odds = await _refrescar_odds(db, client, por_odds, tope_odds)

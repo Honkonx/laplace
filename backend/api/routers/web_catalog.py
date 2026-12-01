@@ -21,7 +21,7 @@ from backend.api.core.auth_deps import obtener_usuario_actual, obtener_usuario_o
 from backend.api.core.rate_limit import limitar
 from backend.api.core import horario
 from backend.api.core.horario import fecha_chile
-from backend.api.services import ligas_ident
+from backend.api.services import acierto_por_liga, ligas_ident
 from backend.api.services.gateway import obtener_fixtures_cascada
 from backend.api.services.top_picks import LIGAS_OK
 from backend.api.db import recomendaciones_repo
@@ -211,6 +211,28 @@ def lecturas_de_partido(request: Request, partido_id: str, db: Session = Depends
             "nota": "Cada lectura se guardó antes del partido. La IA da una hipótesis y nunca entra al consenso; las referencias son de terceros." }
 
 
+@router.get("/fixtures/conteo")
+@limitar("60/minute")
+def conteo_por_dia(request: Request, desde: str = Query(..., pattern=r"^\d{8}$"), dias: int = Query(10, ge=1, le=14), db: Session = Depends(get_db)) -> dict:
+    """Cuántos partidos hay por día (total y de ligas relevantes) desde `desde`, solo de lo que ya está en la caché: nunca consulta fuentes ni gasta cuota. Alimenta la tira de fechas."""
+    try:
+        inicio = datetime.strptime(desde, "%Y%m%d").date()
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="fecha inválida") from exc
+    dias_pedidos = [(inicio + timedelta(days=i)).isoformat() for i in range(dias)]
+    # el proveedor guarda a veces la fecha del día contiguo: se lee un día antes y uno después y se reparte por el día real en Chile (`_dia_de`)
+    leidas = [(inicio - timedelta(days=1)).isoformat(), *dias_pedidos, (inicio + timedelta(days=dias)).isoformat()]
+    filas = db.query(PartidoDia).filter(PartidoDia.fecha.in_(leidas), PartidoDia.cache_invalidado == 0).all()
+    total: Counter[str] = Counter()
+    relevantes: Counter[str] = Counter()
+    for fila in filas:
+        dia = _dia_de(fila)
+        total[dia] += 1
+        if _is_priority(fila.liga_nombre, fila.liga_codigo):
+            relevantes[dia] += 1
+    return {"dias": [{"fecha": d, "total": total[d], "relevantes": relevantes[d]} for d in dias_pedidos]}
+
+
 @router.get("/fixtures")
 @limitar("60/minute")
 async def fixtures(
@@ -264,11 +286,17 @@ async def fixtures(
     del_dia = [row for row in db.query(PartidoDia).filter(PartidoDia.fecha.in_(vecinas), PartidoDia.cache_invalidado == 0).all() if _dia_de(row) == date_db]
     conteo = Counter((row.liga_slug, row.liga_nombre, row.liga_logo, row.liga_pais) for row in del_dia)
     all_leagues = sorted(((slug, name, logo, n, pais) for (slug, name, logo, pais), n in conteo.items()), key=lambda x: x[1] or "")
+    try:
+        muestras = acierto_por_liga.muestras_para(db, [(name or "", pais) for _, name, _, _, pais in all_leagues])
+    except Exception as exc:  # noqa: BLE001 — la muestra es accesoria: sin ella el catálogo sale igual, pero se deja constancia
+        log.warning("muestra por liga no disponible: %s", exc)
+        muestras = {}
     return {
         "date": date,
         "scope": effective_scope,
         "total": total,
         "next_offset": offset + len(rows) if offset + len(rows) < total else None,
         "fixtures": [_fixture(row) for row in rows],
-        "leagues": [{"id": slug or "otras", "name": ligas_ident.nombre_visible(name or slug or "Otras ligas", pais), "country": pais, "logo": logo, "count": count, "priority": _is_priority(name)} for slug, name, logo, count, pais in all_leagues],
+        "leagues": [{"id": slug or "otras", "name": ligas_ident.nombre_visible(name or slug or "Otras ligas", pais), "country": pais, "logo": logo, "count": count, "priority": _is_priority(name),
+                     "muestra": muestras.get((name or "", pais))} for slug, name, logo, count, pais in all_leagues],
     }

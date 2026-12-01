@@ -14,6 +14,6 @@ describe("NoEncontrada", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("heading", { name: /No encontramos esa página/i })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Ir a los partidos/i }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("link", { name: /Ir a los partidos/i }).getAttribute("href")).toBe("/partidos");
   });
 });

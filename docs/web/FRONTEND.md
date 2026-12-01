@@ -32,5 +32,10 @@ Describe el código de hoy. «Frontend» es `frontend/`: una sola aplicación (R
 ## La PWA
 Misma API y mismos estilos, con su barra inferior. Tiene Ligas, Liga (con selector de temporada), Equipo, el detalle de partido y las Estadísticas con el mismo gráfico (las mismas pantallas, con el enlace «Ver detalle» en cada partido del Inicio) y el acceso a Ligas desde el Simulador. No tiene la barra lateral ni el panel de orquestación (es una app de móvil, y el panel es de administradores).
 
-## Verificado (2026-11-17)
+## Verificado (evidencia histórica: 2026-11-17)
+
+Esta evidencia es fechada y no certifica los cambios posteriores. El plan de modo automático del
+2026-11-24 deja parcial la verificación visual del panel Automático/CuotasTopes; no consta aquí
+un recorrido visual posterior que cierre esa salvedad. Revisar el estado y evidencia en el plan
+antes de presentar la interfaz actual como verificada de extremo a extremo.
 Pruebas del frontend (`pnpm test`): armazón, Inicio, Ligas, Liga, Equipo, Partido, Orquestación y Temporadas con sus estados vacío, cargando y error; la PWA corre las de Ligas, Liga, Equipo y Partido. Recorrido real con Edge (167 comprobaciones: cuatro paletas, escritorio y teléfono, barra lateral, sin errores ni desbordes), con datos reales de una copia de la base. Detalle de partido y orquestación: 72 comprobaciones; PWA en teléfono: 37. Estadísticas, Seguidos, Historial y selector de temporadas: 120 comprobaciones en cuatro paletas, escritorio y teléfono, frontend y PWA (la Premier 2024/25 y 2023/24 coinciden con la realidad: Liverpool 84, Arsenal 74, Southampton 12; City 91, Arsenal 89, Sheffield Utd 16). **No probado:** lectores de pantalla ni móvil real.

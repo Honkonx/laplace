@@ -1,0 +1,22 @@
+# Plantilla del servidor estático de la PWA. Los marcadores @…@ los rellena instalar_servicios.sh.
+[Unit]
+Description=Laplace: PWA estática
+Documentation=file://@RAIZ@/docs/deploy/DEBIAN.md
+After=network-online.target
+Wants=network-online.target
+PartOf=laplace.target
+
+[Service]
+Type=simple
+WorkingDirectory=@RAIZ@
+EnvironmentFile=-@ENTORNO@
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@RAIZ@/runtime/venv/bin/python -m uvicorn backend.api.pwa_estatica:app --host 127.0.0.1 --port 9004
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+SyslogIdentifier=laplace-pwa
+@ENDURECIMIENTO@
+
+[Install]
+WantedBy=@OBJETIVO@

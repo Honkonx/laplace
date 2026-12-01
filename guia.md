@@ -2,27 +2,42 @@
 
 Paso a paso para clonar, instalar, configurar, iniciar y usar Laplace. Son **tres scripts** en la carpeta principal: **`instalar`**, **`configurar`** e **`iniciar`** (`.bat` en Windows, `.sh` en Linux y macOS). Antes, echa un ojo a los [requisitos](requisitos.md).
 
-| Quiero… | Windows | Linux / macOS / WSL |
+| Quiero… | Windows (PowerShell) | Linux / macOS / WSL |
 |---|---|---|
-| 1 · Instalar | `instalar.bat` | `bash instalar.sh` |
-| 2 · Configurar mis APIs (cuando quiera) | `configurar.bat` | `./configurar.sh` |
-| 3 · Iniciar | `iniciar.bat` | `./iniciar.sh` |
+| 1 · Instalar | `.\instalar.bat` | `bash instalar.sh` |
+| 2 · Configurar mis APIs (cuando quiera) | `.\configurar.bat` | `./configurar.sh` |
+| 3 · Iniciar | `.\iniciar.bat` | `./iniciar.sh` |
+
+En PowerShell hace falta el `.\` delante; en `cmd` y con doble clic basta el nombre. En Git Bash usa `./instalar.bat` (o `bash instalar.sh`, que lo llama por ti).
 
 ## 1. Conseguir el código 📥
 
-**Con git** (recomendado, así podrás actualizar fácil):
+**Dónde.** Una carpeta llamada `laplace` en tu carpeta personal: `C:\Users\<tu usuario>\laplace` en Windows, `~/laplace` en Linux, macOS y WSL. Ahí viven tu `.env`, tu base de datos y el entorno de Python. Evita Documentos y cualquier carpeta que se sincronice con OneDrive (el entorno y la base cambian a cada rato), y en WSL usa el disco de Linux, no `/mnt/c`. Mantén la ruta corta: algunas herramientas de Windows fallan con rutas de más de 260 caracteres.
 
-```
-git clone <URL-de-este-repositorio> laplace
-cd laplace
-```
-La URL la ves en el botón verde **Code** del repositorio.
+**Con git** (recomendado, así podrás actualizar fácil) — clona y ejecuta el instalador de una vez:
 
-**Sin git:** descarga el `.zip` desde ese mismo botón y descomprímelo. Todo lo que sigue se hace **dentro de esa carpeta**.
+```powershell
+# Windows (PowerShell)
+git clone https://github.com/Honkonx/laplace.git "$HOME\laplace"; if ($?) { & "$HOME\laplace\instalar.bat" }
+```
+```bat
+:: Windows (cmd)
+git clone https://github.com/Honkonx/laplace.git "%USERPROFILE%\laplace" && "%USERPROFILE%\laplace\instalar.bat"
+```
+```bash
+# Git Bash (Windows)
+git clone https://github.com/Honkonx/laplace.git ~/laplace && ~/laplace/instalar.bat
+# Linux, macOS y WSL
+git clone https://github.com/Honkonx/laplace.git ~/laplace && bash ~/laplace/instalar.sh
+```
+
+**Sin git:** en Windows se instala con `winget install --id Git.Git`, o descarga el `.zip` desde el botón verde **Code** del repositorio y descomprímelo en la carpeta de arriba y ejecuta `instalar.bat` desde ahí. Todo lo que sigue se hace **dentro de esa carpeta** (`cd ~/laplace`, o `cd $HOME\laplace` en PowerShell).
 
 ## 2. Instalar 🧰
 
-Ejecuta **`instalar.bat`** (doble clic) o `bash instalar.sh`. Por dentro, en orden: revisa tu equipo → descarga **uv** → instala **Python 3.13** propio en `runtime/` → instala las dependencias → compila la web (si hace falta, baja Node y pnpm) → crea tu `.env` con tus secretos → crea la base de datos → corre un diagnóstico. Cada descarga se compara con su huella SHA-256 y, si no coincide, se cancela sin extraer nada. Tarda unos minutos, según tu conexión.
+Ejecuta **`instalar.bat`** (doble clic) o `bash instalar.sh`. Por dentro, en orden: revisa tu equipo → descarga **uv** → instala **Python 3.13** propio en `runtime/` → instala las dependencias → crea tu `.env` con tus secretos → crea la base de datos → corre un diagnóstico. Cada descarga se compara con su huella SHA-256 y, si no coincide, se cancela sin extraer nada. Tarda unos 20 segundos más lo que tarde tu conexión.
+
+**La web y la PWA no se compilan por defecto**: el backend, el bot de Telegram y el agente funcionan igual, y `http://127.0.0.1:9001/` te dice cómo agregarlas. Para tenerlas ejecuta el instalador con `-ConWeb` / `--con-web`: baja Node y pnpm propios y las compila (unos 2 minutos más).
 
 Al final te hace **dos preguntas** (puedes decir que no a ambas y hacerlo después):
 1. **«¿Configurar ahora tus conexiones?»** → abre `configurar` (paso 3).
@@ -34,7 +49,8 @@ Es **repetible**: si se corta o quieres cambiar algo, vuelve a ejecutarlo y solo
 |---|---|---|
 | `instalar.bat -SinAsistente` | `bash instalar.sh --sin-asistente` | no preguntar nada (útil para scripts) |
 | `instalar.bat -Reconfigurar` | `bash instalar.sh --reconfigurar` | al final abrir directamente `configurar` |
-| `instalar.bat -ConNode` | `bash instalar.sh --con-node` | traer Node y pnpm y recompilar la web |
+| `instalar.bat -ConWeb` | `bash instalar.sh --con-web` | traer Node y pnpm y compilar la web y la PWA si faltan |
+| `instalar.bat -ConNode` | `bash instalar.sh --con-node` | como la anterior, pero recompilando siempre (desarrollo) |
 | `instalar.bat -ConML` | `bash instalar.sh --con-ml` | numpy/scipy/scikit-learn, para entrenar |
 | `instalar.bat -Rehacer` | `bash instalar.sh --rehacer` | recrear el entorno de Python desde cero |
 
@@ -65,7 +81,9 @@ Tus claves quedan en el archivo **`.env`**, que **nunca se sube a git ni se mues
 
 ## 4. Iniciar ▶️
 
-Ejecuta **`iniciar.bat`** (o `./iniciar.sh`). Si falta algo clave para tener pronósticos te lo **avisa** (y te ofrece abrir `configurar`), enciende el backend (API, bot de Telegram, planificador y web) y el agente en segundo plano, y **abre la web** en tu navegador: **<http://127.0.0.1:9001/>**. 🎉
+Ejecuta **`iniciar.bat`** (o `./iniciar.sh`). Si falta algo clave para tener pronósticos te lo **avisa** (y te ofrece abrir `configurar`), enciende el backend (API, bot de Telegram, planificador y web) y el agente en segundo plano, y **abre la web** en tu navegador: **<http://127.0.0.1:9001/>** (en `localhost`, sin configurar nada; sin la web compilada muestra cómo agregarla). 🎉
+
+¿Quieres abrirla desde Internet con tu dominio? Eso es opcional y va aparte: [Cloudflare en Windows](docs/deploy/CLOUDFLARE_WINDOWS.md) · [Cloudflare en Linux](docs/deploy/CLOUDFLARE_LINUX.md).
 
 Para lo demás está el control completo, **`laplace.bat <comando>`** (o `./laplace.sh <comando>`):
 
@@ -81,8 +99,8 @@ Para lo demás está el control completo, **`laplace.bat <comando>`** (o `./lapl
 
 ## 5. Primer uso 👋
 
-1. **Web:** entra a <http://127.0.0.1:9001/>, crea tu cuenta y mira los partidos del día. Los que tienen pronóstico aparecen primero.
-2. **Panel de administración:** entra con el administrador que creaste al instalar y abre **Administración → Conexiones**: ahí ves lo mismo que en `configurar` (estado de cada API, **Probar**, **Poner o cambiar clave**, **Conseguir clave**, orden de la IA), también sin mostrar nunca las claves. Los cambios pueden pedir reiniciar.
+1. **Web** (si instalaste con `-ConWeb`): entra a <http://127.0.0.1:9001/>, crea tu cuenta y mira los partidos del día. Los que tienen pronóstico aparecen primero.
+2. **Panel de administración** (también requiere la web): entra con el administrador que creaste al instalar y abre **Administración → Conexiones**: ahí ves lo mismo que en `configurar` (estado de cada API, **Probar**, **Poner o cambiar clave**, **Conseguir clave**, orden de la IA), también sin mostrar nunca las claves. Los cambios pueden pedir reiniciar.
 3. **Bot de Telegram** (si pusiste el token): escríbele `/start`. Prueba `/juegos`, `/hoy` y `/top`.
 4. **Hazte administrador del bot:** escribe `/mi_id`, copia el número que te da y pégalo con la opción `a` de `configurar` (o en `SPORTS_ADMIN_IDS` dentro de `.env`); luego reinicia.
 5. **Revisa que todo esté sano:** `laplace doctor`. Los avisos son normales si no pusiste todas las claves; lo importante es que no haya fallos.
@@ -105,6 +123,8 @@ Tus claves (`.env`), la base de datos, tu administrador y `runtime/` no se tocan
 | Síntoma | Qué mirar |
 |---|---|
 | «Falta el archivo .env» | ejecuta el instalador primero |
+| `http://127.0.0.1:9001/` dice «Laplace está encendido» y no hay web | la instalación no compiló la web: `instalar.bat -ConWeb` o `./instalar.sh --con-web` |
+| En PowerShell: «`instalar.bat` no se reconoce» | escribe `.\instalar.bat` (con el `.\` delante) |
 | Puerto 9001 o 9100 ocupado | algo más lo usa (o ya hay otra copia encendida): `laplace estado`; o cambia el puerto con `LAPLACE_PUERTO_BACKEND` / `LAPLACE_PUERTO_AGENTE` |
 | El bot de Telegram no responde | `configurar` (¿el bot principal sale ✓?) y `laplace logs`; recuerda reiniciar tras cambiar el token |
 | Todo sale «sin pronóstico propio» | falta una clave de cuotas (The Odds API) o no hay modelo propio: `configurar` lo marca |

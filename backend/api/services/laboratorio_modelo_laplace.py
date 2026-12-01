@@ -191,6 +191,11 @@ def registrar_proximos(db: Session, ahora: datetime | None = None) -> dict:
 
     registrados = {pid for (pid,) in db.query(PronosticoExperimental.partido_id).filter(PronosticoExperimental.variante == "laplace_modelo").all()}
     filas = (db.query(PartidoDia).filter(PartidoDia.fecha.in_(fechas), PartidoDia.status == "scheduled").order_by(PartidoDia.fecha, PartidoDia.hora_chile).limit(LIMITE_POR_CORRIDA).all())
+    # Los mejor evaluados primero (AUT-5): dentro de cada fecha se ordenan las ligas por la evidencia que se tiene de ellas; ninguna se excluye y, dentro de una liga, sigue el orden por hora.
+    from backend.api.services import prioridad_evidencia
+
+    ranking_ligas = prioridad_evidencia.ranking(db)
+    filas = sorted(filas, key=lambda p: (p.fecha, *prioridad_evidencia.clave_de_orden(p.liga_nombre, ranking_ligas)))
     for p in filas:
         if not (p.local and p.visitante and p.match_id) or str(p.match_id) in registrados:   # lo ya registrado no gasta ni el cálculo ni el tope
             continue

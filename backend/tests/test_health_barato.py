@@ -38,7 +38,7 @@ def test_cincuenta_llamadas_seguidas_leen_la_cola_y_el_esquema_una_sola_vez(clie
     cuerpos = [cliente.get("/health").json() for _ in range(50)]
     assert llamadas == {"cola": 1, "esquema": 1}
     assert all(c == cuerpos[0] for c in cuerpos)                     # y el contenido es el mismo en todas
-    assert set(cuerpos[0]) == {"status", "component", "version", "verificacion", "consenso", "esquema"}   # las mismas claves que antes
+    assert set(cuerpos[0]) == {"status", "component", "version", "commit", "verificacion", "consenso", "esquema"}   # las de antes y `commit` (AUT-28)
 
 
 def test_pasado_el_plazo_se_vuelve_a_leer_y_el_cambio_se_ve(monkeypatch):

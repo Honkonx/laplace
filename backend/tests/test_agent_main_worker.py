@@ -161,7 +161,7 @@ def test_dependencia_deportiva_disponible(arranque, monkeypatch):
     _cliente_http_falso(monkeypatch, lambda request: httpx.Response(200, json={"component": "sports"}))
     with TestClient(agent_main.app) as cliente:
         cuerpo = cliente.get("/dependencies/sports").json()
-    assert cuerpo == {"available": True, "url": "http://127.0.0.1:9001", "capabilities": {"component": "sports"}}
+    assert cuerpo == {"available": True, "capabilities": {"component": "sports"}}   # y nunca la URL interna
 
 
 @pytest.mark.parametrize("fallo,motivo", [

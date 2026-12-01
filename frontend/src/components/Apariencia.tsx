@@ -7,7 +7,10 @@ const MODOS: { id: PreferenciaTema; etiqueta: string }[] = [
   { id: "oscuro", etiqueta: "Oscuro" },
 ];
 // Dos puntos de color por estilo, solo como muestra; el significado va siempre en el texto.
-const MUESTRAS: Record<Estilo, [string, string]> = { atardecer: ["#ffd166", "#ff7a59"], boletin: ["#1f3dff", "#ff5a1f"] };
+const MUESTRAS: Record<Estilo, [string, string]> = {
+  atardecer: ["#ffd166", "#ff7a59"], boletin: ["#1f3dff", "#ff5a1f"], esmeralda: ["#10b77f", "#38bdf8"],
+  cancha: ["#1b7f47", "#f2a900"], marcador: ["#ffb000", "#4dd0e1"], laboratorio: ["#0a6f87", "#b4440b"],
+};
 
 function Selector() {
   const [estilo, setEstilo] = useState<Estilo>(leerEstilo);
@@ -49,7 +52,7 @@ function Selector() {
   );
 }
 
-/** Estilo (Atardecer o Boletín) y modo (auto, claro u oscuro). En línea (para Perfil) o como menú del encabezado. */
+/** Estilo (seis paletas) y modo (auto, claro u oscuro). En línea (para Perfil) o como menú del encabezado. */
 export function Apariencia({ enLinea = false }: { enLinea?: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const caja = useRef<HTMLDivElement>(null);

@@ -17,13 +17,49 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 PREFIJOS_RESERVADOS = ("api/", "health", "docs", "redoc", "openapi.json", "webhook/", "capabilities", "dependencies/")
 SIN_CACHE = {"Cache-Control": "no-cache"}
 CACHE_LARGO = {"Cache-Control": "public, max-age=31536000, immutable"}
 ARCHIVOS_SIN_CACHE = {"index.html", "sw.js", "manifest.json", "registerSW.js"}
+
+PAGINA_SIN_WEB = """<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laplace está encendido</title>
+<style>
+  :root { --fondo: #f6f7f9; --tarjeta: #ffffff; --texto: #1d2330; --suave: #5d6678; --acento: #1f6feb; --borde: #dfe3ea; --codigo: #eef1f6; }
+  @media (prefers-color-scheme: dark) { :root { --fondo: #12151c; --tarjeta: #1a1f29; --texto: #e8ebf2; --suave: #99a3b6; --acento: #6aa5ff; --borde: #2b3240; --codigo: #232a37; } }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+  main { max-width: 38rem; margin: 0 auto; padding: 2.5rem 1rem; }
+  section { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 12px; padding: 1.25rem 1.5rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+  p { margin: .5rem 0; color: var(--suave); }
+  code { background: var(--codigo); border-radius: 6px; padding: .1rem .4rem; color: var(--texto); }
+  a { color: var(--acento); }
+  ul { padding-left: 1.2rem; color: var(--suave); }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Laplace está encendido</h1>
+    <p>El backend, el bot de Telegram y el agente funcionan. Esta instalación no incluye la web.</p>
+    <p>Para agregarla (descarga Node y la compila):</p>
+    <ul>
+      <li>Windows: <code>instalar.bat -ConWeb</code></li>
+      <li>Linux, macOS y WSL: <code>./instalar.sh --con-web</code></li>
+    </ul>
+    <p>Después apaga y enciende: <code>laplace detener</code> y <code>laplace iniciar</code>. Estado del backend: <a href="/health">/health</a>.</p>
+  </section>
+</main>
+</body>
+</html>
+"""
 
 
 def directorio_web(raiz: Path) -> Path | None:
@@ -74,3 +110,12 @@ def montar_web(app: FastAPI, raiz: Path) -> bool:
         return await http_exception_handler(request, exc)
 
     return True
+
+
+def montar_pagina_sin_web(app: FastAPI) -> None:
+    """Sin `frontend/dist` la raíz no debe ser un 404 en JSON: dice que Laplace está encendido y cómo agregar la web (`instalar --con-web`).
+    Solo cubre `/`; el resto de rutas inexistentes sigue siendo un 404 de la API."""
+
+    @app.get("/", include_in_schema=False)
+    def _raiz_sin_web() -> HTMLResponse:
+        return HTMLResponse(PAGINA_SIN_WEB, headers=SIN_CACHE)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { obtenerTransparencia, type PuntoCurva, type Transparencia as Datos } from "@/lib/transparencia";
+import { obtenerTransparencia, type PuntoCurva, type Transparencia as Datos } from "@/lib/api/transparencia";
 import { describirError } from "@/lib/errores";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)} %`;

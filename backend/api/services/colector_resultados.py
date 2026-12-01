@@ -75,10 +75,10 @@ def exportacion_activa() -> bool:
 
 
 def tope_peticiones_dia() -> int:
-    try:
-        return max(0, int(os.getenv(ENV_MAX_PETICIONES, MAX_PETICIONES_DIA_DEFECTO)))
-    except ValueError:
-        return MAX_PETICIONES_DIA_DEFECTO
+    """El tope diario de peticiones de resultados: lo ajustable vive en `core/cuotas.py` (ajuste guardado > `LAPLACE_COLECTOR_MAX_PETICIONES_DIA` > 8)."""
+    from backend.api.core import cuotas
+
+    return cuotas.valor("colector_peticiones_dia")
 
 
 # ─── Estado y parseo de la fuente ────────────────────────────────────────────
@@ -167,17 +167,16 @@ def parsear_stages(stages: list[dict], fecha_bd: str) -> tuple[list[dict], list[
 # ─── Ligas con modelo ─────────────────────────────────────────────────────────
 
 
-def clasificar_liga_con_modelo(nombre: str, pais: str, local: str, visitante: str) -> tuple[str | None, bool]:
-    """Liga del histórico a la que pertenece (liga, país) y si ambos equipos se resuelven en su modelo.
+def codigo_de_liga_con_modelo(nombre: str, pais: str) -> str | None:
+    """Código de la liga del histórico a la que pertenece (liga, país), o None si no hay liga con modelo.
 
     `ligas_candidatas` por sí sola da falsos positivos cuando el país no tiene modelo ("Premier League"
-    de Jamaica -> E0): se exige además que el país de la liga candidata coincida con el país de la
-    fuente. Devuelve (None, False) si no hay liga con modelo."""
+    de Jamaica -> E0): se exige además que el país de la liga candidata coincida con el país de la fuente."""
     from backend.api.services import modelo_historico as mh
 
     art = mh._artefactos()
     if art is None or not pais:
-        return None, False
+        return None
     tabla = art["tabla_ligas"]
     pais_norm = mh._normalizar_liga(pais)
     pais_norm = tabla["sinonimos_pais"].get(pais_norm, pais_norm)
@@ -185,9 +184,17 @@ def clasificar_liga_con_modelo(nombre: str, pais: str, local: str, visitante: st
         c for c in mh.ligas_candidatas({"liga": nombre, "pais": pais, "liga_id": ""})
         if tabla["paises"].get(c) == pais_norm
     ]
-    if not candidatas:
+    return candidatas[0] if candidatas else None
+
+
+def clasificar_liga_con_modelo(nombre: str, pais: str, local: str, visitante: str) -> tuple[str | None, bool]:
+    """Liga del histórico a la que pertenece (liga, país) y si ambos equipos se resuelven en su modelo. Devuelve (None, False) si no hay liga con modelo."""
+    from backend.api.services import modelo_historico as mh
+
+    codigo = codigo_de_liga_con_modelo(nombre, pais)
+    art = mh._artefactos()
+    if codigo is None or art is None:
         return None, False
-    codigo = candidatas[0]
     equipos_ok = bool(mh._resolver_equipo(art, codigo, local) and mh._resolver_equipo(art, codigo, visitante))
     return codigo, equipos_ok
 

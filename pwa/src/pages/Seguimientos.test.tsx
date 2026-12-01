@@ -73,6 +73,14 @@ describe("Seguimientos", () => {
     rutas["GET /api/v1/agent/seguimientos"] = () => json({ ...RESUMEN, equipos: [], ligas: [] });
     montar();
     expect(await screen.findByText(/Todavía no sigues nada/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Explorar ligas" }).getAttribute("href")).toBe("/ligas");   // sale del vacío hacia algo que sí se puede seguir
+  });
+
+  it("cada cosa que sigue es una tarjeta con su botón «Dejar de seguir»", async () => {
+    montar();
+    const boton = await screen.findByRole("button", { name: "Dejar de seguir Colo-Colo" });
+    expect(boton.textContent).toBe("★ Dejar de seguir");
+    expect(boton.closest("li")?.textContent).toContain("Equipo");
   });
 
   it("error de red y sesión expirada se muestran en una alerta", async () => {

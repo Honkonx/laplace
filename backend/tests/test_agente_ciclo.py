@@ -107,6 +107,23 @@ def test_la_ia_analiza_solo_lo_que_el_modelo_cubre_y_respeta_el_tope_por_ciclo(d
     assert asyncio.run(ac.etapa_analizar_ia(db, generar=_fake_ia(llamadas), ahora=AHORA))["generadas"] == 0     # ya no queda ninguno
 
 
+def test_la_ia_no_gasta_su_cupo_en_partidos_que_ya_empezaron(db, monkeypatch):
+    """Día de prueba 2026-11-23: el ciclo elegía por fecha los partidos ya empezados; el laboratorio los rechazaba («el corte de datos debe ser anterior al inicio»), no se guardaban,
+    volvían a elegirse en cada ciclo y le quitaban el cupo (2 por ciclo) a los que sí estaban por jugarse."""
+    monkeypatch.setattr(settings, "AGENTE_CICLO_IA_POR_CICLO", 2)
+    monkeypatch.setattr(settings, "AGENTE_CICLO_IA_POR_DIA", 12)
+    ahora = datetime(2026, 11, 17, 15, 0)                      # 15:00 UTC
+    _modelo(db, "EMPEZADO1", local="Ya1", visita="Ya1b", fecha="2026-11-17")      # su hora de inicio (21:00) es posterior...
+    db.query(PronosticoExperimental).filter_by(partido_id="EMPEZADO1").update({"hora_kickoff": "2026-11-17T12:00:00"})     # ...pero este empezó a las 12:00 UTC
+    _modelo(db, "EMPEZADO2", local="Ya2", visita="Ya2b", fecha="2026-11-17")
+    db.query(PronosticoExperimental).filter_by(partido_id="EMPEZADO2").update({"hora_kickoff": "2026-11-17T13:30:00"})
+    _modelo(db, "FUTURO1", local="Fu1", visita="Fu1b")                             # fecha futura real: falta mucho para su inicio
+    db.commit()
+    llamadas: list = []
+    r = asyncio.run(ac.etapa_analizar_ia(db, generar=_fake_ia(llamadas), ahora=ahora))
+    assert llamadas == [("Fu1", "Fu1b")] and r["generadas"] == 1 and r["errores"] == 0
+
+
 def test_la_ia_respeta_el_tope_diario(db, monkeypatch):
     monkeypatch.setattr(settings, "AGENTE_CICLO_IA_POR_CICLO", 5)
     monkeypatch.setattr(settings, "AGENTE_CICLO_IA_POR_DIA", 1)
@@ -218,18 +235,19 @@ def test_el_agente_reparte_las_cinco_etapas_como_tareas_y_una_que_falla_no_detie
 
     monkeypatch.setattr(ac, "etapa_descubrir", etapa("descubrir", {"partidos": 9, "ligas": 3, "sin_partidos_manana": False}))
     monkeypatch.setattr(ac, "etapa_pronosticar", etapa("pronosticar", {"registrados": 2}))
+    monkeypatch.setattr(ac, "etapa_bot", etapa("bot", {"analizados": 3, "errores": 0}))
     monkeypatch.setattr(ac, "etapa_analizar_ia", etapa("analizar_ia", {"generadas": 1, "errores": 0}))
     monkeypatch.setattr(ac, "etapa_verificar", verificar_cae)
     monkeypatch.setattr(ac, "etapa_seguir", etapa("seguir", {"omitida": True}))
     resumen = to.ciclo_agente()
-    assert ejecutadas == ["descubrir", "pronosticar", "analizar_ia", "verificar", "seguir"]      # en orden y las cinco, aunque una falle
+    assert ejecutadas == ["descubrir", "pronosticar", "bot", "analizar_ia", "verificar", "seguir"]      # en orden y las seis, aunque una falle
     assert resumen["estado"] == "fallo" and "verificar: falló" in resumen["problemas"][0]
     with fabrica() as s:
         madre = s.query(AgentTask).filter_by(kind="agent.ciclo").one()
         hijos = s.query(AgentTask).filter_by(parent_id=madre.id).order_by(AgentTask.creado_en).all()
-        assert madre.status == "failed" and [h.status for h in hijos].count("succeeded") == 4 and [h.status for h in hijos].count("failed") == 1
+        assert madre.status == "failed" and [h.status for h in hijos].count("succeeded") == 5 and [h.status for h in hijos].count("failed") == 1
         tipos = [e.event_type for e in s.query(AgentEvent).all()]
-        assert tipos.count("ciclo.delegada") == 5 and "ciclo.iniciado" in tipos and "ciclo.terminado" in tipos
+        assert tipos.count("ciclo.delegada") == 6 and "ciclo.iniciado" in tipos and "ciclo.terminado" in tipos
         assert s.query(AgentMemory).filter_by(kind="ciclo").count() == 1
 
 
@@ -243,6 +261,7 @@ def test_un_ciclo_sano_termina_ok_y_la_tarea_madre_queda_succeeded(fabrica, monk
 
     monkeypatch.setattr(ac, "etapa_descubrir", fija({"partidos": 9, "ligas": 3, "manana": 4, "sin_partidos_manana": False}))
     monkeypatch.setattr(ac, "etapa_pronosticar", fija({"registrados": 2}))
+    monkeypatch.setattr(ac, "etapa_bot", fija({"analizados": 3, "errores": 0}))
     monkeypatch.setattr(ac, "etapa_analizar_ia", fija({"generadas": 2, "errores": 0}))
     monkeypatch.setattr(ac, "etapa_verificar", fija({"revisadas": 5, "final": 2, "atrasadas": 0}))
     monkeypatch.setattr(ac, "etapa_seguir", fija({"reconstruido": True}))
@@ -347,3 +366,155 @@ def test_el_estado_del_ciclo_expone_lo_que_produjo_cada_etapa_solo_con_valores_s
     assert c["estado"] == "fallo" and c["etapas"]["descubrir"]["partidos"] == 11 and c["etapas"]["verificar"]["error"].startswith("RuntimeError")
     assert "lista" not in c["etapas"]["descubrir"]                 # una lista no es un valor simple: no sale
     assert len(c["etapas"]["descubrir"]["nota"]) == 160            # y los textos largos se recortan
+
+
+# ───────────────────────────────────────── etapa del bot (AUT-6)
+def test_la_etapa_del_bot_corre_el_analisis_completo_y_resume_lo_que_hizo(db):
+    llamadas: list = []
+
+    async def correr(d, client):
+        llamadas.append(1)
+        return {"analizados": 4, "errores": 1, "candidatos_liga_conocida": 9, "ya_existian": 3}
+
+    r = asyncio.run(ac.etapa_bot(db, ahora=AHORA, correr=correr))
+    assert r == {"analizados": 4, "errores": 1, "candidatos": 9, "ya_existian": 3} and len(llamadas) == 1
+
+
+def test_la_etapa_del_bot_no_se_repite_antes_de_su_intervalo_y_vuelve_a_correr_despues(db):
+    llamadas: list = []
+
+    async def correr(d, client):
+        llamadas.append(1)
+        return {"analizados": 0, "errores": 0, "candidatos_liga_conocida": 0, "ya_existian": 0}
+
+    asyncio.run(ac.etapa_bot(db, ahora=AHORA, correr=correr))
+    r = asyncio.run(ac.etapa_bot(db, ahora=AHORA + timedelta(minutes=ac.BOT_CADA_MIN - 1), correr=correr))
+    assert r.get("omitida") is True and len(llamadas) == 1
+    asyncio.run(ac.etapa_bot(db, ahora=AHORA + timedelta(minutes=ac.BOT_CADA_MIN + 1), correr=correr))
+    assert len(llamadas) == 2
+
+
+def test_si_el_bot_no_puede_analizar_nada_el_ciclo_queda_parcial():
+    assert ac.evaluar_ciclo({"bot": {"analizados": 0, "errores": 3}})["estado"] == "parcial"
+    assert ac.evaluar_ciclo({"bot": {"analizados": 2, "errores": 1}})["estado"] == "ok"        # una falla suelta con otros análisis buenos no alarma
+    assert ac.evaluar_ciclo({"bot": {"omitida": True}})["estado"] == "ok"
+
+
+def test_el_resumen_del_ciclo_cuenta_los_analisis_del_bot():
+    texto = ac.texto_resumen({"bot": {"analizados": 5}}, {"estado": "ok", "problemas": []}, "10:00")
+    assert "5 análisis del bot" in texto
+
+
+def test_la_etapa_del_bot_tiene_mas_tiempo_que_las_otras_porque_analiza_partidos_reales(fabrica, monkeypatch):
+    """Con 120 s como el resto, el análisis de varios partidos con sus fuentes se cortaba a medias."""
+    monkeypatch.setattr(to, "SessionLocal", fabrica)
+
+    def fija(salida):
+        async def f(db, *a, **k):
+            return salida
+        return f
+
+    for nombre in ("descubrir", "pronosticar", "bot", "analizar_ia", "verificar", "seguir"):
+        monkeypatch.setattr(ac, f"etapa_{nombre}", fija({"omitida": True}))
+    to.ciclo_agente()
+    with fabrica() as s:
+        por_etapa = {json.loads(h.input_json)["etapa"]: h.timeout_seconds for h in s.query(AgentTask).filter_by(kind="ciclo.etapa")}
+    assert por_etapa["bot"] == 600 and all(v == to.MAX_TIMEOUT_SEGUNDOS for k, v in por_etapa.items() if k != "bot")
+
+
+def _partido_proximo(db, match_id, liga, local, visita, dias=1, hora="20:00"):
+    fecha = (datetime.now(timezone.utc) + timedelta(days=dias)).astimezone(ac.TZ_CHILE).strftime("%Y-%m-%d")
+    db.add(PartidoDia(fecha=fecha, match_id=match_id, liga_nombre=liga, local=local, visitante=visita, hora_chile=hora, status="scheduled"))
+    db.commit()
+
+
+def test_la_ia_pide_hipotesis_de_todos_los_partidos_proximos_y_no_solo_los_del_modelo(db, monkeypatch):
+    """AUT-10: antes solo se pedía la IA para lo que el modelo ya cubría; ahora para todo partido próximo, con los mejor evaluados primero y respetando el tope por ciclo."""
+    from backend.api.services import prioridad_evidencia
+
+    monkeypatch.setattr(settings, "AGENTE_CICLO_IA_POR_CICLO", 2)
+    monkeypatch.setattr(settings, "AGENTE_CICLO_IA_POR_DIA", 12)
+    _partido_proximo(db, "A1", "Liga Desconocida", "Dos", "Tres")
+    _partido_proximo(db, "B1", "Liga Buena", "Uno", "Cuatro")
+    _partido_proximo(db, "C1", "Liga Mala", "Cinco", "Seis")
+    monkeypatch.setattr(prioridad_evidencia, "ranking", lambda _db: {
+        "ligabuena": {"grupo": 0, "puntaje": 0.2, "n": 200, "origen": "en vivo", "log_loss": 0.9},
+        "ligamala": {"grupo": 2, "puntaje": -0.2, "n": 200, "origen": "en vivo", "log_loss": 1.3}})
+    llamadas: list = []
+    r = asyncio.run(ac.etapa_analizar_ia(db, generar=_fake_ia(llamadas), ahora=datetime.now(timezone.utc).replace(tzinfo=None)))
+    assert llamadas == [("Uno", "Cuatro"), ("Dos", "Tres")] and r["generadas"] == 2        # la buena, luego la que aún no se conoce; la mala queda para el ciclo siguiente
+    assert {f.partido_id for f in db.query(PronosticoExperimental).filter_by(variante="ia_simple")} == {"B1", "A1"}
+
+
+def test_la_ia_no_toma_partidos_ya_empezados_ni_los_que_ya_tienen_su_hipotesis(db, monkeypatch):
+    monkeypatch.setattr(settings, "AGENTE_CICLO_IA_POR_CICLO", 5)
+    monkeypatch.setattr(settings, "AGENTE_CICLO_IA_POR_DIA", 12)
+    _partido_proximo(db, "OK1", "Liga X", "Local1", "Visita1")
+    _partido_proximo(db, "YA", "Liga X", "LocalYa", "VisitaYa", dias=0, hora="00:01")        # hoy a las 00:01 de Chile: ya empezó
+    llamadas: list = []
+    ahora = datetime.now(timezone.utc).replace(tzinfo=None)
+    asyncio.run(ac.etapa_analizar_ia(db, generar=_fake_ia(llamadas), ahora=ahora))
+    asyncio.run(ac.etapa_analizar_ia(db, generar=_fake_ia(llamadas), ahora=ahora))
+    assert llamadas == [("Local1", "Visita1")]                                                # el empezado no se pide y el ya hecho no se repite
+
+
+# ───────────────────────────────────────── referencia de API-Football (AUT-12)
+def _con_id_de_api(db, match_id, liga, local, visita, fixture_id):
+    _partido_proximo(db, match_id, liga, local, visita)
+    db.query(PartidoDia).filter_by(match_id=match_id).update({"apifootball_fixture_id": fixture_id})
+    db.commit()
+
+
+def _respuesta_apif(local="Uno"):
+    return {"predictions": {"winner": {"name": local}, "percent": {"home": "50%", "draw": "30%", "away": "20%"}}}
+
+
+def test_la_referencia_de_api_football_se_pide_solo_con_id_conocido_con_su_tope_y_sin_peso(db, monkeypatch):
+    monkeypatch.setattr(settings, "SPORTS_API_KEY", "clave-de-prueba")
+    from backend.api.core import cuotas
+
+    monkeypatch.setattr(cuotas, "_leer_ajustes", lambda: {"apif_referencia_dia": {"modo": "limite", "valor": 1}})
+    _con_id_de_api(db, "R1", "Liga Buena", "Uno", "Dos", 101)
+    _con_id_de_api(db, "R2", "Liga Buena", "Tres", "Cuatro", 102)
+    _partido_proximo(db, "SINID", "Liga Buena", "Cinco", "Seis")                                  # sin id de API-Football: no se busca (no gasta)
+    pedidos: list = []
+
+    async def pedir(fixture_id):
+        pedidos.append(fixture_id)
+        return _respuesta_apif()
+
+    ahora = datetime.now(timezone.utc).replace(tzinfo=None)
+    r = asyncio.run(ac.etapa_referencia_api(db, ahora=ahora, pedir=pedir))
+    assert pedidos == ["101"] and r["registradas"] == 1 and r["peticiones"] == 1               # el tope del día es 1
+    fila = db.query(PronosticoExperimental).filter_by(variante="api_football_prediction").one()
+    assert fila.partido_id == "R1" and fila.pick == "local" and (fila.prob_local, fila.prob_empate, fila.prob_visitante) == (0.5, 0.3, 0.2)
+    r2 = asyncio.run(ac.etapa_referencia_api(db, ahora=ahora, pedir=pedir))                    # mismo día: el tope se agotó y nada se repite
+    assert pedidos == ["101"] and r2["registradas"] == 0
+
+
+def test_sin_clave_de_api_football_la_referencia_se_omite_y_lo_dice(db, monkeypatch):
+    monkeypatch.setattr(settings, "SPORTS_API_KEY", "")
+    _con_id_de_api(db, "R1", "Liga Buena", "Uno", "Dos", 101)
+
+    async def pedir(fixture_id):
+        raise AssertionError("no debía pedir nada")
+
+    r = asyncio.run(ac.etapa_referencia_api(db, ahora=datetime.now(timezone.utc).replace(tzinfo=None), pedir=pedir))
+    assert r["omitida"] is True and "clave" in r["motivo"]
+
+
+def test_una_respuesta_vacia_cuenta_como_peticion_gastada_y_no_registra_nada(db, monkeypatch):
+    monkeypatch.setattr(settings, "SPORTS_API_KEY", "clave-de-prueba")
+    _con_id_de_api(db, "R1", "Liga Buena", "Uno", "Dos", 101)
+
+    async def pedir(fixture_id):
+        return None
+
+    r = asyncio.run(ac.etapa_referencia_api(db, ahora=datetime.now(timezone.utc).replace(tzinfo=None), pedir=pedir))
+    assert r["registradas"] == 0 and r["peticiones"] == 1 and db.query(PronosticoExperimental).filter_by(variante="api_football_prediction").count() == 0
+
+
+def test_la_referencia_de_api_football_nunca_pesa_en_el_consenso():
+    from backend.api.services import consenso
+
+    assert "api_football_prediction" not in str(consenso.PESOS_BASE) and "ia_simple" not in str(consenso.PESOS_BASE)

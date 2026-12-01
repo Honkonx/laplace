@@ -345,6 +345,8 @@ JOBS_ESPERADOS = {
     "wfe_resultados_7am", "refresco_cuotas", "colector_resultados", "reajuste_modelos",
     "mantenimiento_jobs_colgados", "purga_datos_viejos", "modelo_laplace_sombra", "avisos_favoritos", "avisos_resultados", "resultados_actuales", "estado_vivo_modelo", "modelo_laplace_reentreno", "verificar_partidos", "verificar_partidos_arranque", "informe_semanal", "ops_latido", "ops_revision_modelo", "ops_revision_modelo_arranque",
     "ciclo_agente", "ciclo_agente_arranque",   # el agente orquesta el ciclo cada 30 min (agente_ciclo)
+    "recuperacion_arranque",   # recupera lo de hoy que no corrió por encender tarde (AUT-7)
+    "informe_diario", "informe_diario_ayer",   # la evaluación de fin de día y la del día anterior (AUT-14)
 }
 
 
@@ -476,8 +478,9 @@ def test_dependencia_agente_disponible_y_no_disponible(monkeypatch, peticion):
 
     _Cliente.falla = False
     ok = _correr(main.agent_dependency(peticion))
-    assert ok == {"available": True, "url": "http://agente.local/", "capabilities": {"component": "agent"}}
+    assert ok == {"available": True, "capabilities": {"component": "agent"}}   # la ruta no pide sesión: nunca devuelve la URL interna
 
     _Cliente.falla = True
     caido = _correr(main.agent_dependency(peticion))
     assert caido["available"] is False and caido["reason"] == "ConnectError"
+    assert "url" not in caido and "agente.local" not in str(caido)

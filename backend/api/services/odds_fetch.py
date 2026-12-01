@@ -165,7 +165,15 @@ async def _pedir_eventos_the_odds_api(
 ) -> list | None:
     """Única función que gasta cuota real de The Odds API: cuenta el consumo y guarda la
     respuesta bajo todas las `claves_cache` (por partido y por liga)."""
-    restante = (consumo_odds_hoy(db) or {}).get("restante_api")
+    from backend.api.core import cuotas
+
+    consumo = consumo_odds_hoy(db) or {}
+    gastadas = int(consumo.get("peticiones", 0) or 0)
+    if gastadas >= cuotas.valor("odds_peticiones_dia"):
+        # Tope diario TOTAL (refresco y análisis del bot): el 2026-11-24 el análisis automático gastó 148 créditos en ~10 min porque solo el refresco tenía tope. Ajustable con `laplace cuotas`.
+        log.warning("The Odds API: tope diario de %s peticiones alcanzado: no se consulta", gastadas)
+        return None
+    restante = consumo.get("restante_api")
     try:
         if restante is not None and float(restante) <= RESERVA_CREDITOS_THE_ODDS:
             # Plan gratis ≈ 500 créditos al mes: el último tramo se reserva (la API respondió `x-requests-remaining`).

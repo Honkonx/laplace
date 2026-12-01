@@ -235,7 +235,7 @@ _MARGEN_MINIMO_SEGUNDOS = 1.0
 
 
 # Un proveedor que responde 401/402/403/404 (clave inválida, sin créditos, sin permiso o modelo que ya no existe) no se arregla reintentando: se salta unos minutos en vez de gastar un intento por mensaje.
-SEGUNDOS_FUERA_POR_CONFIGURACION = 600
+SEGUNDOS_FUERA_POR_CONFIGURACION = 6 * 3600   # una clave sin créditos no se arregla sola en minutos: el 2026-11-23 `ollama_cloud` dio 402 en 19 de 19 llamadas reintentando cada 10 min
 _FUERA_HASTA: dict[str, float] = {}
 
 
@@ -284,8 +284,10 @@ async def _intentar(
             )
             r.raise_for_status()
             texto = proveedor.extraer(r)
+            # una respuesta sin texto (p. ej. un modelo de razonamiento que gastó todos los tokens pensando) no es un éxito: antes contaba como tal y ocultaba el problema
             ai_metrics.registrar_intento(
-                proveedor.nombre, exitoso=True, latencia_ms=ai_metrics.ms_desde(inicio), modelo=modelo
+                proveedor.nombre, exitoso=bool(texto), latencia_ms=ai_metrics.ms_desde(inicio), modelo=modelo,
+                **({} if texto else {"error": "respuesta sin texto"}),
             )
             return texto or None
         except Exception as e:

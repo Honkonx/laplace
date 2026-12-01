@@ -18,6 +18,7 @@ from backend.api.ml import dixon_coles
 from backend.api.models.partidos import ResultadoPartido
 from backend.api.models.predicciones import ExperimentoPronostico, PronosticoExperimental
 from backend.api.services import modelo_historico as modelo_historico_svc
+from backend.api.services.calificacion_goles import resumen_goles
 
 log = logging.getLogger("laplace.laboratorio_pronosticos")
 
@@ -434,6 +435,7 @@ def reporte_laboratorio(db: Session) -> dict:
             "brier_score": round(sum(float(item.brier_score) for item in con_prob) / len(con_prob), 4) if con_prob else None,
             "log_loss": round(sum(float(item.log_loss) for item in con_prob) / len(con_prob), 4) if con_prob else None,
             "rps": round(sum(float(item.rps) for item in con_prob) / len(con_prob), 4) if con_prob else None,
+            "goles": resumen_goles(evaluados),   # más de 2,5 y error del total; el marcador exacto ya no se mide
             "muestra_suficiente_exploratoria": len(evaluados) >= MUESTRA_MINIMA_EXPLORATORIA,
             "muestra_suficiente_promocion": len(evaluados) >= MUESTRA_MINIMA_PROMOCION,
         })

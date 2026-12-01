@@ -38,9 +38,14 @@ FIJOS = {
     "AI_ROUTING_LABORATORIO": "ollama_cloud,groq,gemini,openrouter,claude",
 }
 
-# Orígenes que el navegador usa para abrir la web servida por el backend (puerto 9001) y en desarrollo (9002/9003). El agente (9100)
+# Orígenes que el navegador usa para abrir la web/PWA (puerto 9001/9004) y en desarrollo (9002/9003). El agente (9100)
 # es otro origen para el navegador, así que debe aceptarlos; se SUMAN a los que ya hubiera, nunca se quitan.
-ORIGENES_NECESARIOS = ("http://127.0.0.1:9001", "http://localhost:9001", "http://127.0.0.1:9002", "http://localhost:9002")
+ORIGENES_NECESARIOS = (
+    "http://127.0.0.1:9001", "http://localhost:9001",
+    "http://127.0.0.1:9002", "http://localhost:9002",
+    "http://127.0.0.1:9003", "http://localhost:9003",
+    "http://127.0.0.1:9004", "http://localhost:9004",
+)
 
 
 def leer(ruta: Path) -> list[str]:

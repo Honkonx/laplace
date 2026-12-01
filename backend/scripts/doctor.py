@@ -25,6 +25,7 @@ sys.path.insert(0, str(RAIZ))
 from backend.api.core import conexiones as cx  # noqa: E402 — la lista única de conexiones (la misma del script configurar y del panel)
 
 PUERTO_BACKEND = int(os.getenv("LAPLACE_PUERTO_BACKEND", "9001"))
+PUERTO_PWA = int(os.getenv("LAPLACE_PUERTO_PWA", "9004"))
 PUERTO_AGENTE = int(os.getenv("LAPLACE_PUERTO_AGENTE", "9100"))
 MODULOS_NUCLEO = ("fastapi", "uvicorn", "sqlalchemy", "alembic", "pydantic", "pydantic_settings", "httpx", "telegram", "apscheduler",
                   "argon2", "jwt", "slowapi", "tzdata")
@@ -151,6 +152,12 @@ def revisar_web() -> tuple[str, str]:
     return "aviso", "no hay frontend/dist: la web no se sirve (el instalador la compila si hay Node, o usa el paquete ya compilado)"
 
 
+def revisar_pwa() -> tuple[str, str]:
+    if (RAIZ / "pwa" / "dist" / "index.html").is_file():
+        return "ok", f"PWA compilada en pwa/dist (servida en el puerto {PUERTO_PWA})"
+    return "aviso", "no hay pwa/dist: la PWA no se sirve (compílala desde pwa/ o usa un paquete portable actualizado)"
+
+
 def _puerto_ocupado(puerto: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.settimeout(0.5)
@@ -159,7 +166,10 @@ def _puerto_ocupado(puerto: int) -> bool:
 
 def revisar_servicios() -> list[tuple[str, str, str]]:
     salida = []
-    for nombre, puerto, ruta in (("Backend", PUERTO_BACKEND, "/health"), ("Agente", PUERTO_AGENTE, "/health")):
+    servicios = [("Backend", PUERTO_BACKEND, "/health"), ("Agente", PUERTO_AGENTE, "/health")]
+    if (RAIZ / "pwa" / "dist" / "index.html").is_file():
+        servicios.insert(1, ("PWA", PUERTO_PWA, "/health"))
+    for nombre, puerto, ruta in servicios:
         if not _puerto_ocupado(puerto):
             salida.append((nombre, "aviso", f"apagado (puerto {puerto} libre): «laplace iniciar» lo enciende"))
             continue
@@ -189,7 +199,7 @@ def ejecutar(con_red: bool = False) -> list[tuple[str, str, str]]:
     for nombre, revision in (("Python", revisar_python), ("Dependencias", revisar_dependencias)):
         resultados.append((nombre, *revision()))
     resultados.extend(revisar_env())
-    for nombre, revision in (("Base de datos", revisar_base), ("Integridad referencial", revisar_integridad), ("Modelo histórico", revisar_modelo), ("Web", revisar_web)):
+    for nombre, revision in (("Base de datos", revisar_base), ("Integridad referencial", revisar_integridad), ("Modelo histórico", revisar_modelo), ("Web", revisar_web), ("PWA", revisar_pwa)):
         resultados.append((nombre, *revision()))
     resultados.extend(revisar_servicios())
     if con_red:

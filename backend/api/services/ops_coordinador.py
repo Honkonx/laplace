@@ -29,6 +29,10 @@ from backend.api.models.ops import OpsEvento
 
 log = logging.getLogger("laplace.ops_coordinador")
 
+# Un solo sondeo fallido no es «backend caído»: el 2026-11-23, 3 de 5 avisos críticos en Windows fueron de un único sondeo y el planificador no se detuvo.
+SONDEOS_ANTES_DE_DAR_POR_CAIDO = 2
+PAUSA_ENTRE_SONDEOS_S = 3.0
+
 TZ_CHILE = ZoneInfo("America/Santiago")
 CICLOS_SANOS_PARA_RESOLVER = 2
 REPETIR_CRITICO_H = 6
@@ -371,10 +375,16 @@ def crear_entradas_reales(client: httpx.AsyncClient) -> tuple[PedirSenales, Ejec
 
     async def pedir() -> dict | None:
         cab = _cabecera_admin()
-        try:
-            r = await client.get(f"{base}/api/v1/ops/senales", headers={"Authorization": cab} if cab else None, timeout=8)
-        except Exception:  # noqa: BLE001 — sin red o caído: eso es la señal
-            log.debug("pedir: error ignorado a propósito (el flujo sigue)", exc_info=True)
+        r = None
+        for intento in range(SONDEOS_ANTES_DE_DAR_POR_CAIDO):
+            try:
+                r = await client.get(f"{base}/api/v1/ops/senales", headers={"Authorization": cab} if cab else None, timeout=8)
+                break
+            except Exception:  # noqa: BLE001 — sin red o caído: eso es la señal, pero un solo sondeo fallido no basta
+                log.debug("pedir: sondeo %s fallido (el flujo sigue)", intento + 1, exc_info=True)
+                if intento + 1 < SONDEOS_ANTES_DE_DAR_POR_CAIDO:
+                    await asyncio.sleep(PAUSA_ENTRE_SONDEOS_S)
+        if r is None:
             return None
         if r.status_code in (401, 403):
             return {"_acceso": r.status_code}

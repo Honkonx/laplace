@@ -2,7 +2,7 @@
 
 > Generado por `backend/scripts/generar_referencia_docs.py` a partir del código. No se edita a mano: se regenera con ese script (una prueba avisa si quedó desactualizado).
 
-123 rutas en 16 grupos. «Acceso» sale de las dependencias reales de cada ruta; la API interactiva está en `/docs` con el backend encendido.
+128 rutas en 16 grupos. «Acceso» sale de las dependencias reales de cada ruta; la API interactiva está en `/docs` con el backend encendido.
 
 ## (sin grupo)
 
@@ -132,7 +132,10 @@
 | POST | `/api/v1/ops/acciones/{accion}` | admin (JWT con rol admin) | — |
 | GET | `/api/v1/ops/automatico` | admin (JWT con rol admin) | El interruptor del modo automático, el recorrido por etapas y lo guardado en las últimas 24 h (solo administrador). |
 | POST | `/api/v1/ops/automatico` | admin (JWT con rol admin) | Activa o pausa todos los trabajos programados que producen o gastan algo; la vigilancia sigue. |
+| GET | `/api/v1/ops/cuotas` | admin (JWT con rol admin) | Los topes de consumo de las fuentes (los que quien administra puede ajustar), con lo gastado hoy. |
+| POST | `/api/v1/ops/cuotas` | admin (JWT con rol admin) | Ajusta un tope («N por día» o «sin límite», este último con confirmación) o lo restablece (`modo: defecto`). |
 | GET | `/api/v1/ops/eventos` | admin (JWT con rol admin) | — |
+| GET | `/api/v1/ops/informe-diario` | admin (JWT con rol admin) | El informe comparativo de un día (hoy en Chile si no se pide otro): lo mismo que se manda por Telegram a las 21:30. |
 | GET | `/api/v1/ops/senales` | admin (JWT con rol admin) | — |
 
 ## partidos
@@ -192,6 +195,7 @@
 |---|---|---|---|
 | GET | `/api/v1/track-record` | público | Métricas reales del motor (winrate del pick final, Brier score y RPS del módulo Poisson, volumen real de datos verificados) — mismo cálculo honesto que `GET… |
 | GET | `/api/v1/track-record/calibracion` | público | calibración (predicho frente a real por tramo) con n e intervalo, «en vivo» e «histórico» por separado. |
+| GET | `/api/v1/track-record/por-dia` | público | Aciertos por día de los últimos `dias` (en vivo): solo conteos agregados, nunca partidos sueltos. |
 | GET | `/api/v1/track-record/por-liga` | público | acierto por liga con n e intervalo, «en vivo» e «histórico» por separado. |
 | GET | `/api/v1/track-record/pronosticos.csv` | sesión (JWT) | los últimos pronósticos del modelo propio ya verificados, en CSV. |
 | GET | `/api/v1/track-record/transparencia` | público | métricas del modelo propio con intervalo, curva riesgo-cobertura y rango plausible en sombra. |
@@ -202,6 +206,7 @@
 |---|---|---|---|
 | GET | `/api/v1/web/agent-predictions` | sesión (JWT) | Variantes privadas del agente; nunca alimentan el consenso público por lectura. |
 | GET | `/api/v1/web/fixtures` | público | — |
+| GET | `/api/v1/web/fixtures/conteo` | público | Cuántos partidos hay por día (total y de ligas relevantes) desde `desde`, solo de lo que ya está en la caché: nunca consulta fuentes ni gasta cuota. |
 | GET | `/api/v1/web/history` | sesión (JWT) | — |
 | GET | `/api/v1/web/history/accuracy` | sesión (JWT) | "Mis picks": acierto real de los pronósticos que consultó el usuario (solo partidos terminados con marcador). |
 | GET | `/api/v1/web/partidos/{partido_id}/lecturas` | público | Las lecturas guardadas de un partido (modelo, bot, IA y referencias) y cómo le fue a cada una contra el resultado real. |

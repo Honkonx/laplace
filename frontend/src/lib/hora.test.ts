@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatearInicio } from "./hora";
+import { formatearHora, formatearInicio } from "./hora";
 
 describe("formatearInicio", () => {
   it("convierte UTC a hora de Chile: en noviembre (verano) son 3 horas menos", () => {
@@ -16,5 +16,18 @@ describe("formatearInicio", () => {
     expect(formatearInicio(null)).toBe("Hora por confirmar");
     expect(formatearInicio(undefined, "—")).toBe("—");
     expect(formatearInicio("mañana")).toBe("mañana");
+  });
+});
+
+describe("formatearHora", () => {
+  it("da solo HH:MM en hora de Chile, con su horario de verano", () => {
+    expect(formatearHora("2026-11-17T21:00:00Z")).toBe("18:00");   // noviembre: UTC-3
+    expect(formatearHora("2026-07-17T21:00:00Z")).toBe("17:00");   // julio: UTC-4
+    expect(formatearHora("2026-11-17T21:00:00")).toBe("18:00");    // sin Z se toma como UTC
+  });
+  it("sin hora devuelve el vacío y un texto no fecha se deja como llegó", () => {
+    expect(formatearHora(null)).toBe("—");
+    expect(formatearHora(undefined, "s/h")).toBe("s/h");
+    expect(formatearHora("20:00")).toBe("20:00");
   });
 });

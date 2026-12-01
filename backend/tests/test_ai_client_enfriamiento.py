@@ -63,6 +63,33 @@ def test_pasado_el_enfriamiento_se_vuelve_a_intentar(monkeypatch):
     assert llamadas.count("groq") == 2
 
 
+def test_una_clave_sin_creditos_se_aparta_por_horas_y_no_cada_diez_minutos(monkeypatch):
+    """Día de prueba 2026-11-23: `ollama_cloud` devolvió 402 en las 19 llamadas del día porque se reintentaba cada 10 minutos."""
+    import time
+
+    llamadas: list[str] = []
+    _red(monkeypatch, 402, llamadas)
+    asyncio.run(ai_client.generar_texto_ia_con_meta("hola"))
+    assert ai_client._FUERA_HASTA["groq"] - time.monotonic() > 5 * 3600
+
+
+def test_una_respuesta_vacia_se_cuenta_como_fallo_y_no_como_exito(monkeypatch):
+    """Día de prueba 2026-11-23: Groq (modelo de razonamiento) contestó 36 veces «bien» pero sin texto (`content` nulo) y la métrica lo contó como éxito."""
+    intentos: list[tuple[str, bool]] = []
+    monkeypatch.setattr(ai_client.ai_metrics, "registrar_intento", lambda proveedor, *, exitoso, **kw: intentos.append((proveedor, exitoso)))
+
+    async def falso(self, url, **kw):
+        if url == ai_client.GROQ_URL:
+            return httpx.Response(200, json={"choices": [{"message": {"content": None, "reasoning": "pensando…"}}]}, request=httpx.Request("POST", url))
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "de gemini"}]}}]}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", falso)
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "fake")
+    monkeypatch.setattr(settings, "GOOGLE_API_KEY", "fake")
+    assert asyncio.run(ai_client.generar_texto_ia_con_meta("hola"))[1] == "gemini"
+    assert ("groq", False) in intentos and ("groq", True) not in intentos and ("gemini", True) in intentos
+
+
 def test_una_respuesta_sin_texto_no_rompe_y_deja_seguir(monkeypatch):
     async def falso(self, url, **kw):
         if url == ai_client.GROQ_URL:

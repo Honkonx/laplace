@@ -2,11 +2,12 @@
 # Instalador de Laplace para Linux (y macOS / WSL): detecta, descarga, instala y configura todo lo necesario SIN tocar el Python,
 # el Node ni el PATH del sistema, y SIN permisos de administrador.
 #
-#   ./instalar.sh                    instalación normal (Python propio + dependencias + .env + base de datos; compila la web si hace falta) y al final
+#   ./instalar.sh                    instalación normal (Python propio + dependencias + .env + base de datos; la web y la PWA NO se compilan) y al final
 #                                    ofrece configurar tus conexiones (APIs) y crear tu administrador de la web
 #   ./instalar.sh --sin-asistente    no pregunta nada (solo crea el .env con los secretos propios); luego: ./configurar.sh
 #   ./instalar.sh --reconfigurar     al final abre directamente configurar (cambiar claves); no toca los secretos propios
-#   ./instalar.sh --con-node         instala también Node + pnpm propios y recompila la web (desarrollo)
+#   ./instalar.sh --con-web          instala Node + pnpm propios y compila la web y la PWA si faltan (sin esto el bot, el agente y la API funcionan igual)
+#   ./instalar.sh --con-node         como --con-web, pero recompila siempre (desarrollo)
 #   ./instalar.sh --con-ml           instala numpy/scipy/scikit-learn (reajuste semanal del modelo y evaluaciones)
 #   ./instalar.sh --con-pruebas      instala pytest, pytest-xdist, ruff y hypothesis (la suite: pytest backend/tests -n 6)
 #   ./instalar.sh --rehacer          borra y recrea el entorno de Python (runtime/venv)
@@ -25,16 +26,17 @@ PYTHON_VENV="$VENV/bin/python"
 PINES="$RAIZ/install/runtime-pins.json"
 cd "$RAIZ"
 
-SIN_ASISTENTE=0; RECONFIGURAR=0; CON_NODE=0; CON_ML=0; CON_PRUEBAS=0; REHACER=0
+SIN_ASISTENTE=0; RECONFIGURAR=0; CON_NODE=0; CON_WEB=0; CON_ML=0; CON_PRUEBAS=0; REHACER=0
 for arg in "$@"; do
   case "$arg" in
     --sin-asistente) SIN_ASISTENTE=1 ;;
     --reconfigurar) RECONFIGURAR=1 ;;
     --con-node) CON_NODE=1 ;;
+    --con-web) CON_WEB=1 ;;
     --con-ml) CON_ML=1 ;;
     --con-pruebas) CON_PRUEBAS=1 ;;
     --rehacer) REHACER=1 ;;
-    -h|--help) sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Opción desconocida: $arg (usa --help)" >&2; exit 2 ;;
   esac
 done
@@ -140,9 +142,9 @@ REQUISITOS=(-r backend/requirements.txt)
 ok "dependencias instaladas"
 
 # ---------------------------------------------------------------------------------------------------------------------------
-if [ "$CON_NODE" = 1 ] || [ ! -f "$RAIZ/frontend/dist/index.html" ]; then
+if [ "$CON_NODE" = 1 ] || [ "$CON_WEB" = 1 ]; then
   NODE_VERSION="$(pin_version node)"
-  paso "Node $NODE_VERSION y pnpm $(pin_simple pnpm) propios (para compilar la web)"
+  paso "Node $NODE_VERSION y pnpm $(pin_simple pnpm) propios (para compilar web y PWA)"
   NODE_DIR="$RUNTIME/node"
   ARCHIVO_NODE="$(pin_plataforma node "$PLATAFORMA" archivo)"; SHA_NODE="$(pin_plataforma node "$PLATAFORMA" sha256)"
   [ -n "$ARCHIVO_NODE" ] || fallo "No hay Node fijado para $PLATAFORMA en runtime-pins.json"
@@ -156,14 +158,25 @@ if [ "$CON_NODE" = 1 ] || [ ! -f "$RAIZ/frontend/dist/index.html" ]; then
   fi
   ok "Node $("$NODE_DIR/bin/node" --version)"
   export PATH="$NODE_DIR/bin:$PATH" COREPACK_HOME="$RUNTIME/corepack" COREPACK_ENABLE_DOWNLOAD_PROMPT=0 npm_config_store_dir="$RUNTIME/pnpm-store"
-  if [ -f "$RAIZ/frontend/package.json" ]; then
+  if [ -f "$RAIZ/frontend/package.json" ] && { [ "$CON_NODE" = 1 ] || [ ! -f "$RAIZ/frontend/dist/index.html" ]; }; then
     ( cd "$RAIZ/frontend" && corepack pnpm install --frozen-lockfile && corepack pnpm build ) || fallo "Falló la compilación de la web (frontend/)"
     ok "web compilada en frontend/dist"
-  else
+  elif [ ! -f "$RAIZ/frontend/dist/index.html" ]; then
     aviso "Este paquete no incluye los fuentes de la web (frontend/package.json): no se puede compilar. Usa el paquete que trae frontend/dist ya compilada."
   fi
+  if [ -f "$RAIZ/pwa/package.json" ] && { [ "$CON_NODE" = 1 ] || [ ! -f "$RAIZ/pwa/dist/index.html" ]; }; then
+    ( cd "$RAIZ/pwa" && corepack pnpm install --frozen-lockfile && corepack pnpm build ) || fallo "Falló la compilación de la PWA (pwa/)"
+    ok "PWA compilada en pwa/dist"
+  elif [ ! -f "$RAIZ/pwa/dist/index.html" ]; then
+    aviso "Este paquete no incluye pwa/dist ni los fuentes pwa/package.json: la PWA hermana no estará disponible."
+  fi
 else
-  paso "Web"; ok "frontend/dist ya está compilada (no hace falta Node)"
+  paso "Web y PWA"
+  if [ -f "$RAIZ/frontend/dist/index.html" ] && [ -f "$RAIZ/pwa/dist/index.html" ]; then
+    ok "frontend/dist y pwa/dist ya están compiladas (no hace falta Node)"
+  else
+    aviso "La web y la PWA no se compilan en esta instalación: el bot, el agente y la API funcionan igual. Para agregarlas: ./instalar.sh --con-web"
+  fi
 fi
 
 # ---------------------------------------------------------------------------------------------------------------------------
@@ -200,3 +213,4 @@ fi
 
 printf '\n%sListo.%s Para encender Laplace:  ./iniciar.sh\n' "$V" "$N"
 echo "   cambiar claves o proveedores: ./configurar.sh   |   control completo: ./laplace.sh (estado, detener, logs, doctor)"
+[ -f "$RAIZ/frontend/dist/index.html" ] || echo "   la web no está compilada: ./instalar.sh --con-web  (descarga Node y la compila; el resto funciona sin ella)"

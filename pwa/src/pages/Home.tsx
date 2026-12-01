@@ -1,127 +1,147 @@
 import { useEffect, useMemo, useState } from "react";
-import { GolesPorEquipo } from "@/components/GolesPorEquipo";
-import { Link } from "react-router-dom";
-import { ApiError, obtenerCatalogoPartidos, pedirPrediccion, type WebFixture, type WebLeague } from "@/lib/api";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
-import { HeroBanner } from "@/components/HeroBanner";
-import { formatearInicio } from "@/lib/hora";
-import { TelegramCard } from "@/components/TelegramCard";
-import { ProbabilidadBar } from "@/components/ProbabilidadBar";
-import { SinPronostico } from "@/components/SinPronostico";
-import { ControlVista, EsqueletosCarga, EstadoVacio } from "@/components/VistaPronosticos";
-import { agruparPorLiga, contar, filtrarPorVista, guardarVista, leerVistaGuardada, vistaPorDefecto, type Vista } from "@/lib/pronosticables";
+import { ApiError, obtenerCatalogoPartidos, type WebFixture, type WebLeague } from "@/lib/api";
+import { diasDeLaTira, isoLocal } from "@/lib/dias";
+import { useConteoPorDia } from "@/lib/usePortada";
+import { ControlFormaLista, guardarFormaLista, leerFormaLista, type FormaLista } from "@/components/FormaLista";
+import { EstadoVacioPartidos } from "@/components/EstadoVacioPartidos";
+import { EsqueletoPartidos } from "@/components/EsqueletoPartidos";
+import { FilaPartido } from "@/components/FilaPartido";
+import { LigaAcordeon } from "@/components/LigaAcordeon";
+import { PrediccionCard } from "@/components/PrediccionCard";
+import { SelectorPronostico } from "@/components/SelectorPronostico";
+import { TiraDias } from "@/components/TiraDias";
+import { contarPronosticables, filtrarPorModo, guardarModo, leerModoGuardado, modoPorDefecto, pronosticablesPrimero, type ModoPronostico } from "@/lib/pronosticables";
 
-function dateId(offset = 0) {
-  const date = new Date();
-  date.setDate(date.getDate() + offset);
-  return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
-}
+const FECHA_VALIDA = /^\d{4}-\d{2}-\d{2}$/;
 
-function Crest({ src, name }: { src: string | null; name: string }) {
-  const [fallo, setFallo] = useState(false);   // si el escudo no carga, se ve la inicial y no una imagen rota
-  return src && !fallo
-    ? <img src={src} alt={`Escudo ${name}`} className="h-7 w-7 object-contain" loading="lazy" onError={() => setFallo(true)} />
-    : <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-full bg-surface-light text-[10px]">{name.slice(0, 1)}</span>;
+function agruparPorLiga(fixtures: WebFixture[]): Array<{ liga: WebFixture["league"]; partidos: WebFixture[] }> {
+  const grupos = new Map<string, { liga: WebFixture["league"]; partidos: WebFixture[] }>();
+  for (const f of fixtures) {
+    const clave = `${f.league.id}|${f.league.name}`;
+    const grupo = grupos.get(clave) ?? { liga: f.league, partidos: [] };
+    grupo.partidos.push(f);
+    grupos.set(clave, grupo);
+  }
+  return [...grupos.values()];
 }
 
 export function Home() {
-  const { username } = useAuth();
-  const [offset, setOffset] = useState(0);
+  const [params] = useSearchParams();
+  const pedida = params.get("fecha") ?? "";
+  const [fechaIso, setFechaIso] = useState(() => (FECHA_VALIDA.test(pedida) ? pedida : isoLocal(new Date())));
   const [scope, setScope] = useState<"priority" | "all">("priority");
-  const [query, setQuery] = useState("");
-  const [league, setLeague] = useState("");
+  const [q, setQ] = useState("");
+  const [liga, setLiga] = useState("");
   const [fixtures, setFixtures] = useState<WebFixture[]>([]);
-  const [leagues, setLeagues] = useState<WebLeague[]>([]);
-  const [effectiveScope, setEffectiveScope] = useState("priority");
-  const [loading, setLoading] = useState(true);
+  const [ligas, setLigas] = useState<WebLeague[]>([]);
+  const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [vistaElegida, setVistaElegida] = useState<Vista | null>(() => leerVistaGuardada());
-  const date = dateId(offset);
+  const [modoElegido, setModoElegido] = useState<ModoPronostico | null>(() => leerModoGuardado());
+  const [forma, setForma] = useState<FormaLista>(() => leerFormaLista());
+
+  const dias = useMemo(() => diasDeLaTira(10), []);
+  const conteo = useConteoPorDia(dias[0]?.iso ?? fechaIso, dias.length);
+  const fecha = fechaIso.replaceAll("-", "");
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setLoading(true);
+      setCargando(true);
       setError(null);
-      obtenerCatalogoPartidos({ date, scope, league: league || undefined, q: query || undefined })
-        .then((data) => {
-          setFixtures(data.fixtures.filter((fixture) => fixture.status !== "FT").sort((a, b) => Number(!!b.pronosticable) - Number(!!a.pronosticable)));
-          setLeagues(data.leagues);
-          setEffectiveScope(data.scope);
-        })
-        .catch((reason: unknown) => setError(reason instanceof ApiError ? reason.message : "No se pudo cargar el catálogo."))
-        .finally(() => setLoading(false));
+      obtenerCatalogoPartidos({ date: fecha, scope, league: liga || undefined, q: q || undefined })
+        .then((r) => { setFixtures(r.fixtures); setLigas(r.leagues); })
+        .catch((e: unknown) => setError(e instanceof ApiError ? e.message : "No se pudo cargar el catálogo. Revisa tu conexión."))
+        .finally(() => setCargando(false));
     }, 180);
     return () => window.clearTimeout(timer);
-  }, [date, scope, league, query]);
+  }, [fecha, scope, liga, q]);
 
-  const visibleLeagues = useMemo(() => leagues.filter((item) => scope === "all" || item.priority), [leagues, scope]);
-  const conteo = useMemo(() => contar(fixtures), [fixtures]);
-  const vista = vistaPorDefecto(conteo, vistaElegida);
-  const grupos = useMemo(() => agruparPorLiga(filtrarPorVista(fixtures, vista)), [fixtures, vista]);
-  function elegirVista(nueva: Vista) { setVistaElegida(nueva); guardarVista(nueva); }
-  return <div className="space-y-5 pt-1">
-    <header><p className="text-sm text-text-muted">{username ? "Hola," : "Bienvenido"}</p><h1 className="font-display text-2xl font-bold">{username ?? "Pronóstico de fútbol"}</h1></header>
-    <HeroBanner titulo="Fútbol con cobertura" subtitulo="Datos visibles, filtros simples y análisis responsable" />
-    <TelegramCard />
-    <section className="rounded-xl border border-border bg-surface p-2">
-      <div className="grid grid-cols-4 gap-1">{[0, 1, 2, 3].map((day) => <button key={day} onClick={() => setOffset(day)} className={`min-h-11 rounded-lg py-2 text-xs ${offset === day ? "bg-accent text-on-accent" : "text-text-muted"}`}>{day === 0 ? "Hoy" : day === 1 ? "Mañana" : `+${day}`}</button>)}</div>
-      <div className="mt-2 flex gap-1"><button onClick={() => { setScope("priority"); setLeague(""); }} className={`min-h-11 flex-1 rounded-lg py-2 text-xs ${scope === "priority" ? "bg-surface-light text-text" : "text-text-muted"}`}>Relevantes</button><button onClick={() => { setScope("all"); setLeague(""); }} className={`min-h-11 flex-1 rounded-lg py-2 text-xs ${scope === "all" ? "bg-surface-light text-text" : "text-text-muted"}`}>Todas</button></div>
-      <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar equipo, partido o liga" aria-label="Buscar partido" className="mt-2 min-h-11 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm outline-none focus:border-accent" />
-      <select value={league} onChange={(event) => setLeague(event.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm"><option value="">Ligas visibles</option>{visibleLeagues.map((item) => <option key={`${item.id}-${item.name}`} value={item.id}>{item.name} ({item.count})</option>)}</select>
-      {scope === "priority" && effectiveScope === "fallback" && <p className="mt-2 rounded-lg bg-orange-400/10 p-2 text-xs text-conf-media">Hoy no hay cobertura de ligas prioritarias. Se muestra un catálogo de respaldo.</p>}
-    </section>
-    {loading && <EsqueletosCarga />}
-    {error && <p className="rounded-lg bg-red-500/10 p-3 text-sm text-conf-baja">{error}</p>}
-    {!loading && !error && fixtures.length > 0 && <ControlVista vista={vista} conteo={conteo} onChange={elegirVista} />}
-    {!loading && !error && fixtures.length === 0 && <p className="rounded-xl border border-dashed border-border p-4 text-sm text-text-muted">No hay partidos para estos filtros. Prueba otra fecha o abre todas las ligas.</p>}
-    {!loading && !error && fixtures.length > 0 && grupos.length === 0 && <EstadoVacio onVerTodos={() => elegirVista("todos")} />}
-    {!loading && grupos.map((grupo) => <section key={grupo.id} className="space-y-3">
-      <h2 className="flex items-baseline justify-between text-sm font-semibold"><span>{grupo.nombre}</span><span className="text-xs font-normal text-text-muted">{grupo.con} de {grupo.partidos.length} con pronóstico</span></h2>
-      {grupo.partidos.map((fixture) => <FixtureCard key={fixture.id} fixture={fixture} />)}
-    </section>)}
-  </div>;
-}
-
-function FixtureCard({ fixture }: { fixture: WebFixture }) {
   const { username } = useAuth();
-  const [result, setResult] = useState<Awaited<ReturnType<typeof pedirPrediccion>> | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  async function predict() {
-    if (!username) { setError("Inicia sesión para guardar y consultar este análisis."); return; }
-    setLoading(true); setError(null);
-    try { setResult(await pedirPrediccion({ match_id: fixture.id, local: fixture.home.name, visitante: fixture.away.name, liga: fixture.league.name, fecha: fixture.date.replaceAll("-", "") })); }
-    catch (reason) { setError(reason instanceof ApiError ? reason.message : "No se pudo calcular el análisis."); }
-    finally { setLoading(false); }
+  const ligasVisibles = useMemo(() => ligas.filter((l) => scope === "all" || l.priority), [ligas, scope]);
+  const proximos = useMemo(() => fixtures.filter((f) => f.status !== "FT"), [fixtures]);
+  const conteoPron = useMemo(() => contarPronosticables(proximos), [proximos]);
+  const modo = modoPorDefecto(conteoPron, modoElegido);
+  const visibles = useMemo(() => filtrarPorModo(proximos, modo), [proximos, modo]);
+  const grupos = useMemo(() => agruparPorLiga(visibles), [visibles]);
+  const muestraDe = useMemo(() => Object.fromEntries(ligas.map((l) => [l.id, l.muestra?.n])), [ligas]);   // la muestra la calcula el backend por liga
+
+  function elegirModo(nuevo: ModoPronostico) {
+    setModoElegido(nuevo);
+    guardarModo(nuevo);
   }
-  const consenso = result?.consenso;
-  const probs = consenso?.prob_ponderada
-    ?? (result?.modulos?.historico?.ok
-      ? {
-          local: result.modulos.historico.prob_local,
-          empate: result.modulos.historico.prob_empate,
-          visitante: result.modulos.historico.prob_visitante,
-        }
-      : result?.modulos?.poisson?.ok
-        ? {
-            local: result.modulos.poisson.prob_local,
-            empate: result.modulos.poisson.prob_empate,
-            visitante: result.modulos.poisson.prob_visitante,
-          }
-        : null);
-  const tienePronostico = Boolean(
-    consenso &&
-    consenso.total_modulos > 0 &&
-    consenso.pick_final &&
-    !consenso.pick_final.startsWith("Sin pronóstico") &&
-    probs,
+  function elegirForma(nueva: FormaLista) {
+    setForma(nueva);
+    guardarFormaLista(nueva);
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl">Partidos</h1>
+          <p className="mt-1 text-sm text-text-muted">
+            {cargando ? "Buscando partidos…" : `${visibles.length} ${visibles.length === 1 ? "partido" : "partidos"} en ${grupos.length} ${grupos.length === 1 ? "liga" : "ligas"} · hora de Chile`}
+          </p>
+        </div>
+        <ControlFormaLista forma={forma} onCambiar={elegirForma} />
+      </div>
+
+      <TiraDias dias={dias} activo={fechaIso} onElegir={setFechaIso} conteo={conteo} />
+
+      <SelectorPronostico modo={modo} conteo={conteoPron} onCambiar={elegirModo} />
+
+      {!username && !cargando && visibles.length > 0 && (
+        <p className="text-sm text-text-muted"><Link to="/entrar" className="font-medium text-accent underline underline-offset-2">Entra</Link> para pedir el pronóstico de cualquier partido.</p>
+      )}
+
+      <section aria-label="Filtros" className="panel space-y-3 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="sr-only" htmlFor="fecha-partidos">Elegir fecha</label>
+          <input id="fecha-partidos" type="date" value={fechaIso} onChange={(e) => e.target.value && setFechaIso(e.target.value)} className="field min-w-0 !w-auto" />
+          <div className="flex gap-1 sm:ml-auto" role="group" aria-label="Alcance de ligas">
+            <button type="button" aria-pressed={scope === "priority"} onClick={() => { setScope("priority"); setLiga(""); }} className={`btn ${scope === "priority" ? "btn-primary" : ""}`}>Relevantes</button>
+            <button type="button" aria-pressed={scope === "all"} onClick={() => { setScope("all"); setLiga(""); }} className={`btn ${scope === "all" ? "btn-primary" : ""}`}>Todas</button>
+          </div>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-[1fr_16rem]">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar liga, equipo o partido" aria-label="Buscar partido" className="field" />
+          <select value={liga} onChange={(e) => setLiga(e.target.value)} aria-label="Filtrar por liga" className="field">
+            <option value="">Todas las ligas visibles</option>
+            {ligasVisibles.map((l) => <option key={`${l.id}-${l.name}`} value={l.id}>{l.name} ({l.count})</option>)}
+          </select>
+        </div>
+      </section>
+
+      {error && <p role="alert" className="rounded-lg border border-conf-baja/50 p-3 text-sm text-conf-baja">{error}</p>}
+
+      <div aria-busy={cargando} className="space-y-4">
+      {cargando && <EsqueletoPartidos />}
+
+      {!cargando && !error && visibles.length === 0 && (
+        <EstadoVacioPartidos porFiltroPronostico={modo === "con" && proximos.length > 0} onVerTodos={() => elegirModo("todos")} />
+      )}
+
+      {!cargando && grupos.map(({ liga: l, partidos }) => (
+        <LigaAcordeon
+          key={`${l.id}-${l.name}`} nombre={l.name} pais={l.country} logo={l.logo} cantidad={partidos.length}
+          detalle={`${contarPronosticables(partidos).con} de ${partidos.length} con pronóstico`} muestra={muestraDe[l.id]}
+        >
+          {forma === "tarjetas" ? (
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {pronosticablesPrimero(partidos).map((f) => (
+                <PrediccionCard key={f.id} mostrarLiga={false} partido={{
+                  matchId: f.id, liga: f.league.name, local: f.home.name, visitante: f.away.name, fecha: f.date.replaceAll("-", ""),
+                  hora: f.kickoff, pronosticable: f.pronosticable, ligaLogo: null, localLogo: f.home.logo, visitanteLogo: f.away.logo,
+                }} />
+              ))}
+            </div>
+          ) : (
+            <ul className="fila-p-lista">{pronosticablesPrimero(partidos).map((f) => <FilaPartido key={f.id} f={f} />)}</ul>
+          )}
+        </LigaAcordeon>
+      ))}
+      </div>
+    </div>
   );
-  const quality = result?.calidad_datos;
-  return <article className="rounded-xl border border-border bg-surface p-3">
-    <div className="flex items-center gap-2 text-xs text-text-muted"><Crest src={fixture.league.logo} name={fixture.league.name} />{fixture.league.name}{fixture.pronosticable && <span className="ml-auto text-conf-alta" title="El bot tiene histórico de estos equipos">✔ con pronóstico</span>}</div>
-    <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center text-sm"><div className="flex flex-col items-center gap-1"><Crest src={fixture.home.logo} name={fixture.home.name} /><strong>{fixture.home.name}</strong></div><span className="text-text-dim">vs</span><div className="flex flex-col items-center gap-1"><Crest src={fixture.away.logo} name={fixture.away.name} /><strong>{fixture.away.name}</strong></div></div>
-    <div className="mt-3 flex items-center justify-between border-t border-border pt-3"><span className="text-xs text-text-muted">{formatearInicio(fixture.kickoff, "Horario por confirmar")} · <Link to={`/partido/${encodeURIComponent(fixture.id)}`} className="font-semibold text-accent">Ver detalle</Link></span><button onClick={() => void predict()} disabled={loading} className="min-h-11 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-on-accent disabled:opacity-50">{loading ? "Calculando…" : "Analizar"}</button></div>
-    {error && <p className="mt-3 text-xs text-conf-baja">{error}</p>}
-    {result && <div className="mt-3 border-t border-border pt-3">{tienePronostico && probs ? <><ProbabilidadBar local={fixture.home.name} visitante={fixture.away.name} probLocal={probs.local} probEmpate={probs.empate} probVisitante={probs.visitante} /><p className="mt-2 text-sm">Pick: <strong>{result.consenso.pick_final}</strong> · {result.consenso.confianza_final}</p><p className="mt-1 text-xs text-text-muted">{result.consenso.detalle}</p><GolesPorEquipo goles={result.modelo_laplace?.goles_por_equipo} local={fixture.home.name} visitante={fixture.away.name} marcador={result.modelo_laplace?.marcador_mas_probable} /></> : <SinPronostico motivos={result.motivos_sin_pronostico} referencia={result.referencia_tasa_base} detalle={quality?.reason || result.consenso?.detalle} fuentes={quality?.sources} />}</div>}
-  </article>;
 }

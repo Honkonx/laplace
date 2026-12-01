@@ -20,6 +20,7 @@ Toda ruta pública tiene límite de peticiones por dirección (`@limitar`) salvo
 |---|---|---|
 | `POST /api/v1/auth/login` y `POST /api/v1/auth/registro` | son la entrada a la cuenta | 5 por minuto |
 | `GET /api/v1/web/fixtures` | el catálogo de partidos de la web; solo las fechas de 3 días atrás a 14 adelante pueden consultar fuentes externas, el resto se sirve de la caché | 60 por minuto |
+| `GET /api/v1/web/fixtures/conteo` | cuántos partidos hay por día (total y de ligas relevantes) para la tira de fechas; lee **solo la caché**: nunca consulta fuentes ni gasta cuota (hasta 14 días) | 60 por minuto |
 | `GET /api/v1/partidos` | el calendario de la PWA y las herramientas del agente; misma ventana de fechas que el catálogo | 60 por minuto |
 | `GET /api/v1/partidos/pronosticables` | qué partidos tienen pronóstico propio; solo lee la caché | 60 por minuto |
 | `GET /api/v1/web/top-picks` | los picks ya publicados (también salen en el canal público); nunca genera nada | 60 por minuto |
@@ -27,6 +28,7 @@ Toda ruta pública tiene límite de peticiones por dirección (`@limitar`) salvo
 | `GET /api/v1/ligas/{liga_slug}` | la tabla de una liga con los resultados propios, sin simular ni gastar cuota; admite `?temporada=` | 60 por minuto |
 | `GET /api/v1/simulador` | qué ligas se pueden simular y desde qué plan (solo información; el cálculo, `GET /api/v1/simulador/{liga_slug}`, exige sesión y plan) | 30 por minuto |
 | `GET /api/v1/track-record` y `GET /api/v1/track-record/transparencia` | el registro público de aciertos con su intervalo de error: la honestidad del producto | 60 y 30 por minuto |
+| `GET /api/v1/track-record/por-dia` | aciertos por día de los últimos 30 días (hasta 120) para el calendario de Estadísticas; solo conteos agregados, nunca partidos sueltos | 30 por minuto |
 | `GET /api/v1/track-record/por-liga` y `GET /api/v1/track-record/calibracion` | acierto por liga y calibración con su n y su intervalo, «en vivo» e «histórico» por separado; solo agregados, nunca partidos sueltos (plan B, UI-6) | 30 por minuto |
 | `GET /api/v1/ml/equipo/{liga}/{equipo}` | lo que el modelo sabe de un equipo | 60 por minuto |
 | `GET /api/v1/ml/modelo` y `GET /api/v1/ml/health` | ficha y estado del modelo propio | 60 por minuto |

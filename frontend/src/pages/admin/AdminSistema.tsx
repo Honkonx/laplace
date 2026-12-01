@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, obtenerEventosOps, obtenerSenalesOps, textoPsi, type EventoOps, type EventosOps, type SenalesOps } from "@/lib/api";
+import { CuotasTopes } from "@/components/CuotasTopes";
+import { HoyPorFuente } from "@/components/HoyPorFuente";
 import { ModoAutomatico } from "@/components/ModoAutomatico";
 
 const REFRESCO_MS = 30_000;
@@ -106,6 +108,8 @@ function Contenido({ s, ev }: { s: SenalesOps; ev: EventosOps }) {
   return (
     <div className="space-y-6">
       <ModoAutomatico />
+      <HoyPorFuente />
+      <CuotasTopes />
 
       <Semaforo abiertos={ev.abiertos} />
 

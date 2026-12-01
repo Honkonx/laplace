@@ -51,10 +51,14 @@ def estado_esquema(url: str | None = None) -> dict:
 
         cabeza = ScriptDirectory.from_config(_config()).get_current_head()
         engine = create_engine(url or settings.DATABASE_URL)
+        alembic_log = logging.getLogger("alembic.runtime.migration")
+        nivel = alembic_log.level
+        alembic_log.setLevel(logging.WARNING)       # solo para leer: «Context impl SQLiteImpl» cada 10 minutos eran ~1.300 líneas al día (D7); aplicar migraciones sí las registra
         try:
             with engine.connect() as con:
                 actual = MigrationContext.configure(con).get_current_revision()
         finally:
+            alembic_log.setLevel(nivel)
             engine.dispose()
         return {"actual": actual, "cabeza": cabeza, "al_dia": actual == cabeza}
     except Exception as exc:  # noqa: BLE001 — diagnosticar nunca debe tumbar el arranque

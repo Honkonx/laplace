@@ -33,6 +33,7 @@ from backend.api.services import consenso_ia as consenso_ia_svc
 from backend.api.services import motor as motor_svc
 from backend.api.services.ai_prompt_canal import construir_prompt_canal, parsear_respuesta_canal
 from backend.api.services.ai_client import AnalisisIAError, generar_texto_ia
+from backend.api.core import cuotas
 from backend.api.services import ia_simple_laboratorio
 from backend.api.services.ligas import get_liga_avg
 from backend.api.services import laboratorio_pronosticos
@@ -499,7 +500,7 @@ async def generar_top_picks_dia(db: Session, client: httpx.AsyncClient, ahora: d
     # La IA simple es un comparador experimental, no una condición para publicar. Se limita a
     # una muestra diaria para respetar la cuota y deja proveedor/modelo/respuesta cruda trazables.
     if settings.LAB_IA_SIMPLE_ACTIVA:
-        for candidato in elegibles[:settings.LAB_IA_SIMPLE_MAX_PARTIDOS]:
+        for candidato in elegibles[:cuotas.valor("ia_partidos_top_picks")]:
             try:
                 hipotesis, crudo, proveedor, modelo = await ia_simple_laboratorio.generar_hipotesis(
                     candidato["local"], candidato["visitante"], candidato["liga"]

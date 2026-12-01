@@ -1,6 +1,5 @@
-import { request } from "./cliente";
-
 // Lecturas guardadas de un partido (GET /api/v1/web/partidos/{id}/lecturas). Público y de solo lectura.
+import { request } from "./cliente";
 
 export type Lado = "local" | "empate" | "visitante";
 export interface Lectura {

@@ -19,7 +19,7 @@ export function ProbabilidadBar({ local, visitante, probLocal, probEmpate, probV
 
   return (
     <div className="w-full">
-      <div role="img" aria-label={`Probabilidad estimada: ${descripcion}`} className="flex h-3 w-full gap-px overflow-hidden rounded-[4px] bg-surface-light">
+      <div role="img" aria-label={`Probabilidad estimada: ${descripcion}`} className="barra-llena flex h-3 w-full gap-px overflow-hidden rounded-[4px] bg-surface-light">
         {filas.map((f) => (
           <div key={f.clave} className={`${f.color} h-full transition-[width] duration-500 ease-out`} style={{ width: `${f.valor}%` }} />
         ))}

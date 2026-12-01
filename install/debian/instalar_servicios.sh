@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala las unidades de systemd de Laplace (backend y agente) en Debian y derivadas.
+# Instala las unidades de systemd de Laplace (backend, PWA y agente) en Debian y derivadas.
 #
 #   ./instalar_servicios.sh --usuario    unidades de USUARIO (~/.config/systemd/user): sin sudo, sin endurecimiento; sirve para probar y para un equipo personal
 #   sudo ./instalar_servicios.sh --sistema   unidades del SISTEMA con un usuario propio sin privilegios (`laplace`), endurecidas, que arrancan con el equipo
@@ -27,7 +27,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$MODO" ] || { echo "Falta el modo: --usuario, --sistema, --quitar-usuario, --quitar-sistema o --ver (usa --help)" >&2; exit 2; }
 
-UNIDADES=(laplace-backend.service laplace-agente.service laplace.target laplace-backup.service laplace-backup.timer)
+UNIDADES=(laplace-backend.service laplace-pwa.service laplace-agente.service laplace.target laplace-backup.service laplace-backup.timer)
 
 # Rellena una plantilla según el modo (sistema o usuario).
 generar() {  # plantilla modo(sistema|usuario)
@@ -66,7 +66,7 @@ case "$MODO" in
     destino="$HOME/.config/systemd/user"; mkdir -p "$destino"
     for u in "${UNIDADES[@]}"; do generar "$u" usuario > "$destino/$u"; done
     systemctl --user daemon-reload
-    systemctl --user enable laplace-backend.service laplace-agente.service laplace.target >/dev/null 2>&1 || true
+    systemctl --user enable laplace-backend.service laplace-pwa.service laplace-agente.service laplace.target >/dev/null 2>&1 || true
     [ "$CON_RESPALDO" = 1 ] && systemctl --user enable --now laplace-backup.timer && echo "Respaldo diario habilitado (laplace-backup.timer)."
     echo "Unidades de usuario instaladas en $destino."
     echo "Encender:   systemctl --user start laplace.target"
@@ -84,17 +84,17 @@ case "$MODO" in
     for u in "${UNIDADES[@]}"; do generar "$u" sistema > "/etc/systemd/system/$u"; done
     [ -d /etc/logrotate.d ] && sed "s#@RAIZ@#$RAIZ#g" "$AQUI/laplace.logrotate" > /etc/logrotate.d/laplace
     systemctl daemon-reload
-    systemctl enable laplace-backend.service laplace-agente.service laplace.target
+    systemctl enable laplace-backend.service laplace-pwa.service laplace-agente.service laplace.target
     [ "$CON_RESPALDO" = 1 ] && systemctl enable --now laplace-backup.timer && echo "Respaldo diario habilitado (laplace-backup.timer)."
     echo "Unidades del sistema instaladas. Encender: sudo systemctl start laplace.target"
     echo "Registros: journalctl -u laplace-backend -f" ;;
   --quitar-usuario)
-    systemctl --user disable --now laplace.target laplace-backend.service laplace-agente.service laplace-backup.timer 2>/dev/null || true
+    systemctl --user disable --now laplace.target laplace-backend.service laplace-pwa.service laplace-agente.service laplace-backup.timer 2>/dev/null || true
     for u in "${UNIDADES[@]}"; do rm -f "$HOME/.config/systemd/user/$u"; done
     systemctl --user daemon-reload; echo "Unidades de usuario quitadas." ;;
   --quitar-sistema)
     [ "$(id -u)" -eq 0 ] || { echo "El modo --quitar-sistema necesita root (sudo)." >&2; exit 1; }
-    systemctl disable --now laplace.target laplace-backend.service laplace-agente.service laplace-backup.timer 2>/dev/null || true
+    systemctl disable --now laplace.target laplace-backend.service laplace-pwa.service laplace-agente.service laplace-backup.timer 2>/dev/null || true
     for u in "${UNIDADES[@]}"; do rm -f "/etc/systemd/system/$u"; done
     rm -f /etc/logrotate.d/laplace
     systemctl daemon-reload; echo "Unidades del sistema quitadas (el usuario laplace y /etc/laplace se conservan)." ;;

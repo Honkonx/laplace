@@ -66,3 +66,9 @@ def test_lo_que_escribe_o_calcula_el_producto_no_es_publico_sin_limite(actual):
     assert por_ruta[("backend", "GET", "/api/v1/simulador/{liga_slug}")] == "sesion_con_plan"
     assert not [k for k, tipo in por_ruta.items() if k[2].startswith("/api/v1/admin") and tipo != "admin"]
     assert not [k for k, tipo in por_ruta.items() if k[0] == "agente" and k[2].startswith("/api/v1/agent") and tipo in PUBLICOS]
+
+
+def test_la_superficie_no_depende_de_que_la_web_este_compilada():
+    """Sin `frontend/dist` la raíz es una página fija que explica cómo agregar la web; con él, la sirve la web. Ninguna de las dos es una ruta de la API y no se cuentan: un clon limpio no trae `dist`."""
+    assert not [f for f in _calcular() if f["servicio"] == "backend" and f["ruta"] in {"/", "/*"}]
+

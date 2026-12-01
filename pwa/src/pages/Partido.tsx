@@ -57,7 +57,7 @@ export function Partido() {
     return (
       <div role="alert" className="panel space-y-3 p-8 text-center">
         <p className="text-sm text-conf-baja">{error}</p>
-        <div className="flex justify-center gap-2"><button type="button" className="btn" onClick={cargar}>Reintentar</button><Link to="/" className="btn">Ver partidos</Link></div>
+        <div className="flex justify-center gap-2"><button type="button" className="btn" onClick={cargar}>Reintentar</button><Link to="/partidos" className="btn">Ver partidos</Link></div>
       </div>
     );
   }
@@ -79,12 +79,12 @@ export function Partido() {
           {d.guardadas > 0 ? (
             <>
               <p className="font-medium">Hay {d.guardadas} {d.guardadas === 1 ? "lectura guardada" : "lecturas guardadas"} de este partido.</p>
-              <p className="text-sm text-text-muted">Se muestran cuando el partido termina, para compararlas con el resultado. Para ver el pronóstico antes, pídelo desde <Link to="/">Partidos</Link>.</p>
+              <p className="text-sm text-text-muted">Se muestran cuando el partido termina, para compararlas con el resultado. Para ver el pronóstico antes, pídelo desde <Link to="/partidos">Partidos</Link>.</p>
             </>
           ) : (
             <>
               <p className="font-medium">Todavía no hay lecturas guardadas de este partido.</p>
-              <p className="text-sm text-text-muted">Se guardan solas antes de que se juegue. <Link to="/">Volver a partidos</Link></p>
+              <p className="text-sm text-text-muted">Se guardan solas antes de que se juegue. <Link to="/partidos">Volver a partidos</Link></p>
             </>
           )}
         </div>

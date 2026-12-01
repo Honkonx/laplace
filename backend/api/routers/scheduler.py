@@ -54,6 +54,7 @@ JOB_TOP_PICKS = "wfd_top_picks"
 JOB_RESULTADOS = "wfe_resultados"
 JOB_VERIFICACION = "verificar_partidos"
 JOB_INFORME_SEMANAL = "informe_semanal"
+JOB_INFORME_DIARIO = "informe_diario"
 JOB_LAPLACE_AGENTS = "laplace_agents_autoeval"
 JOB_FUENTES_DEPORTIVAS = "fuentes_deportivas_health"
 JOB_REFRESCO_CUOTAS = "refresco_cuotas"
@@ -69,6 +70,7 @@ VENTANA_MINUTOS = {
     JOB_RESULTADOS: 180,
     JOB_VERIFICACION: 30,
     JOB_INFORME_SEMANAL: 10_200,   # semanal (domingo 21:30): 7 días + margen
+    JOB_INFORME_DIARIO: 1_560,     # diario (21:30 y, para el día anterior, 09:30): 24 h + 2 de margen
     JOB_TOP_PICKS: 1_560,
     JOB_LAPLACE_AGENTS: 1_560,
     JOB_FUENTES_DEPORTIVAS: 1_560,

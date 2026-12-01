@@ -40,7 +40,7 @@ def test_generar_hipotesis_json_valido_devuelve_hipotesis_cruda_proveedor_y_mode
     assert crudo == texto
     assert (proveedor, modelo) == ("groq", "modelo-x")
     kwargs = mock.await_args.kwargs
-    assert kwargs["rol"] == "laboratorio" and kwargs["max_tokens"] == 180 and kwargs["temperature"] == 0.2
+    assert kwargs["rol"] == "laboratorio" and kwargs["max_tokens"] == 600 and kwargs["temperature"] == 0.2
     assert "River vs Boca" in mock.await_args.args[0]
 
 

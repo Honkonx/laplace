@@ -13,6 +13,7 @@ mismo que cualquier otro entorno Linux una vez que hay un venv con estas depende
 from __future__ import annotations
 
 import logging
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -185,10 +186,9 @@ class Settings(BaseSettings):
     # Enfriamiento por evento: el mismo fallo no se reenvía antes de N segundos (0 = sin enfriamiento). Lo suprimido se cuenta y se informa en el siguiente envío.
     ALERT_COOLDOWN_SEGUNDOS: int = 600
 
-    # CORS — orígenes permitidos para llamadas desde navegador (ej. `frontend/` en Vercel o
-    # `astro dev` local, si algún endpoint se termina llamando directo desde el navegador en
-    # vez de vía proxy Astro server-side). Lista separada por comas, ej:
-    # "https://mi-sitio.example,http://localhost:9002". Default vacío =
+    # CORS — orígenes permitidos para llamadas browser-to-API (web/PWA locales o hostnames
+    # públicos). Lista exacta separada por comas, ej: "https://pwa.example,http://localhost:9003".
+    # Default vacío =
     # restrictivo (CORSMiddleware con allow_origins=[] no agrega el header para ningún
     # origen) — nunca "*" junto con allow_credentials=True: eso permitiría a CUALQUIER sitio
     # leer respuestas autenticadas del usuario vía JS (agujero real, no teórico).
@@ -275,3 +275,11 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
+
+
+def opciones_de_documentacion() -> dict:
+    """`/docs`, `/redoc` y `/openapi.json` describen todas las rutas (también las de administración): al publicar por un túnel quedarían abiertas a cualquiera.
+    Van cerradas salvo `LAPLACE_DOCS=1`, para desarrollo local y para verificar un endpoint nuevo (`deploy-safety.md`)."""
+    if os.getenv("LAPLACE_DOCS", "").strip() == "1":
+        return {}
+    return {"docs_url": None, "redoc_url": None, "openapi_url": None}
