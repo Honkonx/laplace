@@ -97,8 +97,9 @@ async def obtener_prediccion_externa_bsd(
     if not mejor:
         return None
 
-    outcome = mejor.get("outcome") or mejor.get("predicted_outcome") or ""
-    confianza = float(mejor.get("confidence") or mejor.get("confidence_score") or 0)
+    outcome, confianza = _resultado_y_confianza(mejor)
+    if outcome is None:
+        return None   # sin pronóstico 1X2 legible: mejor no devolver nada que un «Empate 0 %» inventado
     if outcome == "home":
         pick, pick_nombre = "Local", local
     elif outcome == "away":
@@ -112,6 +113,49 @@ async def obtener_prediccion_externa_bsd(
         "pick_nombre": pick_nombre,
         "confianza_pct": round(confianza * 100),
         "fuente": "bsd_ml",
+        **_extras_informativos(mejor),
+    }
+
+
+def _porcentaje(valor: object) -> float | None:
+    try:
+        return None if valor is None else float(valor)
+    except (TypeError, ValueError):
+        return None
+
+
+def _son_porcentajes_validos(valores) -> bool:
+    """Cada uno en [0, 100] y suma 100 ± 2 (las cinco muestras reales del 2026-12-09 suman 100,0 a 100,1): lo que no cumple no se usa."""
+    lista = list(valores)
+    return all(0.0 <= v <= 100.0 for v in lista) and abs(sum(lista) - 100.0) <= 2.0
+
+
+def _resultado_y_confianza(p: dict) -> tuple[str | None, float]:
+    """`(home|draw|away, confianza 0-1)` de una predicción de BSD v2.
+
+    La forma real (muestra del 2026-12-09) es `markets.match_result = {prob_home, prob_draw, prob_away, predicted}` con porcentajes de 0 a 100; los campos `outcome` y
+    `confidence` que se leían antes no existen en esa respuesta y todo salía «Empate 0 %». Se conservan como respaldo por si otra versión del servicio los trae."""
+    mr = (p.get("markets") or {}).get("match_result") or {}
+    probs = {k: _porcentaje(mr.get(f"prob_{k}")) for k in ("home", "draw", "away")}
+    if all(v is not None for v in probs.values()) and _son_porcentajes_validos(probs.values()):
+        mejor = max(probs, key=lambda k: probs[k])
+        predicho = {"H": "home", "D": "draw", "A": "away"}.get(str(mr.get("predicted") or "").upper(), mejor)
+        return predicho, (probs[predicho] or 0.0) / 100.0
+    outcome = p.get("outcome") or p.get("predicted_outcome")
+    if outcome in ("home", "draw", "away"):
+        return outcome, float(p.get("confidence") or p.get("confidence_score") or 0)
+    return None, 0.0
+
+
+def _extras_informativos(p: dict) -> dict:
+    """Goles esperados y probabilidades de goles de BSD: se guardan para medirlos en sombra; no entran al consenso."""
+    m = p.get("markets") or {}
+    xg = m.get("expected_goals") or {}
+    return {
+        "xg_local": _porcentaje(xg.get("home")),
+        "xg_visit": _porcentaje(xg.get("away")),
+        "prob_over25_pct": _porcentaje((m.get("over_under") or {}).get("prob_over_25")),
+        "prob_btts_pct": _porcentaje((m.get("btts") or {}).get("prob_yes")),
     }
 
 

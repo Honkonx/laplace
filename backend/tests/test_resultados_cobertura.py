@@ -60,10 +60,14 @@ def _evento_bsd(local="River Plate", visita="Boca Juniors", gl=2, gv=1):
             "league": {"name": "Liga Profesional"}}
 
 
-def _fixture_apif(fid=10, status="FT", gl=1, gv=1, local="Lanus", visita="Banfield"):
-    return {"fixture": {"id": fid, "status": {"short": status}, "date": f"{FECHA}T20:00:00+00:00"},
-            "teams": {"home": {"name": local}, "away": {"name": visita}}, "league": {"name": "Liga X"},
-            "goals": {"home": gl, "away": gv}}
+def _fixture_apif(fid=10, status="FT", gl=1, gv=1, local="Lanus", visita="Banfield", fulltime=None):
+    """`fulltime` es el marcador de 90 minutos (`score.fulltime`); en AET/PEN `goals` incluye la prórroga."""
+    f = {"fixture": {"id": fid, "status": {"short": status}, "date": f"{FECHA}T20:00:00+00:00"},
+         "teams": {"home": {"name": local}, "away": {"name": visita}}, "league": {"name": "Liga X"},
+         "goals": {"home": gl, "away": gv}}
+    if fulltime is not None:
+        f["score"] = {"fulltime": {"home": fulltime[0], "away": fulltime[1]}}
+    return f
 
 
 def _comparativo(db, pid="fx1", **extra):
@@ -131,7 +135,7 @@ def test_apif_sin_clave_o_sin_ids_no_consulta(monkeypatch):
 
 
 def test_apif_agrupa_en_lotes_de_20_y_parsea_fixtures():
-    cliente = _ClienteFalso({"/fixtures?id": _Resp({"response": [_fixture_apif(10, "AET", 2, 1)]})})
+    cliente = _ClienteFalso({"/fixtures?id": _Resp({"response": [_fixture_apif(10, "AET", 2, 1, fulltime=(2, 1))]})})
     ids = [str(i) for i in range(10, 35)]  # 25 ids => 2 llamadas
     res = _correr(svc._consultar_fixtures_apifootball(cliente, ids))
     assert len(cliente.llamadas) == 2
@@ -232,7 +236,7 @@ def test_actualizar_resultados_bsd_gana_sobre_apif_y_califica(db_session):
 @pytest.mark.parametrize("status,gl,gv,ganador", [("FT", 1, 0, "local"), ("AET", 1, 2, "visitante"), ("PEN", 2, 2, "empate")])
 def test_actualizar_resultados_marcadores_terminados(db_session, monkeypatch, status, gl, gv, ganador):
     monkeypatch.setattr(settings, "BSD_API_KEY", "")
-    cliente = _ClienteFalso({"/fixtures?id": _Resp({"response": [_fixture_apif(77, status, gl, gv)]})})
+    cliente = _ClienteFalso({"/fixtures?id": _Resp({"response": [_fixture_apif(77, status, gl, gv, fulltime=(gl, gv))]})})
     out = _correr(svc.actualizar_resultados(db_session, cliente, ["77"], FECHA))
     assert out["resumen"]["actualizados"] == 1
     assert out["detalle"][0]["resultado"]["ganador"] == ganador
@@ -294,3 +298,20 @@ def test_actualizar_resultados_toma_pendientes_del_dia_para_buscar_en_bsd(db_ses
     out = _correr(svc.actualizar_resultados(db_session, cliente, ["fxB"], FECHA))
     assert out["resumen"]["sin_datos"] == 1
     assert any("/events/" in u for u in cliente.llamadas)  # tenía local/visitante => probó BSD primero
+
+
+def test_con_prorroga_el_resultado_es_el_de_90_minutos(db_session, monkeypatch):
+    """`goals` 1-2 con prórroga pero 1-1 a los 90: para un pronóstico 1X2 el resultado es empate, no visitante."""
+    monkeypatch.setattr(settings, "BSD_API_KEY", "")
+    cliente = _ClienteFalso({"/fixtures?id": _Resp({"response": [_fixture_apif(88, "AET", 1, 2, fulltime=(1, 1))]})})
+    out = _correr(svc.actualizar_resultados(db_session, cliente, ["88"], FECHA))
+    fila = db_session.query(ResultadoPartido).filter_by(fixture_id="88").one()
+    assert out["resumen"]["actualizados"] == 1 and (fila.goles_local, fila.goles_visitante, fila.ganador) == (1, 1, "empate")
+
+
+def test_con_prorroga_sin_marcador_de_90_no_se_inventa_un_cero_a_cero(db_session, monkeypatch):
+    monkeypatch.setattr(settings, "BSD_API_KEY", "")
+    cliente = _ClienteFalso({"/fixtures?id": _Resp({"response": [_fixture_apif(89, "PEN", 2, 2)]})})
+    out = _correr(svc.actualizar_resultados(db_session, cliente, ["89"], FECHA))
+    assert out["resumen"]["actualizados"] == 0 and out["resumen"]["pendientes"] == 1
+    assert db_session.query(ResultadoPartido).filter_by(fixture_id="89").count() == 0

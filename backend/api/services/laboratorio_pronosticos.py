@@ -19,6 +19,7 @@ from backend.api.models.partidos import ResultadoPartido
 from backend.api.models.predicciones import ExperimentoPronostico, PronosticoExperimental
 from backend.api.services import modelo_historico as modelo_historico_svc
 from backend.api.services.calificacion_goles import resumen_goles
+from backend.api.services.fechas_bd import normalizar_fecha_bd
 
 log = logging.getLogger("laplace.laboratorio_pronosticos")
 
@@ -95,6 +96,7 @@ def registrar_pronostico(db: Session, *, experimento_codigo: str, partido_id: st
     """
     if not partido_id or not experimento_codigo or not variante:
         raise ValueError("partido_id, experimento_codigo y variante son obligatorios")
+    fecha_partido = normalizar_fecha_bd(fecha_partido)  # una sola forma en la base (AAAA-MM-DD); un filtro por texto no debe dejar fuera filas AAAAMMDD en silencio
     kickoff = _parse_datetime(hora_kickoff)
     corte = _parse_datetime(corte_datos_en)
     if kickoff and corte and corte >= kickoff:
@@ -143,6 +145,15 @@ def registrar_pronostico(db: Session, *, experimento_codigo: str, partido_id: st
 
     verificacion.encolar_seguro(db, partido_id=partido_id, fecha_partido=fecha_partido, local=local, visitante=visitante, liga=liga, inicio_utc=hora_kickoff, origen="laboratorio", ahora=ahora)   # `ahora`: el reloj simulado de la máquina del tiempo
     return fila
+
+
+def _observacion_pendiente(db: Session, partido_id: str, variante: str) -> PronosticoExperimental | None:
+    """La observación sin evaluar de esa variante para el partido, si existe."""
+    return db.query(PronosticoExperimental).filter(
+        PronosticoExperimental.partido_id == partido_id,
+        PronosticoExperimental.variante == variante,
+        PronosticoExperimental.resultado_real.is_(None),
+    ).first()
 
 
 def _pendiente(db: Session, partido_id: str, variante: str) -> bool:
@@ -333,6 +344,9 @@ def registrar_ia_simple(db: Session, *, partido_id: str, fecha_partido: str, loc
     pick = str(respuesta.get("pick") or "").strip().casefold()
     if pick not in {"local", "empate", "visitante"}:
         raise ValueError("la hipótesis IA debe declarar pick local, empate o visitante")
+    previa = _observacion_pendiente(db, partido_id, "ia_simple")
+    if previa is not None:      # el corte es `_now()` con segundos: sin esto, dos llamadas en segundos distintos duplicaban la observación
+        return previa
     probs = (respuesta.get("prob_local"), respuesta.get("prob_empate"), respuesta.get("prob_visitante"))
     return registrar_pronostico(
         db, experimento_codigo="ia_simple", partido_id=partido_id, fecha_partido=fecha_partido,
@@ -352,6 +366,9 @@ def registrar_referencia_humana(db: Session, *, partido_id: str, fecha_partido: 
                                 marcador_probable: str | None = None) -> PronosticoExperimental:
     """Registra una referencia humana atribuida, sin darle peso al consenso público."""
     alias_limpio = "".join(c for c in alias.strip().lower() if c.isalnum() or c in "_-")[:48] or "anonimo"
+    previa = _observacion_pendiente(db, partido_id, f"human:{alias_limpio}")
+    if previa is not None:
+        return previa
     return registrar_pronostico(
         db, experimento_codigo="human_reference", partido_id=partido_id, fecha_partido=fecha_partido,
         local=local, visitante=visitante, liga=liga, hora_kickoff=hora_kickoff,

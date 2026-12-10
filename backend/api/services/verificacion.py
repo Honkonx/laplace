@@ -20,8 +20,9 @@ import httpx
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from backend.api.core.horario import DURACION_PARTIDO_MIN, a_texto_utc, a_utc, fecha_chile
+from backend.api.core.horario import DURACION_PARTIDO_MIN, a_texto_utc, a_utc, dia_de_cuota, fecha_chile
 from backend.api.core.config import settings
+from backend.api.core.estados import TERMINADOS_API
 from backend.api.core.tiempo import utc_ahora
 from backend.api.db import partidos_repo
 from backend.api.models.partidos import PartidoDia, ResultadoPartido
@@ -37,7 +38,7 @@ MAX_APIF_POR_CORRIDA = 5
 LIMITE_POR_CORRIDA = 60
 ATRASO_ALARMA_MIN = 90
 ESTADOS_ABIERTOS = ("pendiente", "en_juego", "aplazado")
-TERMINADOS = frozenset({"FT", "AET", "PEN"})
+TERMINADOS = TERMINADOS_API
 APLAZADOS = frozenset({"PST", "SUSP", "INT"})
 CANCELADOS = frozenset({"CANC", "ABD", "AWD", "WO"})
 EN_JUEGO = frozenset({"1H", "HT", "2H", "ET", "BT", "P", "LIVE"})
@@ -146,7 +147,7 @@ class FuenteReal:
 
         if fecha in self._livescore:
             return self._livescore[fecha]
-        hoy = utc_ahora().strftime("%Y-%m-%d")
+        hoy = dia_de_cuota()   # el mismo día de Chile que usa el colector con el que comparte presupuesto (H10)
         if self.restantes_fechas <= 0 or int(col.consumo_colector_hoy(self.db, hoy).get("peticiones", 0)) >= col.tope_peticiones_dia():
             return []
         self.restantes_fechas -= 1
@@ -188,12 +189,20 @@ class FuenteReal:
             bsd = await svc._bsd_buscar_resultado(client, v.local, v.visitante, v.fecha_partido)
             if bsd:
                 return {**bsd, "fuente": "bsd"}
-        if v.partido_id.isdigit() and self.restante_apif > 0:
+        fid = self._id_de_api_football(v)
+        if fid and self.restante_apif > 0:
             self.restante_apif -= 1
-            datos = (await svc._consultar_fixtures_apifootball(client, [v.partido_id])).get(v.partido_id)
+            datos = (await svc._consultar_fixtures_apifootball(client, [fid])).get(fid)
             if datos:
                 return {**datos, "fuente": "api-football"}
         return None
+
+    def _id_de_api_football(self, v: Verificacion) -> str | None:
+        """El id de api-football de este partido, solo si se sabe que lo es (H7). Un `partido_id` numérico puede ser de LiveScore: mandarlo a `fixtures?id=` de api-football
+        gastaba cuota y podía devolver OTRO partido. Se confía en `partidos_dia.apifootball_fixture_id` (lo escribe la resolución de ids y los fixtures de top_picks)."""
+        fila = self.db.query(PartidoDia.apifootball_fixture_id).filter(PartidoDia.match_id == v.partido_id, PartidoDia.apifootball_fixture_id.isnot(None)).first()
+        fid = str(fila[0]).strip() if fila else ""
+        return fid if fid.isdigit() else None
 
 
 # ─────────────────────────────────────────────── cierre

@@ -87,3 +87,17 @@ Una fuente que no figura aquí requiere leer su licencia antes de usarla.
 - **Oráculo** (solo con datos inventados): cuánto le falta al modelo para igualar a la verdad conocida.
 
 Con pocos partidos los intervalos son anchos: una diferencia pequeña con un intervalo que cruza el cero no se puede distinguir del azar.
+
+## Banco de pruebas de la IA (`ia`)
+
+Mide cómo se comporta la IA del análisis cuando **no conoce el resultado**: a cada IA se le entrega solo el prompt de producción, armado con lo que se sabía antes del partido, y el marcador se compara después. Sirve para ver **qué entra, qué sale, cómo razona** y qué pasa con pocos o muchos datos.
+
+```
+python sandbox/laplace_sandbox.py ia --casos 20 --repeticiones 2                                   # proveedor simulado: valida el arnés, sin IA ni red
+python sandbox/laplace_sandbox.py ia --fuente historica --liga E0 --desde 2024-01-01 --casos 30    # partidos reales con el resultado oculto
+python sandbox/laplace_sandbox.py ia --proveedor real --acepto-gastar-cuota --tope-llamadas 40      # IA real: GASTA CUOTA y envía los prompts a los proveedores
+```
+
+Niveles de datos (el mismo partido en todos): `ninguno` (solo nombres), `pocos` (forma y goles), `medio` (+ tabla y H2H), `sin_referencia` (+ cuotas, sin la referencia del consenso), `mucho` (todo lo de producción) y `contrario` (cuotas invertidas: datos engañosos). Formatos: `texto` y `json`.
+
+El informe (`sandbox/salidas/ia/*.md`) trae, por nivel y formato: respuestas interpretables, acierto con intervalo frente a «siempre local», al favorito por cuotas y al techo del oráculo, acuerdo con el consenso, cifras inventadas, consistencia entre repeticiones, latencia y tokens; además cuánto cambia el pick al dar más datos y **transcripciones** del prompt y de la respuesta. Los resultados del proveedor `simulado` miden el arnés y nunca a una IA. No se usan las tasas base históricas (traerían el futuro).

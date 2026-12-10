@@ -35,6 +35,14 @@ def normalizar_fecha_bd(fecha: object) -> str:
         raise FechaBdInvalida(f"fecha inválida {texto!r}: no existe en el calendario") from exc
 
 
+def fecha_bd_o_none(fecha: object) -> str | None:
+    """Como `normalizar_fecha_bd`, pero para rutas accesorias que no deben romperse por una fecha mala: devuelve `YYYY-MM-DD` o `None` (nunca guarda el texto crudo)."""
+    try:
+        return normalizar_fecha_bd(fecha)
+    except FechaBdInvalida:
+        return None
+
+
 def es_fecha_bd_valida(fecha: object) -> bool:
     try:
         normalizar_fecha_bd(fecha)

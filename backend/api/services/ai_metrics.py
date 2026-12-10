@@ -26,6 +26,9 @@ import logging
 import re
 import time
 from dataclasses import dataclass
+from datetime import timedelta
+
+from sqlalchemy import func
 
 from backend.api.core.tiempo import utc_ahora
 from backend.api.db.session import SessionLocal
@@ -126,7 +129,41 @@ def resumen_metricas() -> dict[str, dict]:
     }
 
 
+VENTANA_TASAS_DIAS = 7
+MINIMO_INTENTOS_TASA = 10
+_SEGUNDOS_CACHE_TASAS = 600
+_cache_tasas: tuple[float, dict[str, float]] | None = None
+
+
+def tasas_de_exito(dias: int = VENTANA_TASAS_DIAS, minimo: int = MINIMO_INTENTOS_TASA) -> dict[str, float]:
+    """Tasa de éxito (0 a 1) por proveedor en los últimos `dias`, leída de `metricas_ia_proveedor`; solo con `minimo` intentos o más (una tasa con 3 intentos no ordena nada).
+    Se guarda 10 minutos en memoria para no consultar la base en cada llamada de IA; ante cualquier error devuelve `{}` (el orden configurado manda)."""
+    global _cache_tasas
+    ahora = time.monotonic()
+    if _cache_tasas and ahora - _cache_tasas[0] < _SEGUNDOS_CACHE_TASAS:
+        return dict(_cache_tasas[1])
+    tasas: dict[str, float] = {}
+    try:
+        desde = (utc_ahora() - timedelta(days=dias)).strftime("%Y-%m-%d %H:%M:%S")
+        db = SessionLocal()
+        try:
+            for proveedor, intentos, exitos in db.query(
+                MetricaIaProveedor.proveedor, func.count(), func.sum(MetricaIaProveedor.exitoso)
+            ).filter(MetricaIaProveedor.creado_en >= desde).group_by(MetricaIaProveedor.proveedor).all():
+                if intentos >= minimo:
+                    tasas[proveedor] = round((exitos or 0) / intentos, 4)
+        finally:
+            db.close()
+    except Exception as exc:  # noqa: BLE001 — ordenar es una mejora: sin tabla o sin base se queda el orden configurado
+        log.debug("ai_metrics.tasas_de_exito sin datos: %s", type(exc).__name__)
+        return {}
+    _cache_tasas = (ahora, tasas)
+    return dict(tasas)
+
+
 def resetear() -> None:
-    """Solo para tests — limpia el acumulador in-memory entre casos. Ver fixture autouse en
+    """Solo para tests — limpia el acumulador in-memory (y la caché de tasas) entre casos. Ver fixture autouse en
     `conftest.py`."""
+    global _cache_tasas
+    _cache_tasas = None
     _acumuladores.clear()

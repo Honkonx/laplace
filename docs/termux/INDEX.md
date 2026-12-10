@@ -17,6 +17,7 @@ cd "$HOME/Laplace"
 - [Comparativa nativo, udocker y proot](COMPARATIVA_MODOS.md)
 - [Preparar el entorno de Termux](PREPARAR_ENTORNO.md)
 - [Cloudflare Tunnel en Termux](CLOUDFLARE_TERMUX.md)
+- [Operar de forma continua (semanas o un mes)](OPERACION_24_7.md)
 
 ## Estado de las pruebas
 

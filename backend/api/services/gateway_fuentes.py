@@ -12,7 +12,8 @@ import httpx
 
 from backend.api.core.config import settings
 from backend.api.core.exceptions import BSDAPIError, ExternalSourceError
-from backend.api.core.horario import esd_chile_de_timestamp, inicio_y_hora_chile
+from backend.api.core.estados import eps_desde_estado
+from backend.api.core.horario import a_utc, esd_chile_de_timestamp, inicio_y_hora_chile
 from backend.api.db import partidos_repo
 from backend.api.services._http_retry import CuotaApiFootballError, cuerpo_api_football, get_con_reintento_429
 from backend.api.services.circuit_breaker import CircuitBreakerAbiertoError, obtener_circuit_breaker
@@ -98,7 +99,7 @@ def _bd_stages(db, fecha_raw: str) -> list[dict] | None:
             events.append(
                 {
                     "Eid": str(p.get("match_id", "")),
-                    "Eps": "NS",
+                    "Eps": eps_desde_estado(p.get("status")),   # antes fijo «NS»: un partido en juego o terminado salía como no empezado
                     "T1": [{"Nm": p.get("local", "Local"), "Img": p.get("logo_local", "")}],
                     "T2": [{"Nm": p.get("visitante", "Visit"), "Img": p.get("logo_visitante", "")}],
                     "Esd": esd,
@@ -129,6 +130,9 @@ async def _livescore6_stages(client: httpx.AsyncClient, fecha_raw: str) -> list[
     return stages
 
 
+MAX_PAGINAS_BSD = 4   # tope de páginas de 200 eventos por día y consulta
+
+
 async def _bsd_stages(client: httpx.AsyncClient, fecha_raw: str) -> list[dict] | None:
     if not settings.BSD_API_KEY:
         raise BSDAPIError("BSD_API_KEY no configurada")
@@ -147,7 +151,23 @@ async def _bsd_stages(client: httpx.AsyncClient, fecha_raw: str) -> list[dict] |
         breaker_bsd.registrar_fallo()
         raise
     breaker_bsd.registrar_exito()
-    events_raw = r.json().get("results", [])
+    cuerpo = r.json()
+    events_raw = list(cuerpo.get("results", []))
+    # Un día con más de 200 eventos traía solo la primera página y perdía partidos sin aviso (DA-15): se sigue `next` con tope.
+    for _pagina in range(MAX_PAGINAS_BSD - 1):
+        siguiente = cuerpo.get("next")
+        if not siguiente:
+            break
+        try:
+            rp = await get_con_reintento_429(
+                client, siguiente, log=log, fuente="bsd", headers={"Authorization": f"Token {settings.BSD_API_KEY}"}, timeout=15
+            )
+            rp.raise_for_status()
+            cuerpo = rp.json()
+        except Exception:  # noqa: BLE001 — la primera página ya sirve; no se pierde por la siguiente
+            log.warning("fixtures fuente=bsd: falló la página siguiente; se usa lo recibido", exc_info=True)
+            break
+        events_raw += cuerpo.get("results", [])
     if not events_raw:
         return None
 
@@ -156,8 +176,8 @@ async def _bsd_stages(client: httpx.AsyncClient, fecha_raw: str) -> list[dict] |
         liga_nombre = (ev.get("league") or {}).get("name") or (ev.get("competition") or {}).get("name") or "Otras"
         pais = _texto_pais((ev.get("league") or {}).get("country") or (ev.get("competition") or {}).get("country") or ev.get("country"))
         fecha_ev = ev.get("event_date") or ev.get("date") or ""
-        esd = fecha_raw + "0000"
         ko_utc = fecha_ev[:19].replace(" ", "T") if fecha_ev else ""
+        esd = _esd_de_inicio(ko_utc) if a_utc(ko_utc) else fecha_raw + "0000"   # la hora de Chile sale del instante UTC; sin él queda «0000» = desconocida
         ligas_map.setdefault((liga_nombre, pais), []).append(
             {
                 "Eid": str(ev.get("id", "")),
@@ -206,7 +226,7 @@ async def _apifootball_stages(client: httpx.AsyncClient, fecha_raw: str) -> list
         ligas_map.setdefault((liga_nombre, pais), []).append(
             {
                 "Eid": str((fx.get("fixture") or {}).get("id", "")),
-                "Eps": "NS",
+                "Eps": ((fx.get("fixture") or {}).get("status") or {}).get("short") or "NS",
                 "T1": [{"Nm": ((fx.get("teams") or {}).get("home") or {}).get("name", "Local")}],
                 "T2": [{"Nm": ((fx.get("teams") or {}).get("away") or {}).get("name", "Visit")}],
                 "Esd": _timestamp_to_esd(ts) if ts else fecha_raw + "0000",

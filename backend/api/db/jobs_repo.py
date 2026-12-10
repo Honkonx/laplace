@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from backend.api.core.tiempo import utc_ahora
 from backend.api.models.jobs import Job
+from backend.api.services.fechas_bd import normalizar_fecha_bd
 import logging
 
 log = logging.getLogger("laplace.jobs_repo")
@@ -59,6 +60,7 @@ def rango_utc_dia_chile(fecha_chile: str | None = None) -> tuple[str, str]:
 
 def crear_job(db: Session, match_id: str, fecha: str, chat_id: str, user_id: str, plan: str = "free") -> dict:
     job_id = f"job_{match_id}_{int(datetime.now().timestamp() * 1000)}"
+    fecha = normalizar_fecha_bd(fecha)  # el trabajo guarda AAAA-MM-DD; la cascada de fixtures vuelve a aceptar cualquiera de las dos formas
     db.add(Job(job_id=job_id, match_id=match_id, fecha_partido=fecha, chat_id=chat_id,
                user_id=user_id, plan=plan, origen="telegram", status="pendiente",
                intentos=0, creado_en=_now_str()))
@@ -78,6 +80,7 @@ def registrar_espera(db: Session, match_id: str, fecha: str, chat_id: str, user_
     if db.query(Job).filter(Job.match_id == match_id, Job.status == "esperando").count() >= MAX_ESPERAS_POR_PARTIDO:
         return None
     job_id = f"espera_{match_id}_{int(datetime.now().timestamp() * 1000)}_{user_id}"
+    fecha = normalizar_fecha_bd(fecha)
     db.add(Job(job_id=job_id, match_id=match_id, fecha_partido=fecha, chat_id=chat_id, user_id=user_id, plan=plan, origen="telegram", status="esperando", intentos=0, creado_en=_now_str()))
     db.commit()
     return {"job_id": job_id, "ya_esperando": False}
@@ -90,6 +93,7 @@ def esperas_de(db: Session, match_id: str) -> list[Job]:
 def crear_job_app(db: Session, match_id: str, fecha: str, device_id: str, plan: str,
                    local: str = "", visitante: str = "", liga: str = "") -> dict:
     job_id = f"job_{match_id}_{int(datetime.now().timestamp() * 1000)}"
+    fecha = normalizar_fecha_bd(fecha)
     db.add(Job(job_id=job_id, match_id=match_id, fecha_partido=fecha, chat_id="",
                user_id=device_id, device_id_app=device_id, plan=plan, origen="app",
                status="pendiente", intentos=0, creado_en=_now_str(),

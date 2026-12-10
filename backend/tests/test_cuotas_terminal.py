@@ -71,12 +71,11 @@ def test_restablecer_una_o_todas(terminal):
 
 
 def test_avisa_si_el_valor_supera_lo_que_la_fuente_dice_que_le_queda(terminal, capsys):
-    from datetime import datetime
 
     from backend.api.db.cache import guardar_stats_cache
 
     ejecutar, s = terminal
-    guardar_stats_cache(s, f"consumo:the_odds_api:{datetime.utcnow().strftime('%Y-%m-%d')}", "consumo", {"peticiones": 3, "restante_api": "10"}, ttl_horas_override=24)
+    guardar_stats_cache(s, f"consumo:the_odds_api:{__import__('backend.api.core.horario', fromlist=['x']).dia_de_cuota()}", "consumo", {"peticiones": 3, "restante_api": "10"}, ttl_horas_override=24)
     s.commit()
     assert ejecutar("fijar", "odds_refresco_dia", "50") == 0
     assert "queda" in capsys.readouterr().out.lower()

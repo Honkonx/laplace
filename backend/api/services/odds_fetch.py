@@ -29,7 +29,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from backend.api.core.config import settings
-from backend.api.core.horario import a_texto_utc, a_utc
+from backend.api.core.horario import a_texto_utc, a_utc, dia_de_cuota
 from backend.api.core.tiempo import utc_ahora
 from backend.api.db.cache import guardar_stats_cache, leer_stats_cache, ttl_horas_odds_dinamico
 from backend.api.services._http_retry import cuerpo_api_football, get_con_reintento_429
@@ -135,7 +135,7 @@ def _clave_cache_odds_liga(odds_key: str) -> str:
 
 
 def _clave_consumo_odds(ahora: datetime | None = None) -> str:
-    return f"consumo:the_odds_api:{(ahora or datetime.now(timezone.utc)).strftime('%Y-%m-%d')}"
+    return f"consumo:the_odds_api:{dia_de_cuota(ahora)}"   # día de Chile, como el colector y el verificador (H10)
 
 
 def consumo_odds_hoy(db: Session) -> dict:
@@ -240,8 +240,22 @@ def _cuotas_por_casa(evento: dict) -> list[dict]:
             casas.append({
                 "casa": bookmaker.get("title") or bookmaker.get("key") or "?",
                 "local": float(oh), "empate": float(od), "visit": float(oa),
+                "over25": _prob_over25(bookmaker),   # el mercado `totals` ya llega pagado en la misma respuesta (DA-13)
+                "actualizada": str(h2h.get("last_update") or bookmaker.get("last_update") or ""),   # frescura de la cuota (antes se tiraba)
             })
     return casas
+
+
+def _prob_over25(bookmaker: dict) -> float | None:
+    """Probabilidad implícita de más de 2,5 goles, sin el margen de la casa (solo la línea 2,5: otras líneas no son comparables), o None."""
+    totals = next((m for m in bookmaker.get("markets", []) if m.get("key") == "totals"), None)
+    if not totals:
+        return None
+    por_lado = {o.get("name"): o.get("price") for o in totals.get("outcomes", []) if o.get("point") == 2.5}
+    over, under = por_lado.get("Over"), por_lado.get("Under")
+    if not over or not under or min(over, under) <= 1.0:
+        return None
+    return (1 / over) / ((1 / over) + (1 / under))
 
 
 def _probs_normalizadas(casa: dict) -> tuple[float, float, float]:
@@ -279,7 +293,16 @@ def consenso_cuotas(casas: list[dict]) -> dict | None:
         "odds_n_casas": len(usadas),
         "odds_n_casas_descartadas": len(casas) - len(usadas),
         "odds_casas": sorted({c["casa"] for c in usadas}),
+        # Calidad del mercado, solo informativa (no entra al consenso): desacuerdo entre casas y cuota más reciente (DA-14).
+        "odds_dispersion": round(statistics.pstdev(_probs_normalizadas(c)[0] for c in usadas), 4) if len(usadas) > 1 else 0.0,
+        "odds_actualizada": max((c.get("actualizada", "") for c in usadas), default=""),
+        # Más de 2,5 goles según el mercado (mediana entre casas que ofrecen la línea 2,5); informativo, no entra al consenso (DA-13).
+        "over25_mercado": _mediana_o_none([c["over25"] for c in usadas if c.get("over25") is not None]),
     }
+
+
+def _mediana_o_none(valores: list[float]) -> float | None:
+    return round(statistics.median(valores), 4) if valores else None
 
 
 def _dentro_de_la_ventana(kick_off_utc: str | None) -> bool:

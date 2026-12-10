@@ -23,11 +23,11 @@ import httpx
 from sqlalchemy.orm import Session
 
 from backend.api.core.config import settings
-from backend.api.core.horario import utc_naive_de
+from backend.api.core.horario import utc_a_chile, utc_naive_de
 from backend.api.db import partidos_repo
 from backend.api.db.cache import guardar_stats_cache, leer_stats_cache
 from backend.api.services import calidad_datos as calidad_datos_svc
-from backend.api.services._http_retry import CuotaApiFootballError, cuerpo_api_football
+from backend.api.services._http_retry import CuotaApiFootballError, cuerpo_api_football, get_con_reintento_429
 from backend.api.services import consenso as consenso_svc
 from backend.api.services import consenso_ia as consenso_ia_svc
 from backend.api.services import motor as motor_svc
@@ -69,7 +69,8 @@ def _headers() -> dict:
 
 async def _apif_get(client: httpx.AsyncClient, endpoint: str) -> dict:
     try:
-        r = await client.get(f"{APIF_BASE}/{endpoint}", headers=_headers(), timeout=12)
+        # Con el reintento ante 429 y la cuota anotada que ya usan los demás llamadores (antes este cliente no las tenía).
+        r = await get_con_reintento_429(client, f"{APIF_BASE}/{endpoint}", log=log, fuente="api-football", headers=_headers(), timeout=12)
         r.raise_for_status()
         return cuerpo_api_football(r)
     except CuotaApiFootballError as exc:
@@ -82,9 +83,7 @@ async def _apif_get(client: httpx.AsyncClient, endpoint: str) -> dict:
 
 
 def _hora_chile(timestamp_utc: int) -> str:
-    dt_utc = utc_naive_de(timestamp_utc)
-    hora = (dt_utc.hour + UTC_OFFSET_CHILE) % 24
-    return f"{hora:02d}:{dt_utc.minute:02d}"
+    return utc_a_chile(utc_naive_de(timestamp_utc)).strftime("%H:%M")   # zona real de Chile (antes un −4 fijo, H9)
 
 
 async def _traer_y_guardar_fixtures_dia(db: Session, client: httpx.AsyncClient, fecha_api: str) -> list[dict]:
@@ -101,6 +100,7 @@ async def _traer_y_guardar_fixtures_dia(db: Session, client: httpx.AsyncClient, 
         partidos.append(
             {
                 "match_id": str(f["fixture"]["id"]),
+                "apifootball_fixture_id": str(f["fixture"]["id"]),  # aquí el id de api-football ES el id del partido
                 "liga_slug": LIGA_SLUG_POR_ID.get(league_id, f"liga_{league_id}"),
                 "liga_nombre": f.get("league", {}).get("name", "Liga"),
                 "liga_codigo": str(league_id or ""),
@@ -155,7 +155,7 @@ def _filtrar_candidatos(fixtures: list[dict], fecha_db: str, fecha_display: str)
         ts = f.get("fixture", {}).get("timestamp") or 0
         if not ts:
             continue
-        hora_real = (utc_naive_de(ts).hour + UTC_OFFSET_CHILE) % 24
+        hora_real = utc_a_chile(utc_naive_de(ts)).hour
         if hora_real < 7:
             continue
         nombre_liga = f.get("league", {}).get("name", "Liga")
@@ -221,7 +221,7 @@ async def _score_rapido(client: httpx.AsyncClient, candidatos: list[dict]) -> li
 
         if c["team_id_local"] and c["team_id_visitante"]:
             h2h = (await _apif_get(
-                client, f"fixtures/headtohead?h2h={c['team_id_local']}-{c['team_id_visitante']}&last=5"
+                client, f"fixtures/headtohead?h2h={c['team_id_local']}-{c['team_id_visitante']}"  # sin `last`: el plan gratis lo rechaza
             )).get("response") or []
             if len(h2h) >= 3:
                 tiene_h2h = True
@@ -275,11 +275,14 @@ async def _team_stats_cacheado(db: Session, client: httpx.AsyncClient, team_id: 
 
 
 async def _h2h_cacheado(db: Session, client: httpx.AsyncClient, team_a: int, team_b: int) -> list[dict]:
-    key = f"h2h:{min(team_a, team_b)}-{max(team_a, team_b)}"
+    # Clave propia: esta forma es la respuesta cruda de api-football; `h2h:MIN-MAX` es la normalizada de `h2h_fetch` (misma clave = KeyError al leer la ajena).
+    key = f"h2h_api:{min(team_a, team_b)}-{max(team_a, team_b)}"
     cached = leer_stats_cache(db, key)
     if cached is not None:
         return cached
-    data = (await _apif_get(client, f"fixtures/headtohead?h2h={team_a}-{team_b}&last=10")).get("response") or []
+    # Sin `last`: el plan gratis lo rechaza («do not have access to the Last parameter»); se recortan los 10 más recientes aquí.
+    data = (await _apif_get(client, f"fixtures/headtohead?h2h={team_a}-{team_b}")).get("response") or []
+    data = sorted(data, key=lambda f: (f.get("fixture") or {}).get("date") or "", reverse=True)[:10]
     if data:
         guardar_stats_cache(db, key, "h2h", data)
     return data
@@ -459,6 +462,16 @@ def _consolidar_pick(resultado_motor: dict, ia: dict) -> dict:
     return consenso_ia_svc.combinar_con_claude(resultado_motor, texto_ia_sintetico)
 
 
+def _depurar_razones(bloques: list[dict], prompt: str) -> list[dict]:
+    """La razón de la IA se publica en el canal: una cifra que no está en el prompt es inventada y se quita (como en el análisis 1 a 1). Solo se toca la razón; el pick y la confianza se conservan."""
+    for bloque in bloques:
+        razon, descartadas = consenso_ia_svc.depurar_cifras(bloque.get("razon") or "", prompt)
+        if descartadas:
+            log.warning("Top Picks: la IA dio cifras sin respaldo en el prompt; se quitó la razón (%d línea(s))", len(descartadas))
+        bloque["razon"] = razon.strip()
+    return bloques
+
+
 async def generar_top_picks_dia(db: Session, client: httpx.AsyncClient, ahora: datetime | None = None) -> dict:
     """Punto de entrada — genera (sin publicar todavía) el Top 3 Picks del día."""
     ahora_cl = (ahora or datetime.now(TZ_CHILE)).astimezone(TZ_CHILE)
@@ -530,8 +543,9 @@ async def generar_top_picks_dia(db: Session, client: httpx.AsyncClient, ahora: d
         }
 
     try:
-        texto_ia = await generar_texto_ia(construir_prompt_canal(top3), rol="canal")
-        bloques_ia = parsear_respuesta_canal(texto_ia)
+        prompt_canal = construir_prompt_canal(top3)
+        texto_ia = await generar_texto_ia(prompt_canal, rol="canal")
+        bloques_ia = _depurar_razones(parsear_respuesta_canal(texto_ia), prompt_canal)
     except AnalisisIAError:
         log.warning(
             "Ningún proveedor de IA disponible para Top Picks — se publica solo con el "

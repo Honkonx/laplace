@@ -12,6 +12,7 @@ job SIEMPRE queda en un estado terminal (`listo` o `error`), se haya podido llam
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 
 import httpx
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from backend.api.core.config import settings
 from backend.api.db import consenso_ia_repo, jobs_repo, usuarios_repo
+from backend.api.db.cache import guardar_stats_cache, leer_stats_cache
 from backend.api.models.jobs import Job
 from backend.api.services import ai_critico
 from backend.api.services import consenso_ia, gateway, laboratorio_pronosticos, mensajes_analisis, motor, nivel_evidencia, telegram_client
@@ -126,8 +128,24 @@ def _correr_motor(d: dict, calidad_datos: dict) -> dict:
         consenso["confianza_final"] = "BAJA"
         consenso["score_consenso"] = min(int(consenso.get("score_consenso", 0)), 39)
         consenso["detalle"] = f"{consenso.get('detalle', 'Análisis parcial')}. Solo {calidad_datos['source_count']} fuente real: resultado exploratorio."
+    resultado_motor["goles_ajustados_mercado"] = _goles_ajustados(resultado_motor, d)
     d["resumen_estadistico"] = _resumen_estadistico(resultado_motor)
     return resultado_motor
+
+
+def _goles_ajustados(resultado_motor: dict, d: dict) -> dict | None:
+    """Mercados de goles ajustados a las cuotas; dato extra que nunca rompe el análisis ni cambia el pick."""
+    from backend.api.services import goles_ajustados
+
+    poisson = (resultado_motor.get("modulos") or {}).get("poisson") or {}
+    try:
+        return goles_ajustados.calcular(poisson.get("lambda_local"), poisson.get("lambda_visit"), (d.get("odds_local"), d.get("odds_empate"), d.get("odds_visit")))
+    except Exception as e:  # noqa: BLE001
+        log.warning("goles ajustados omitidos: %s", type(e).__name__)
+        return None
+
+
+TTL_HORAS_IA_TEXTO = 6   # una explicación con los mismos datos se reutiliza hasta 6 h
 
 
 async def _combinar_con_ia(db: Session, d: dict, resultado_motor: dict, match_id: str, usuario_id: str) -> tuple[dict | None, bool]:
@@ -143,12 +161,21 @@ async def _combinar_con_ia(db: Session, d: dict, resultado_motor: dict, match_id
     ia_llamada_real = False
     try:
         prompt = ai_prompts.construir_prompt_analisis(d, estructurado=settings.AI_ANALISIS_JSON)
-        texto_ia = await generar_texto_ia(prompt)
+        # MI-3: la misma entrada (mismo partido, datos y versión del prompt) NO vuelve a pagar la IA para el mismo usuario; si cambia una cuota o un dato, el prompt cambia y se llama de nuevo.
+        # Va por usuario a propósito: el consenso «N usuarios validan» necesita llamadas independientes y una copia ajena no puede validar a otro.
+        clave_ia = f"ia_texto:{match_id}:{usuario_id}:{hashlib.sha256(prompt.encode('utf-8')).hexdigest()[:16]}"
+        guardado = leer_stats_cache(db, clave_ia)
+        texto_crudo = guardado.get("texto") if isinstance(guardado, dict) else None
+        desde_cache = bool(texto_crudo)
+        if not desde_cache:
+            texto_crudo = await generar_texto_ia(prompt)
         try:
-            texto_ia, formato_ia = ai_salida.normalizar_salida_analisis(texto_ia, d)
+            texto_ia, formato_ia = ai_salida.normalizar_salida_analisis(texto_crudo, d)
         except ai_salida.SalidaInvalida as exc:
             log.warning("analizar_y_persistir: salida de IA inválida (match_id=%s): %s — se degrada a solo estadístico", match_id, exc)
             raise AnalisisIAError("salida de IA inválida") from exc
+        if not desde_cache:   # solo una respuesta válida se guarda: una inválida se volvería a pedir
+            guardar_stats_cache(db, clave_ia, "ia_texto", {"texto": texto_crudo}, ttl_horas_override=TTL_HORAS_IA_TEXTO)
         texto_ia, cifras_descartadas = consenso_ia.depurar_cifras(texto_ia, prompt)
         if cifras_descartadas:
             log.warning("IA con cifras sin respaldo en el prompt (match_id=%s): se descartaron %d línea(s)", match_id, len(cifras_descartadas))
@@ -157,11 +184,12 @@ async def _combinar_con_ia(db: Session, d: dict, resultado_motor: dict, match_id
         combinado["formato_ia"] = formato_ia
         if settings.AI_CRITICO:  # informativo: se registra con el resultado, no cambia nada
             combinado["critico"] = await ai_critico.criticar(d.get("resumen_estadistico", ""), texto_ia)
-        ia_llamada_real = True
-        consenso_ia_repo.registrar_resultado_ia(
-            db, match_id, combinado["pick_claude"], combinado["confianza_final"],
-            combinado["score_consolidado"], texto_ia, usuario_id,
-        )
+        ia_llamada_real = not desde_cache   # servido de la caché: no se llamó al proveedor, no consume cupo ni cuenta como otra validación
+        if not desde_cache:
+            consenso_ia_repo.registrar_resultado_ia(
+                db, match_id, combinado["pick_claude"], combinado["confianza_final"],
+                combinado["score_consolidado"], texto_ia, usuario_id,
+            )
     except AnalisisIAError:
         log.warning("analizar_y_persistir: todos los proveedores de IA fallaron para match_id=%s — degradando a solo estadístico", match_id, exc_info=True)
     return combinado, ia_llamada_real

@@ -238,3 +238,18 @@ def test_el_health_del_bot_declara_el_contrato_y_los_pesos_del_consenso():
 
     r = TestClient(app).get("/health").json()
     assert r["status"] == "ok" and r["consenso"]["contrato"] == "consenso.v1" and r["consenso"]["pesos"] == consenso.PESOS_BASE
+
+
+def test_pesos_efectivos_suman_uno_para_cualquier_combinacion_de_modulos_y_scores():
+    """Invariante que `formal/LaplaceFormal/Consenso.lean` demuestra para la mezcla: los pesos efectivos son >= 0 y suman 1 (± 4 decimales por redondeo)."""
+    import itertools
+    from backend.api.services import consenso as c
+
+    modulos = list(c.MODULOS_TODOS)
+    for activos in itertools.product([False, True], repeat=len(modulos)):
+        for score in (0.0, 20.0, 35.0, 55.0, 100.0):
+            resultados = {m: {"ok": ok, "confianza_score": score} for m, ok in zip(modulos, activos)}
+            pesos, ok = c.calcular_pesos_efectivos(resultados)
+            assert all(p >= 0 for p in pesos.values())
+            total = sum(pesos.values())
+            assert (abs(total - 1.0) <= 1e-3) if ok else total == 0.0

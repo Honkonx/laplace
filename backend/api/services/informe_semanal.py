@@ -9,6 +9,7 @@ Una semana (~cientos de partidos) confirma que el circuito funciona; NO alcanza 
 """
 from __future__ import annotations
 
+import logging
 import math
 import statistics
 from datetime import datetime, timedelta
@@ -26,8 +27,16 @@ MIN_PARTIDOS_LIGA = 5
 VARIANTE_PRINCIPAL = "laplace_modelo"
 
 
-def _tasa_base(db: Session) -> tuple[float, float, float]:
-    filas = db.query(ResultadoPartido.ganador).filter(ResultadoPartido.ganador.isnot(None)).limit(50000).all()
+def _tasa_base(db: Session, antes_de: str | None = None) -> tuple[float, float, float]:
+    """Tasa de local/empate/visitante de los resultados guardados.
+
+    Con `antes_de` (AAAA-MM-DD) solo cuenta partidos jugados antes de esa fecha: una ventana pasada no
+    puede compararse con una tasa que ya vio sus propios resultados (fuga del futuro). Sin fecha de
+    partido no se puede probar que fuera anterior, así que esas filas quedan fuera."""
+    consulta = db.query(ResultadoPartido.ganador).filter(ResultadoPartido.ganador.isnot(None))
+    if antes_de:
+        consulta = consulta.filter(ResultadoPartido.fecha_partido.isnot(None), ResultadoPartido.fecha_partido < antes_de[:10])
+    filas = consulta.limit(50000).all()
     if len(filas) < 200:
         return TASA_BASE_SIN_DATOS
     n = len(filas)
@@ -107,11 +116,19 @@ def _operacion(db: Session, desde: str) -> dict:
     return {"eventos": len(eventos), "por_nivel": por_nivel, "resueltos": sum(1 for e in eventos if e.estado == "resuelto"), "abiertos": sum(1 for e in eventos if e.estado == "abierto")}
 
 
+DIAS_MES = 30
+
+
+def generar_mensual(db: Session, ahora: datetime | None = None) -> dict:
+    """Informe de los últimos 30 días: la misma medición que el semanal sobre una ventana mayor, rotulada como mensual."""
+    return {**generar(db, dias=DIAS_MES, ahora=ahora), "periodo": "mensual"}
+
+
 def generar(db: Session, dias: int = 7, ahora: datetime | None = None) -> dict:
     """Informe de la ventana `[ahora − dias, ahora]` sobre lo pronosticado dentro de ella y ya verificado."""
     ahora = ahora or utc_ahora().replace(tzinfo=None)
     desde = a_texto_utc(ahora - timedelta(days=dias))
-    base = _tasa_base(db)
+    base = _tasa_base(db, antes_de=desde)
     todas = db.query(PronosticoExperimental).filter(PronosticoExperimental.creado_en >= desde.replace("T", " ")[:19]).all() or \
         db.query(PronosticoExperimental).filter(PronosticoExperimental.creado_en >= desde).all()
     cerradas = [f for f in todas if f.goles_local_real is not None and f.goles_visitante_real is not None and None not in (f.prob_local, f.prob_empate, f.prob_visitante)]
@@ -128,7 +145,21 @@ def generar(db: Session, dias: int = 7, ahora: datetime | None = None) -> dict:
         "por_liga": _por_liga(principal, base) if principal else [],
         "lectura": _lectura(principal, base),
         "operacion": _operacion(db, desde),
+        "verificacion_formal": _verificacion_formal(todas),
     }
+
+
+def _verificacion_formal(filas: list[PronosticoExperimental]) -> dict:
+    """Pasa por las propiedades de `formal/` las probabilidades guardadas en la ventana; un fallo aquí es un defecto de datos, no del pronóstico."""
+    from backend.api.services import verificacion_formal
+
+    preds = [{"id": f"{f.variante}:{f.partido_id}", "p_local": f.prob_local, "p_empate": f.prob_empate, "p_visit": f.prob_visitante}
+             for f in filas if None not in (f.prob_local, f.prob_empate, f.prob_visitante)]
+    try:
+        return verificacion_formal.revisar(preds)
+    except Exception as e:  # noqa: BLE001 — una comprobación accesoria nunca rompe el informe
+        logging.getLogger(__name__).warning("verificación formal omitida: %s", type(e).__name__)
+        return {"motor": "ninguno", "revisadas": 0, "incumplimientos": [], "error": type(e).__name__}
 
 
 def _lectura(principal: list[PronosticoExperimental], base: tuple[float, float, float]) -> str:

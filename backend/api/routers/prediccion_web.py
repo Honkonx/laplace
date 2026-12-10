@@ -21,7 +21,7 @@ from __future__ import annotations
 import httpx
 import json
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -30,6 +30,7 @@ from backend.api.core.auth_deps import obtener_usuario_actual
 from backend.api.db.session import get_db
 from backend.api.models.predicciones import HistorialPrediccionWeb
 from backend.api.services import modelo_historico
+from backend.api.services.fechas_bd import FechaBdInvalida, normalizar_fecha_bd
 from backend.api.services.analisis_completo import _enriquecer_partido as _pipeline_enriquecer_partido
 from backend.api.services.analisis_completo import analizar_y_persistir
 
@@ -54,6 +55,10 @@ class PrediccionWebInput(BaseModel):
 async def prediccion_web(request: Request, body: PrediccionWebInput, usuario: dict = Depends(obtener_usuario_actual), db: Session = Depends(get_db)) -> dict:
     """Análisis estadístico completo (sin IA) para un partido, listo para mostrar en la web.
     Mismo motor que usa el bot/app — mismos números, no una versión simplificada aparte."""
+    try:
+        fecha_bd = normalizar_fecha_bd(body.fecha)  # el historial guarda AAAA-MM-DD aunque la web mande AAAAMMDD
+    except FechaBdInvalida as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     async with httpx.AsyncClient() as client:
         partido = {"local": body.local, "visitante": body.visitante, "liga": body.liga}
         enriquecido = await _enriquecer_partido(db, client, partido, body.match_id, body.fecha)
@@ -68,6 +73,6 @@ async def prediccion_web(request: Request, body: PrediccionWebInput, usuario: di
         resultado["tasa_base_liga"] = modelo_historico.resumen_tasa_base(
             {"liga": body.liga, "local": body.local, "visitante": body.visitante})
         consenso = resultado.get("consenso", {})
-        db.add(HistorialPrediccionWeb(user_id=usuario["sub"], partido_id=body.match_id, fecha=body.fecha, liga=body.liga, local=body.local, visitante=body.visitante, pick=consenso.get("pick_final"), confianza=consenso.get("confianza_final"), resultado_json=json.dumps(resultado, ensure_ascii=False), creado_en=datetime.now(timezone.utc).isoformat()))
+        db.add(HistorialPrediccionWeb(user_id=usuario["sub"], partido_id=body.match_id, fecha=fecha_bd, liga=body.liga, local=body.local, visitante=body.visitante, pick=consenso.get("pick_final"), confianza=consenso.get("confianza_final"), resultado_json=json.dumps(resultado, ensure_ascii=False), creado_en=datetime.now(timezone.utc).isoformat()))
         db.commit()
         return resultado

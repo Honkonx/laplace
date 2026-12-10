@@ -2,7 +2,7 @@
 fixture_id_cache, stats_cache."""
 from __future__ import annotations
 
-from sqlalchemy import Integer, PrimaryKeyConstraint, String, Text
+from sqlalchemy import CheckConstraint, Integer, PrimaryKeyConstraint, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.api.db.session import Base
@@ -38,6 +38,10 @@ class PartidoDia(Base):
 
 class ResultadoPartido(Base):
     __tablename__ = "resultados_partidos"
+    __table_args__ = (
+        CheckConstraint("(goles_local IS NULL OR goles_local >= 0) AND (goles_visitante IS NULL OR goles_visitante >= 0)", name="ck_resultado_goles"),
+        CheckConstraint("ganador IS NULL OR ganador IN ('local', 'empate', 'visitante')", name="ck_resultado_ganador"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     fixture_id: Mapped[str] = mapped_column(String, unique=True, nullable=False)

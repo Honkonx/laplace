@@ -294,7 +294,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Laplace API",
     description="Motor de predicciones deportivas + bot Telegram + gateway app — backend FastAPI",
-    version="0.4.0",
+    version="0.5.0",
     lifespan=lifespan,
     **opciones_de_documentacion(),
 )

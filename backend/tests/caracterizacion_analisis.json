@@ -23,7 +23,7 @@
     "pick_claude": "Indeterminado",
     "pick_estadistico": "Club Fantasma",
     "pick_unificado": "Club Fantasma",
-    "prompt_version": "analisis.v2-texto",
+    "prompt_version": "analisis.v3-texto",
     "score_consolidado": 39,
     "texto_claude": "El local llega mejor en forma y el mercado lo respalda. Pick: Local. Confianza media."
    },
@@ -119,6 +119,7 @@
       "Visitante": 0.0
      }
     },
+    "goles_ajustados_mercado": null,
     "liga": "Liga Fantasma",
     "local": "Club Fantasma",
     "modelo_laplace": null,
@@ -172,7 +173,7 @@
       "liga_avg_usado": 2.6,
       "local": "Club Fantasma",
       "marcador_probable": "1-0",
-      "motor": "scipy",
+      "motor": "MOTOR",
       "odds_pick": 0.0,
       "ok": true,
       "over25_prob": 0.3751,
@@ -196,7 +197,7 @@
       "rango_goles_local": "0-2",
       "rango_goles_total": "1-3",
       "rango_goles_visitante": "0-1",
-      "score_para_claude": "Score estadístico: 17/100 | Motor: scipy+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
+      "score_para_claude": "Score estadístico: 17/100 | Motor: MOTOR+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
       "value_bet": false,
       "value_bet_validado": false,
       "value_pct": 0.0,
@@ -337,6 +338,7 @@
       "Visitante": 0.0
      }
     },
+    "goles_ajustados_mercado": null,
     "liga": "Liga Fantasma",
     "local": "Club Fantasma",
     "modelo_laplace": null,
@@ -390,7 +392,7 @@
       "liga_avg_usado": 2.6,
       "local": "Club Fantasma",
       "marcador_probable": "1-0",
-      "motor": "scipy",
+      "motor": "MOTOR",
       "odds_pick": 0.0,
       "ok": true,
       "over25_prob": 0.3751,
@@ -414,7 +416,7 @@
       "rango_goles_local": "0-2",
       "rango_goles_total": "1-3",
       "rango_goles_visitante": "0-1",
-      "score_para_claude": "Score estadístico: 17/100 | Motor: scipy+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
+      "score_para_claude": "Score estadístico: 17/100 | Motor: MOTOR+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
       "value_bet": false,
       "value_bet_validado": false,
       "value_pct": 0.0,
@@ -563,6 +565,7 @@
       "Visitante": 0.0
      }
     },
+    "goles_ajustados_mercado": null,
     "liga": "Liga Fantasma",
     "local": "Club Fantasma",
     "modelo_laplace": null,
@@ -616,7 +619,7 @@
       "liga_avg_usado": 2.6,
       "local": "Club Fantasma",
       "marcador_probable": "1-0",
-      "motor": "scipy",
+      "motor": "MOTOR",
       "odds_pick": 0.0,
       "ok": true,
       "over25_prob": 0.3751,
@@ -640,7 +643,7 @@
       "rango_goles_local": "0-2",
       "rango_goles_total": "1-3",
       "rango_goles_visitante": "0-1",
-      "score_para_claude": "Score estadístico: 17/100 | Motor: scipy+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
+      "score_para_claude": "Score estadístico: 17/100 | Motor: MOTOR+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
       "value_bet": false,
       "value_bet_validado": false,
       "value_pct": 0.0,
@@ -781,6 +784,7 @@
       "Visitante": 0.0
      }
     },
+    "goles_ajustados_mercado": null,
     "liga": "Liga Fantasma",
     "local": "Club Fantasma",
     "modelo_laplace": null,
@@ -834,7 +838,7 @@
       "liga_avg_usado": 2.6,
       "local": "Club Fantasma",
       "marcador_probable": "1-0",
-      "motor": "scipy",
+      "motor": "MOTOR",
       "odds_pick": 0.0,
       "ok": true,
       "over25_prob": 0.3751,
@@ -858,7 +862,7 @@
       "rango_goles_local": "0-2",
       "rango_goles_total": "1-3",
       "rango_goles_visitante": "0-1",
-      "score_para_claude": "Score estadístico: 17/100 | Motor: scipy+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
+      "score_para_claude": "Score estadístico: 17/100 | Motor: MOTOR+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
       "value_bet": false,
       "value_bet_validado": false,
       "value_pct": 0.0,
@@ -993,6 +997,7 @@
       "Visitante": 0.0
      }
     },
+    "goles_ajustados_mercado": null,
     "liga": "Liga Fantasma",
     "local": "Club Fantasma",
     "modelo_laplace": null,
@@ -1046,7 +1051,7 @@
       "liga_avg_usado": 2.6,
       "local": "Club Fantasma",
       "marcador_probable": "1-0",
-      "motor": "scipy",
+      "motor": "MOTOR",
       "odds_pick": 0.0,
       "ok": true,
       "over25_prob": 0.3751,
@@ -1071,7 +1076,7 @@
       "rango_goles_local": "0-2",
       "rango_goles_total": "1-3",
       "rango_goles_visitante": "0-1",
-      "score_para_claude": "Score estadístico: 17/100 | Motor: scipy+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
+      "score_para_claude": "Score estadístico: 17/100 | Motor: MOTOR+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
       "value_bet": false,
       "value_bet_validado": false,
       "value_pct": 0.0,
@@ -1238,6 +1243,7 @@
       "Visitante": 0
      }
     },
+    "goles_ajustados_mercado": null,
     "liga": "Liga Fantasma",
     "local": "Club Fantasma",
     "modelo_laplace": null,
@@ -1265,7 +1271,7 @@
       "liga_avg_usado": 2.6,
       "local": "Club Fantasma",
       "marcador_probable": "1-0",
-      "motor": "scipy",
+      "motor": "MOTOR",
       "odds_pick": 0.0,
       "ok": true,
       "over25_prob": 0.3751,
@@ -1289,7 +1295,7 @@
       "rango_goles_local": "0-2",
       "rango_goles_total": "1-3",
       "rango_goles_visitante": "0-1",
-      "score_para_claude": "Score estadístico: 25/100 | Motor: scipy+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
+      "score_para_claude": "Score estadístico: 25/100 | Motor: MOTOR+DixonColes(ρ=-0.13) | Poisson: Local 53.8% Empate 29.6% Visitante 16.6% | λ local=1.475 visit=0.717 | Over2.5: 37.5% | BTTS: 39.5%",
       "value_bet": false,
       "value_bet_validado": false,
       "value_pct": 0.0,
@@ -1406,6 +1412,7 @@
       "Visitante": 0
      }
     },
+    "goles_ajustados_mercado": null,
     "liga": "Liga Fantasma",
     "local": "Club Fantasma",
     "modelo_laplace": null,

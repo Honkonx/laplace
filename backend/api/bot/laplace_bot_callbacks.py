@@ -18,7 +18,7 @@ from backend.api.db import (
 )
 from backend.api.db import bot_memoria_repo as memoria
 from backend.api.services import analisis_completo, gateway, telegram_client, top_picks
-from backend.api.services.fechas_bd import FechaBdInvalida
+from backend.api.services.fechas_bd import FechaBdInvalida, es_fecha_bd_valida
 
 from backend.api.bot.laplace_bot_comun import _client, _usuario_desde_update
 from backend.api.services import ligas_ident
@@ -146,6 +146,10 @@ async def callback_predict(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     raw = query.data.removeprefix("REFRESH_" if forzar_recalculo else "PREDICT_")
     fecha, match_id = raw[:8], raw[9:]
     chat_id = str(update.effective_chat.id)
+    if not es_fecha_bd_valida(fecha):  # un botón viejo o adulterado (`PREDICT_`, `PREDICT_x`): se avisa en vez de crear un trabajo con una fecha que no existe
+        await telegram_client.responder_callback(client, query.id)
+        await query.message.reply_html("⚠️ Ese botón ya no es válido.\n\nVuelve al menú con /juegos.")
+        return
 
     with SessionLocal() as db:
         u = await _usuario_desde_update(db, update)

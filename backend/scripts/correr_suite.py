@@ -1,4 +1,4 @@
-"""Corre TODA la verificación local a la vez: backend (pytest en paralelo con xdist), agentes, web y PWA (vitest).
+"""Corre TODA la verificación local a la vez: backend (pytest en paralelo con xdist), agentes, web y PWA (vitest) y los recorridos e2e en un navegador real (`correr_e2e.py`).
 
 Uso (desde la raiz del repositorio):
     python backend/scripts/correr_suite.py                 # las cuatro, todo junto
@@ -46,12 +46,13 @@ def _partes(trabajadores: int) -> dict[str, Parte]:
     pnpm = shutil.which("pnpm")  # en Windows es un .cmd: sin shell hay que resolver la ruta completa
     partes = {
         "backend": Parte("backend", [py, "-m", "pytest", "backend/tests", "-n", str(trabajadores), "--dist=worksteal", "-q", "-p", "no:cacheprovider", "--durations=25",
-                                       "--basetemp=.qa/suite/pytest_backend"]),
+                                       "-m", "not e2e", "--basetemp=.qa/suite/pytest_backend"]),
         "agentes": Parte("agentes", [py, "-m", "pytest", "backend/agents/tests", "-q", "-p", "no:cacheprovider", "--basetemp=.qa/suite/pytest_agentes"]),
     }
     if pnpm:
         partes["web"] = Parte("web", [pnpm, "test"], RAIZ / "frontend")
         partes["pwa"] = Parte("pwa", [pnpm, "test"], RAIZ / "pwa")
+        partes["e2e"] = Parte("e2e", [py, "backend/scripts/correr_e2e.py"])  # build de las dos apps y recorridos en un navegador real
     return partes
 
 
@@ -66,14 +67,14 @@ def _ultima_linea_util(ruta: Path) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--solo", nargs="+", choices=["backend", "agentes", "web", "pwa"], help="correr solo estas partes")
+    ap.add_argument("--solo", nargs="+", choices=["backend", "agentes", "web", "pwa", "e2e"], help="correr solo estas partes")
     ap.add_argument("--trabajadores", type=int, default=6, help="procesos de pytest-xdist para el backend (por omision 6; la maquina de referencia tiene 8 hilos)")
     args = ap.parse_args()
 
     SALIDAS.mkdir(parents=True, exist_ok=True)
     disponibles = _partes(args.trabajadores)
     elegidas = [disponibles[n] for n in (args.solo or list(disponibles)) if n in disponibles]
-    faltan = [n for n in (args.solo or ["web", "pwa"]) if n not in disponibles]
+    faltan = [n for n in (args.solo or ["web", "pwa", "e2e"]) if n not in disponibles]
     if faltan:
         print(f"AVISO: no se encontro pnpm; no se corre {', '.join(faltan)}.")
 

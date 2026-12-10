@@ -8,7 +8,7 @@ from backend.api.services.agent_tools import SPORTS_TOOLS, ejecutar_herramienta_
 
 
 def _res(db, i, local, visitante, gl, gv, fecha):
-    db.add(ResultadoPartido(fixture_id=f"f{i}", local=local, visitante=visitante, liga="X", goles_local=gl, goles_visitante=gv, ganador="L", status_api="FT", fecha_partido=fecha, actualizado_en="2026-11-01"))
+    db.add(ResultadoPartido(fixture_id=f"f{i}", local=local, visitante=visitante, liga="X", goles_local=gl, goles_visitante=gv, ganador="local", status_api="FT", fecha_partido=fecha, actualizado_en="2026-11-01"))
 
 
 def test_resultados_recientes_ordena_limita_y_no_inventa(db_session):

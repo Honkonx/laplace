@@ -8,7 +8,7 @@ real, pick_correcto) — columnas idénticas a las de db_query.py:init_db()
 """
 from __future__ import annotations
 
-from sqlalchemy import Float, Integer, String, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, Float, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.api.db.session import Base
@@ -323,6 +323,10 @@ class PronosticoExperimental(Base):
     __tablename__ = "pronosticos_experimentales"
     __table_args__ = (
         UniqueConstraint("partido_id", "variante", "corte_datos_en", name="uq_pronostico_experimental_corte"),
+        CheckConstraint("prob_local IS NULL OR (prob_local >= 0 AND prob_local <= 1)", name="ck_pronostico_exp_prob_local"),
+        CheckConstraint("prob_empate IS NULL OR (prob_empate >= 0 AND prob_empate <= 1)", name="ck_pronostico_exp_prob_empate"),
+        CheckConstraint("prob_visitante IS NULL OR (prob_visitante >= 0 AND prob_visitante <= 1)", name="ck_pronostico_exp_prob_visitante"),
+        CheckConstraint("(goles_local_real IS NULL OR goles_local_real >= 0) AND (goles_visitante_real IS NULL OR goles_visitante_real >= 0)", name="ck_pronostico_exp_goles_real"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

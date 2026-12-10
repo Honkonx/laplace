@@ -16,6 +16,7 @@ from backend.api.db.jobs_repo import crear_job, crear_job_app
 from backend.api.models.jobs import Job
 from backend.api.models.predicciones import AnalisisComparativo, AnalisisIndividual, AnalisisModulo
 from backend.api.models.usuarios import Usuario
+from backend.api.db import consenso_ia_repo
 from backend.api.services import analisis_completo, analisis_completo_enriquecimiento
 
 
@@ -65,7 +66,7 @@ def mocks(monkeypatch):
         # tuvo el partido", mismo comportamiento por default que antes de conectar bsd_ml.
         return None
 
-    async def _bsd_xg(db, client, local, visitante, fecha):
+    async def _bsd_xg(db, client, local, visitante, fecha, con_cuotas=True):
         # Mismo motivo que `_bsd` arriba — `gateway.enriquecer_bsd` (xG, conectado 2026-09-10)
         # también pegaría a la red real de BSD sin este mock. `found=False` = comportamiento
         # real cuando BSD no tiene el partido (ver `gateway.enriquecer_bsd`).
@@ -325,7 +326,9 @@ def test_consenso_ia_mismo_usuario_repetido_no_cuenta_como_segunda_confirmacion(
         job_id = crear_job(db_session, match_id="999", fecha="20260101", chat_id="c1", user_id="mismo_usuario", plan="pro")["job_id"]
         asyncio.run(_run(job_id))
 
-    assert llamadas_ia["n"] == 2, "el mismo usuario repitiendo no debe validar el consenso ni ahorrar la llamada a la IA"
+    # MI-3: repetir con los mismos datos se sirve de la caché del propio usuario (1 llamada), pero eso NO es una segunda confirmación: el consenso sigue sin validarse.
+    assert llamadas_ia["n"] == 1
+    assert consenso_ia_repo.leer_validado(db_session, "999") is None
 
 
 def test_consenso_ia_pick_divergente_no_valida_y_sigue_llamando_a_la_ia(db_session, mocks, monkeypatch):
@@ -395,7 +398,7 @@ def test_enriquecer_partido_corre_standings_odds_h2h_bsd_en_paralelo(db_session,
         await asyncio.sleep(DELAY)
         return None
 
-    async def _bsd_xg(db, client, local, visitante, fecha):
+    async def _bsd_xg(db, client, local, visitante, fecha, con_cuotas=True):
         await asyncio.sleep(DELAY)
         return {"found": False, "motivo": "mock", "fuente": "bsd"}
 
@@ -460,7 +463,7 @@ def test_enriquecer_partido_propaga_bsd_prediccion_al_dict_final(db_session, mon
                     "xg_disponible": True, "odds_local": None, "odds_empate": None,
                     "odds_visit": None, "odds_disponibles": False, "fuente": "bsd"}
 
-    async def _bsd_xg(db, client, local, visitante, fecha):
+    async def _bsd_xg(db, client, local, visitante, fecha, con_cuotas=True):
         return xg_esperado
 
     monkeypatch.setattr(analisis_completo.gateway, "obtener_fixtures_cascada", _fixtures_cascada)
@@ -511,7 +514,7 @@ def test_enriquecer_partido_bsd_que_lanza_excepcion_no_bloquea_el_resto(db_sessi
     async def _bsd_rompe(client, local, visitante, fecha):
         raise RuntimeError("BSD explotó de forma inesperada")
 
-    async def _bsd_xg_rompe(db, client, local, visitante, fecha):
+    async def _bsd_xg_rompe(db, client, local, visitante, fecha, con_cuotas=True):
         # Mismo criterio que `_bsd_rompe` — `_bsd_xg_seguro` debe atrapar esto también
         # (ver analisis_completo.py) sin bloquear odds/h2h/standings.
         raise RuntimeError("BSD xG explotó de forma inesperada")
@@ -653,3 +656,29 @@ def test_ia_con_json_invalido_degrada_a_solo_estadistico_sin_inventar_pick(db_se
     salida = '{"version": "analisis.v1", "dato_local": "x", "dato_visitante": "y", "lectura": "z", "pick": "Real Madrid"}'
     job, texto = _correr_job_con_ia(db_session, mocks, monkeypatch, salida)
     assert job.status == "listo" and "Real Madrid" not in texto and "Lectura" not in texto and "PICK" in texto
+
+
+def test_mi3_el_mismo_usuario_con_los_mismos_datos_no_vuelve_a_pagar_la_ia_y_con_otros_datos_si(db_session, mocks, monkeypatch):
+    """MI-3: la explicación se reutiliza por usuario, partido y contenido del prompt; una respuesta inválida no se guarda."""
+    llamadas = {"n": 0}
+    valida = '{"version": "analisis.v1", "dato_local": "forma 3/5", "dato_visitante": "forma 2/5", "lectura": "River llega mejor", "pick": "River Plate"}'
+    respuestas = [valida.replace('"pick": "River Plate"', '"pick": "Real Madrid"'), valida]   # el pick fuera de los tres valores es salida inválida
+    monkeypatch.setattr(analisis_completo.settings, "AI_ANALISIS_JSON", True)
+
+    async def _ia(prompt, max_tokens=1024):
+        llamadas["n"] += 1
+        return respuestas[min(llamadas["n"] - 1, 1)]
+
+    monkeypatch.setattr(analisis_completo, "generar_texto_ia", _ia)
+
+    async def _run(usuario):
+        job_id = crear_job(db_session, match_id="999", fecha="20260101", chat_id="c", user_id=usuario, plan="pro")["job_id"]
+        async with httpx.AsyncClient() as client:
+            await analisis_completo.procesar_job(db_session, client, job_id)
+
+    asyncio.run(_run("u1"))          # 1.ª respuesta inválida: se degrada y NO se guarda
+    asyncio.run(_run("u1"))          # se vuelve a pedir (2.ª llamada, ahora válida) y se guarda
+    asyncio.run(_run("u1"))          # misma entrada: de la caché
+    assert llamadas["n"] == 2
+    asyncio.run(_run("u2"))          # otro usuario: llamada propia (consenso independiente)
+    assert llamadas["n"] == 3

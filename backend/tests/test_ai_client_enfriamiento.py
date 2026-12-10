@@ -1,5 +1,5 @@
 """Un proveedor de IA que responde 401, 402, 403 o 404 (clave sin créditos, sin permiso o modelo que ya no existe) se salta unos minutos en vez de gastar un intento por mensaje (hallazgo del 2026-11-13: Ollama Cloud
-devolvía 402 y OpenRouter 404 con su modelo por defecto). Un 429 o un 5xx NO lo apartan: eso sí se arregla esperando. Todo con la red simulada."""
+devolvía 402 y OpenRouter 404 con su modelo por defecto). Un 5xx NO lo aparta; un 429 sí, pero solo lo que pide `Retry-After` (MI-2, 2026-12-09). Todo con la red simulada."""
 from __future__ import annotations
 
 import asyncio
@@ -45,7 +45,7 @@ def test_un_error_de_configuracion_aparta_al_proveedor_y_la_cascada_sigue(monkey
     assert llamadas == ["groq", "gemini", "gemini"]                      # la segunda vez ni se intentó groq
 
 
-@pytest.mark.parametrize("estado", [429, 500, 503])
+@pytest.mark.parametrize("estado", [500, 503])
 def test_un_error_pasajero_no_aparta_al_proveedor(monkeypatch, estado):
     llamadas: list[str] = []
     _red(monkeypatch, estado, llamadas)

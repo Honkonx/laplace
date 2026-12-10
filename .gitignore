@@ -74,6 +74,7 @@ backend/scripts/_uvicorn_err.log
 # Proyectos de terceros para auditoría de referencia (2026-09-07) — código ajeno, no versionar
 # (134MB+). Auditorías reales están en docs/referencia/proyectos-externos/, sí versionadas.
 /referencias/
+/formal/.lake/
 
 # Copia real de backend/+pwa/ para probar en el teléfono (Termux) — 2026-09-10, orden explícita
 # del usuario de incluir el .env REAL adentro (es su propio dispositivo). NUNCA debe llegar a

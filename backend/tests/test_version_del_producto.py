@@ -5,10 +5,10 @@ from fastapi.testclient import TestClient
 
 from backend.api import main
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 
-def test_la_version_es_0_4_0_y_la_reportan_el_openapi_y_el_health():
+def test_la_version_es_0_5_0_y_la_reportan_el_openapi_y_el_health():
     assert main.app.version == VERSION
     assert main.app.openapi()["info"]["version"] == VERSION
     r = TestClient(main.app).get("/health")

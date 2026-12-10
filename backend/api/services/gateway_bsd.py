@@ -78,10 +78,11 @@ async def _bsd_buscar_event_id(db, client: httpx.AsyncClient, local: str, visita
     return None
 
 
-async def enriquecer_bsd(db, client: httpx.AsyncClient, local: str, visitante: str, fecha: str) -> dict:
+async def enriquecer_bsd(db, client: httpx.AsyncClient, local: str, visitante: str, fecha: str, con_cuotas: bool = True) -> dict:
     """Busca el partido en BSD y trae xG, odds, predicción ML y jugadores no disponibles.
     `found: False` si no se encuentra o la API key no está configurada — nunca lanza, el
-    caller (services/motor.py, cuando integre esto) decide si el análisis sigue sin BSD."""
+    caller (services/motor.py, cuando integre esto) decide si el análisis sigue sin BSD.
+    `con_cuotas=False` evita la petición `events/{id}/odds/`: el análisis solo usa el xG y descartaba esas cuotas (DA-15)."""
     breaker_bsd = obtener_circuit_breaker("bsd")
     if not breaker_bsd.permite_llamada():
         log.warning("enriquecer_bsd saltado — circuit breaker de bsd abierto")
@@ -104,7 +105,7 @@ async def enriquecer_bsd(db, client: httpx.AsyncClient, local: str, visitante: s
         breaker_bsd.registrar_exito()
         return r.json()
 
-    odds_raw = (await _get(f"{BSD_BASE}/events/{event_id}/odds/")).get("odds", {})
+    odds_raw = (await _get(f"{BSD_BASE}/events/{event_id}/odds/")).get("odds", {}) if con_cuotas else {}
     evento = await _get(f"{BSD_BASE}/events/{event_id}/")
 
     xg_local = evento.get("xg_home") or evento.get("xg_local")

@@ -10,6 +10,8 @@ import logging
 
 import httpx
 
+from backend.api.core.estados import estado_desde_eps
+from backend.api.core.horario import hora_chile as hora_de_chile
 from backend.api.db import partidos_repo
 from backend.api.services import ligas_ident
 from backend.api.services.gateway_fuentes import (
@@ -106,7 +108,8 @@ def guardar_stages_en_cache(db, fecha_raw: str, stages: list[dict], fuente: str)
             if not match_id:
                 continue
             esd = str(ev.get("Esd", "") or "")
-            hora_str = f"{esd[8:10]}:{esd[10:12]}" if len(esd) >= 12 else ""
+            kick_off = ev.get("kick_off_utc", "")
+            hora_str = hora_de_chile(kick_off) or (f"{esd[8:10]}:{esd[10:12]}" if len(esd) >= 12 and esd[8:12] != "0000" else "")   # «0000» es «hora desconocida», no medianoche (H8)
             partidos.append(
                 {
                     "match_id": match_id,
@@ -117,10 +120,10 @@ def guardar_stages_en_cache(db, fecha_raw: str, stages: list[dict], fuente: str)
                     "local": ev.get("T1", [{}])[0].get("Nm", "Local"),
                     "visitante": ev.get("T2", [{}])[0].get("Nm", "Visit"),
                     "hora_chile": hora_str,
-                    "kick_off_utc": ev.get("kick_off_utc", ""),
+                    "kick_off_utc": kick_off,
                     "logo_local": _build_img(ev.get("T1", [{}])[0].get("Img", "")),
                     "logo_visitante": _build_img(ev.get("T2", [{}])[0].get("Img", "")),
-                    "status": "scheduled",
+                    "status": estado_desde_eps(ev.get("Eps")),
                 }
             )
     return partidos_repo.guardar_ligas_cache(db, fecha_bd, partidos) if partidos else 0

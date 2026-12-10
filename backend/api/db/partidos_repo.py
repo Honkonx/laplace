@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from backend.api.core.horario import utc_a_chile
 from backend.api.core.tiempo import utc_ahora
 from backend.api.models.partidos import PartidoDia
 from backend.api.models.predicciones import AnalisisComparativo
@@ -55,6 +56,7 @@ def leer_ligas_cache(db: Session, fecha_bd: str) -> dict:
                 "kick_off_utc": fila.kick_off_utc,
                 "logo_local": fila.logo_local,
                 "logo_visitante": fila.logo_visitante,
+                "status": fila.status,
             }
         )
     return {"hit": True, "total": len(filas), "ligas": ligas}
@@ -116,6 +118,11 @@ def guardar_ligas_cache(db: Session, fecha_bd: str, partidos: list[dict]) -> int
             existente.local = p.get("local", existente.local)
             existente.visitante = p.get("visitante", existente.visitante)
             existente.kick_off_utc = p.get("kick_off_utc", existente.kick_off_utc)
+            if not existente.hora_chile and p.get("hora_chile"):
+                existente.hora_chile = p["hora_chile"]
+            nuevo_estado = p.get("status")
+            if nuevo_estado and rango_estado(nuevo_estado) >= rango_estado(existente.status):   # el estado avanza (en juego, terminado) y nunca retrocede
+                existente.status = nuevo_estado
             existente.creado_en = ahora
             existente.cache_invalidado = 0
         n += 1
@@ -360,6 +367,8 @@ def leer_pendientes_ventana(db: Session, fecha: str, minutos_min: int = 105, min
 ESTADOS_TERMINADOS_REPO = frozenset({"finished", "FT", "AET", "PEN", "AWD"})
 ESTADOS_ANULADOS_REPO = frozenset({"CANC", "PST", "ABD"})
 ESTADOS_PROGRAMADOS_REPO = frozenset({"scheduled", "NS", ""})
+# Un partido aplazado o suspendido sí se juega después: ahí volver a «programado» o «en juego» es avance, no retroceso (en la base local hay 79 PST y 10 SUSP; antes quedaban así hasta el final).
+ESTADOS_REPROGRAMABLES = frozenset({"PST", "SUSP"})
 
 
 def rango_estado(status: str | None) -> int:
@@ -393,7 +402,7 @@ def guardar_partidos_sin_retroceso(db: Session, fecha_bd: str, partidos: list[di
     Devuelve contadores {insertados, actualizados, sin_cambio, no_retrocedidos, conflictos_marcador}."""
     fecha_bd = normalizar_fecha_bd(fecha_bd)
     ahora = utc_ahora().strftime("%Y-%m-%d %H:%M:%S")
-    hoy_chile = utc_ahora() - timedelta(hours=4)
+    hoy_chile = utc_a_chile(utc_ahora())   # zona real de Chile; el −4 fijo erraba en el horario de verano (H9)
     es_pasada = fecha_bd < hoy_chile.strftime("%Y-%m-%d")
     cuenta = {"insertados": 0, "actualizados": 0, "sin_cambio": 0, "no_retrocedidos": 0, "conflictos_marcador": 0}
     for p in partidos:
@@ -426,7 +435,8 @@ def _aplicar_a_existente(existente: PartidoDia, p: dict, nuevo_estado: str, cuen
              existente.hora_chile, existente.liga_nombre, existente.local, existente.visitante)
     rango_actual, rango_nuevo = rango_estado(existente.status), rango_estado(nuevo_estado)
     gl, gv = p.get("goles_local"), p.get("goles_visitante")
-    if rango_nuevo < rango_actual:
+    reprogramado = existente.status in ESTADOS_REPROGRAMABLES and rango_nuevo < rango_actual
+    if rango_nuevo < rango_actual and not reprogramado:
         cuenta["no_retrocedidos"] += 1
     elif rango_actual == 3 and rango_nuevo == 3:
         if existente.goles_local is None or existente.goles_visitante is None:

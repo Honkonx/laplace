@@ -123,10 +123,10 @@ def test_headers_lleva_la_clave_de_api_football(monkeypatch):
     assert top_picks._headers() == {"x-apisports-key": "clave-de-prueba"}
 
 
-def test_hora_chile_resta_cuatro_horas_y_da_la_vuelta_a_medianoche():
-    assert top_picks._hora_chile(TS_20UTC) == "16:00"
+def test_hora_chile_usa_la_zona_real_y_da_la_vuelta_a_medianoche():
+    assert top_picks._hora_chile(TS_20UTC) == "17:00"   # noviembre: Chile en UTC−3 (antes un −4 fijo daba 16:00)
     ts_madrugada = int(dt.datetime(2026, 11, 10, 2, 30, tzinfo=dt.timezone.utc).timestamp())
-    assert top_picks._hora_chile(ts_madrugada) == "22:30"  # (2 - 4) % 24
+    assert top_picks._hora_chile(ts_madrugada) == "23:30"  # 02:30 UTC − 3 h
 
 
 def test_apif_get_ok_devuelve_el_json(monkeypatch):
@@ -192,7 +192,7 @@ def test_traer_y_guardar_fixtures_persiste_todos_los_del_dia_y_traduce_estado(db
     filas = {p.match_id: p for p in db_session.query(PartidoDia).all()}
     assert set(filas) == {"1", "2"}
     assert filas["1"].liga_slug == top_picks.LIGA_SLUG_POR_ID[39]
-    assert filas["1"].hora_chile == "16:00"
+    assert filas["1"].hora_chile == "17:00"
     assert filas["1"].status == "scheduled"
     assert filas["2"].liga_slug == "liga_99999"
     assert filas["2"].status == "FT"
@@ -250,9 +250,9 @@ def test_filtrar_candidatos_solo_admite_estado_ns(estado):
 
 
 def test_filtrar_candidatos_hora_limite_siete_chile_incluida():
-    # 11:00 UTC -> 07:00 Chile: entra; 10:59 UTC -> 06:59: no.
-    entra = int(dt.datetime(2026, 11, 10, 11, 0, tzinfo=dt.timezone.utc).timestamp())
-    no_entra = int(dt.datetime(2026, 11, 10, 10, 59, tzinfo=dt.timezone.utc).timestamp())
+    # 10:00 UTC -> 07:00 Chile (UTC−3): entra; 09:59 UTC -> 06:59: no.
+    entra = int(dt.datetime(2026, 11, 10, 10, 0, tzinfo=dt.timezone.utc).timestamp())
+    no_entra = int(dt.datetime(2026, 11, 10, 9, 59, tzinfo=dt.timezone.utc).timestamp())
     assert len(top_picks._filtrar_candidatos([_fixture(ts=entra)], FECHA_DB, "x")) == 1
     assert top_picks._filtrar_candidatos([_fixture(ts=no_entra)], FECHA_DB, "x") == []
 
@@ -261,7 +261,7 @@ def test_filtrar_candidatos_arma_el_dict_completo():
     (c,) = top_picks._filtrar_candidatos([_fixture(fixture_id=55)], FECHA_DB, "10/11/2026")
     assert c == {
         "fixture_id": 55, "season": 2026, "local": "River", "visitante": "Boca", "team_id_local": 10,
-        "team_id_visitante": 20, "liga": "La Liga", "league_id": 39, "hora_chile": "16:00",
+        "team_id_visitante": 20, "liga": "La Liga", "league_id": 39, "hora_chile": "17:00",
         "kick_off_utc": "2026-11-10T20:00:00Z", "fecha_db": FECHA_DB, "fecha_display": "10/11/2026",
         "score_liga": 2,
     }

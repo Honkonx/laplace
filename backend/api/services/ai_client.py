@@ -225,6 +225,50 @@ def orden_proveedores(rol: str = ROL_DEFAULT) -> tuple[str, ...]:
     return tuple(orden) if orden else default
 
 
+TASA_SUPUESTA_SIN_MEDIR = 0.7   # un proveedor sin intentos suficientes queda por encima de uno medido como malo (< 0,7) y por debajo de uno medido como bueno
+
+
+def orden_efectivo(rol: str = ROL_DEFAULT) -> tuple[str, ...]:
+    """Orden real de la cascada: el configurado para el rol, reordenado por la tasa de éxito medida en los últimos 7 días (`ai_metrics.tasas_de_exito`),
+    de mayor a menor y estable (MI-2). Un orden fijado a mano con `AI_ROUTING_<ROL>` NO se reordena: es una decisión explícita."""
+    base = orden_proveedores(rol)
+    if (getattr(settings, f"AI_ROUTING_{(rol or ROL_DEFAULT).strip().upper()}", "") or "").strip():
+        return base
+    tasas = ai_metrics.tasas_de_exito()
+    if not tasas:
+        return base
+    return tuple(sorted(base, key=lambda nombre: -tasas.get(nombre, TASA_SUPUESTA_SIN_MEDIR)))
+
+
+# Un 429 no es una clave rota: se aparta al proveedor lo que pide `Retry-After` (o 5 min) y no más de 15 min, en vez de gastar un intento y 0,6 s en cada mensaje.
+SEGUNDOS_FUERA_POR_LIMITE = 300
+SEGUNDOS_FUERA_POR_LIMITE_MAXIMO = 900
+
+
+def _segundos_de_enfriamiento_429(error: Exception) -> float:
+    try:
+        pedido = float(error.response.headers.get("Retry-After", ""))  # type: ignore[attr-defined]
+    except (AttributeError, TypeError, ValueError):
+        pedido = SEGUNDOS_FUERA_POR_LIMITE
+    return min(max(pedido, 1.0), SEGUNDOS_FUERA_POR_LIMITE_MAXIMO)
+
+
+def apartar_proveedor(nombre: str, error: Exception) -> bool:
+    """Aparta al proveedor tras un 401/402/403/404 (6 h) o un 429 (lo que pida `Retry-After`, hasta 15 min). Lo usa también la ruta con herramientas, que antes
+    repetía el proveedor sin créditos en cada mensaje. Devuelve si lo apartó."""
+    if _es_error_de_configuracion(error):
+        _FUERA_HASTA[nombre] = time.monotonic() + SEGUNDOS_FUERA_POR_CONFIGURACION
+        return True
+    if isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 429:
+        _FUERA_HASTA[nombre] = time.monotonic() + _segundos_de_enfriamiento_429(error)
+        return True
+    return False
+
+
+def esta_apartado(nombre: str) -> bool:
+    return _FUERA_HASTA.get(nombre, 0.0) > time.monotonic()
+
+
 # Presupuesto total de una llamada a `generar_texto_ia_con_meta` (toda la cascada) y reintento
 # único ante 429/5xx por proveedor: sin tope, 5 proveedores x 20-30 s podían bloquear una
 # petición del usuario más de 2 minutos.
@@ -301,6 +345,10 @@ async def _intentar(
             if _es_error_de_configuracion(e):
                 _FUERA_HASTA[proveedor.nombre] = time.monotonic() + SEGUNDOS_FUERA_POR_CONFIGURACION
                 log.warning("%s responde %s (clave sin créditos, sin permiso o modelo inexistente): se salta %s min", proveedor.nombre, e.response.status_code, SEGUNDOS_FUERA_POR_CONFIGURACION // 60)
+            elif isinstance(e, httpx.HTTPStatusError) and e.response.status_code == 429:
+                espera = _segundos_de_enfriamiento_429(e)
+                _FUERA_HASTA[proveedor.nombre] = time.monotonic() + espera
+                log.warning("%s respondió 429 tras el reintento: se aparta %.0f s", proveedor.nombre, espera)
             else:
                 log.warning("%s falló, probando siguiente proveedor de IA (%s)", proveedor.nombre, type(e).__name__)
             return None
@@ -319,7 +367,7 @@ async def generar_texto_ia_con_meta(
     temp = settings.AI_TEMPERATURE if temperature is None else temperature
     limite = time.monotonic() + PRESUPUESTO_TOTAL_SEGUNDOS
     async with httpx.AsyncClient() as client:
-        for nombre in orden_proveedores(rol):
+        for nombre in orden_efectivo(rol):
             proveedor = _PROVEEDORES[nombre]
             texto = await _intentar(client, proveedor, prompt, max_tokens, temp, limite)
             if texto:

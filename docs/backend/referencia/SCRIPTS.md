@@ -30,8 +30,10 @@ Se ejecutan con el Python del entorno: `python backend/scripts/<nombre>.py --hel
 | `comprobar_paridad_web_pwa.py` | guarda contra la divergencia entre el frontend y la PWA. |
 | `construir_go.py` | compila los programas en Go: el núcleo Monte Carlo de respaldo (`modelo/go/lsim`) y el microservicio del simulador (`modelo/go/simd`) a `modelo/go/bin/`. |
 | `construir_rust.py` | compila el núcleo Monte Carlo en Rust (`modelo/rust/lsim`) a `modelo/rust/bin/lsim[.exe]`. |
-| `correr_suite.py` | Corre TODA la verificación local a la vez: backend (pytest en paralelo con xdist), agentes, web y PWA (vitest). |
+| `correr_e2e.py` | Construye la web y la PWA y corre los recorridos de punta a punta en un navegador real (Edge sin ventana, Playwright). |
+| `correr_suite.py` | Corre TODA la verificación local a la vez: backend (pytest en paralelo con xdist), agentes, web y PWA (vitest) y los recorridos e2e en un navegador real… |
 | `create_admin.py` | Crea o actualiza un administrador global local. |
+| `depurar_pronosticos_duplicados.py` | Quita los pronósticos experimentales duplicados SIN resultado (mismo partido y variante): conserva el más antiguo. |
 | `diagnostico_cobertura_vivo.py` | ¿qué responde HOY el bot a los partidos reales de una fecha? |
 | `diagnostico_telegram.py` | comprueba contra el Telegram REAL que cada bot configurado puede recibir tus clics. |
 | `doctor.py` | diagnóstico de una instalación de Laplace («laplace doctor»). |
@@ -53,6 +55,8 @@ Se ejecutan con el Python del entorno: `python backend/scripts/<nombre>.py --hel
 | `generar_hoja_de_datos.py` | tabla de composición del conjunto de datos del modelo, medida sobre los archivos locales. |
 | `generar_referencia_docs.py` | genera las referencias técnicas de `docs/backend/referencia/` a partir del CÓDIGO (no de otros documentos). |
 | `generar_superficie.py` | Superficie de rutas del backend y del agente: método, ruta y cómo se protege cada una. |
+| `informe_vigilante.py` | Informe de una operación continua (días o un mes) a partir de lo que anota el vigilante de Termux (`termux/vigilar.sh`). |
+| `inventario_campos_api.py` | Inventario de campos de las cargas de las APIs: qué entrega cada fuente (según lo que ya está guardado o muestreado), cuántas veces aparece cada campo y si el código… |
 | `laplace_auditor.py` | Auditoría real de winrate/calibración, contra la BD real. |
 | `limpiar_huerfanos.py` | retira de la base SQLite los datos de prueba y las filas corruptas conocidas, con respaldo previo y un archivo de lo retirado. |
 | `limpiar_qa.py` | Limpia las carpetas temporales de pytest que se acumulan en `.qa/`. |
@@ -74,12 +78,15 @@ Se ejecutan con el Python del entorno: `python backend/scripts/<nombre>.py --hel
 | `medir_recalibracion.py` | ¿corregir la confianza del modelo mejora algo fuera de muestra?. |
 | `medir_recencia.py` | Mide si dar más peso a los partidos recientes al entrenar mejora al modelo, fuera de muestra y con la puerta común del plan. |
 | `modelo_laplace.py` | línea de comandos del modelo propio: simular, importar, entrenar y evaluar (el modelo PRONOSTICA; no decide publicar). |
+| `muestrear_apis.py` | una petición por endpoint de cada fuente de datos, con tope por fuente; guarda la respuesta cruda en `.qa/muestras_api/`. |
+| `preparar_paquete_movil.py` | Prepara el paquete de datos para llevar Laplace a otro aparato (por ejemplo un móvil con Termux): la base respaldada de forma consistente y los datos que el… |
 | `previa_piezas_por_liga.py` | rendimiento histórico de cada pieza (modelo Laplace, Dixon-Coles, mercado y «bot» aproximado) POR LIGA: la previa de los pesos del agente. |
 | `prueba_larga.py` | el mismo recorrido de comprobaciones en cualquier sistema. |
 | `reajustar_modelos.py` | reajuste rápido de los Dixon-Coles con resultados en vivo. |
 | `reclasificar_partidos_dia.py` | Pone el país y el identificador correcto a los partidos que se guardaron antes de que existiera `liga_pais` (ver `services/ligas_ident.py`). |
 | `reparar_fechas_partidos_dia.py` | Diagnóstico y reparación SEGURA de claves `fecha` inválidas en `partidos_dia` (ej. |
 | `reporte_laboratorio_vivo.py` | reporte honesto del laboratorio de pronósticos en vivo. |
+| `validar_catalogo_apis.py` | comprueba la estructura del catálogo oficial de las APIs (`docs/backend/apis_de_datos/`). |
 | `verificar_datos_reales.py` | smoke test con datos REALES (sin mocks). |
 | `verificar_fuentes.py` | Verifica proveedores deportivos configurados sin revelar credenciales. |
 

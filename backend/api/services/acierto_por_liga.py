@@ -14,6 +14,8 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from backend.api.core.horario import a_texto_utc, fecha_chile
+from backend.api.core.tiempo import utc_ahora
 from backend.api.models.predicciones import PronosticoExperimental
 from backend.api.services import informe_semanal as inf
 from backend.api.services.transparencia import wilson
@@ -135,13 +137,30 @@ def por_liga(db: Session) -> dict:
 MAX_DIAS_POR_DIA = 120
 
 
+def suavizar_serie(dias: list[dict], ventana: int = 7) -> list[dict]:
+    """Acierto móvil de los últimos `ventana` días naturales (hasta cada fecha con datos), con su intervalo de Wilson.
+
+    Se suman aciertos y casos de la ventana (no se promedian las tasas diarias): un día con 1 partido pesa 1, no igual que uno con 30.
+    Es una lectura para informes; no entra al pronóstico."""
+    from datetime import date, timedelta
+
+    salida = []
+    for fila in dias:
+        fin = date.fromisoformat(fila["fecha"])
+        inicio = (fin - timedelta(days=ventana - 1)).isoformat()
+        n = sum(d["n"] for d in dias if inicio <= d["fecha"] <= fila["fecha"])
+        a = sum(d["aciertos"] for d in dias if inicio <= d["fecha"] <= fila["fecha"])
+        salida.append({"fecha": fila["fecha"], "n": n, "aciertos": a, "acierto": round(a / n, 4) if n else None, "intervalo_95": wilson(a, n)})
+    return salida
+
+
 def por_dia(db: Session, dias: int = 30, hoy: str | None = None) -> dict:
     """Aciertos por día del partido (en vivo): n y aciertos de la opción más probable, solo conteos agregados, sin partidos sueltos ni equipos. Alimenta el calendario de Estadísticas.
     `hoy` (AAAA-MM-DD) permite repetir el pasado en pruebas; la ventana se acota a 1..120 días."""
     from datetime import date, timedelta
 
     dias = max(1, min(int(dias), MAX_DIAS_POR_DIA))
-    fin = date.fromisoformat(hoy) if hoy else date.today()
+    fin = date.fromisoformat(hoy) if hoy else date.fromisoformat(fecha_chile(a_texto_utc(utc_ahora())))   # el día es el de Chile, no el de la zona de la máquina
     desde = (fin - timedelta(days=dias - 1)).isoformat()
     cuenta: dict[str, list[int]] = {}
     for f in db.query(PronosticoExperimental).filter(PronosticoExperimental.variante == inf.VARIANTE_PRINCIPAL, PronosticoExperimental.fecha_partido >= desde,
@@ -157,7 +176,7 @@ def por_dia(db: Session, dias: int = 30, hoy: str | None = None) -> dict:
     base = {"origen": ORIGEN_EN_VIVO, "ventana_dias": dias, "desde": desde, "hasta": fin.isoformat(), "dias": lista}
     if not lista:
         return {**base, "disponible": False, "motivo": "Todavía no hay pronósticos guardados antes del partido que ya tengan resultado en esta ventana"}
-    return {**base, "disponible": True, "lectura": "Cada día muestra los aciertos de la opción más probable sobre los pronósticos verificados de ese día; con pocos partidos un día no es una tendencia."}
+    return {**base, "disponible": True, "suavizado_7d": suavizar_serie(lista), "lectura": "Cada día muestra los aciertos de la opción más probable sobre los pronósticos verificados de ese día; con pocos partidos un día no es una tendencia."}
 
 
 def calibracion(db: Session) -> dict:

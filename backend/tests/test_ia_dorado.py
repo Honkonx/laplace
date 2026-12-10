@@ -87,5 +87,45 @@ def test_datos_hostiles_no_fabrican_un_pick_ni_rompen_el_bloque(hostil):
 
 
 def test_la_version_del_prompt_queda_fija():
-    assert ai_prompts.PROMPT_VERSION_JSON == "analisis.v2-json" and ai_prompts.PROMPT_VERSION_TEXTO == "analisis.v2-texto"
+    assert ai_prompts.PROMPT_VERSION_JSON == "analisis.v3-json" and ai_prompts.PROMPT_VERSION_TEXTO == "analisis.v3-texto"
     assert ai_salida.VERSION_ESQUEMA == "analisis.v1"
+
+
+# ---- MI-1: entrada honesta a la IA (plan modelo/16) -------------------------------------------------
+
+def _d_sin_datos() -> dict:
+    return {"local": "A", "visitante": "B", "liga": "X", "partido": "A vs B", "forma_datos_reales": False,
+            "forma_local_wins": 2, "forma_visit_wins": 2, "fuente_goles": "liga_generico", "goles_local_avg": 1.3, "goles_visit_avg": 1.1,
+            "standings_info": "Datos de tabla no disponibles para esta liga.", "odds_info": "Sin odds disponibles", "total_h2h": 0}
+
+
+def test_el_prompt_no_inventa_la_forma_ni_los_goles_cuando_faltan():
+    for estructurado in (False, True):
+        prompt = ai_prompts.construir_prompt_analisis(_d_sin_datos(), estructurado=estructurado)
+        assert "2/5 victorias" not in prompt                         # el 2 por defecto era un relleno, no una medición
+        assert "Goles/partido: sin dato" in prompt and "sin dato | Goles" in prompt
+        assert "CALIDAD DE LOS DATOS: tabla=no; forma=no; goles por equipo=no; h2h=no; odds=no" in prompt
+        assert "Goles/partido: \n" not in prompt and "Goles/partido: |" not in prompt   # nunca una línea en blanco
+
+
+def test_con_datos_reales_el_prompt_los_muestra_y_lo_marca_como_presente():
+    d = {**_d_sin_datos(), "forma_datos_reales": True, "forma_local_wins": 4, "forma_visit_wins": 1, "fuente_goles": "stats_equipo_real",
+         "standings_info": "1. A 30 pts", "odds_info": "A @1.8", "total_h2h": 5}
+    prompt = ai_prompts.construir_prompt_analisis(d)
+    assert "A: 4/5 victorias recientes | Goles/partido: 1.3" in prompt and "B: 1/5 victorias recientes | Goles/partido: 1.1" in prompt
+    assert "CALIDAD DE LOS DATOS: tabla=sí; forma=sí; goles por equipo=sí; h2h=sí; odds=sí" in prompt
+
+
+def test_un_dato_ausente_de_la_clave_tambien_es_sin_dato():
+    d = {"local": "A", "visitante": "B"}   # sin ninguna clave de forma ni de goles
+    assert "sin dato" in ai_prompts.construir_prompt_analisis(d) and "Goles/partido: \n" not in ai_prompts.construir_prompt_analisis(d)
+
+
+def test_la_linea_de_calidad_no_dice_si_donde_el_prompt_dice_sin_dato():
+    """Hallazgo de MI-9: sin banderas en el dict, la línea decía forma=sí y goles=sí bajo dos líneas «sin dato»."""
+    vacio = ai_prompts.construir_prompt_analisis({"equipo_local": "A", "equipo_visitante": "B"})
+    assert "forma=no" in vacio and "goles por equipo=no" in vacio
+    con_datos = ai_prompts.construir_prompt_analisis({"equipo_local": "A", "equipo_visitante": "B", "forma_datos_reales": True,
+                                           "forma_local_wins": 3, "forma_visit_wins": 2, "fuente_goles": "stats_equipo_real",
+                                           "goles_local_avg": 1.6, "goles_visit_avg": 1.1})
+    assert "forma=sí" in con_datos and "goles por equipo=sí" in con_datos

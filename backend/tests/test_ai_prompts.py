@@ -53,14 +53,15 @@ def test_prompt_arma_partido_desde_local_visitante_si_falta_partido():
 
 def test_prompt_usa_defaults_cuando_dict_vacio():
     """Caso límite: dict vacío no debe lanzar — usa los defaults documentados en el f-string
-    (Local/Visitante, 2/5 victorias, mensajes de 'no disponible')."""
+    (Local/Visitante y mensajes de 'no disponible'; la forma ausente se dice «sin dato», no se inventa)."""
     prompt = construir_prompt_analisis({})
     assert "Local vs Visitante" in prompt
     assert "Datos de tabla no disponibles para esta liga." in prompt
     assert "Sin historial directo disponible." in prompt
     assert "Sin odds disponibles — análisis estadístico puro." in prompt
     assert "Motor estadístico no disponible." in prompt
-    assert "2/5 victorias recientes" in prompt
+    assert "2/5 victorias recientes" not in prompt
+    assert "sin dato" in prompt.lower()
 
 
 def test_prompt_termina_en_la_linea_de_pick():

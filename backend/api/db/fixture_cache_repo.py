@@ -11,7 +11,7 @@ from datetime import timedelta
 from sqlalchemy.orm import Session
 
 from backend.api.core.tiempo import utc_ahora
-from backend.api.models.partidos import FixtureIdCache
+from backend.api.models.partidos import FixtureIdCache, PartidoDia
 
 
 def leer_fixture_cache(db: Session, match_id: str) -> dict:
@@ -54,5 +54,8 @@ def guardar_fixture_cache(db: Session, match_id: str, fecha: str, apifootball_fi
         fila.team_home_id = team_home_id
         fila.team_away_id = team_away_id
         fila.creado_en = ahora
+    # El id resuelto también va a `partidos_dia.apifootball_fixture_id`: nadie la escribía (0 de 12.576 filas el 2026-12-09) y la etapa de
+    # referencias del agente (`agente_ciclo`) filtra por ella.
+    db.query(PartidoDia).filter(PartidoDia.match_id == match_id).update({PartidoDia.apifootball_fixture_id: str(apifootball_fixture_id)}, synchronize_session=False)
     db.commit()
     return {"guardado": True, "match_id": match_id, "fixture_id": apifootball_fixture_id}

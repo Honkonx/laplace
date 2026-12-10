@@ -154,3 +154,51 @@ def test_score_tokens_exige_token_exacto_no_substring():
     assert bsd_predictions._score_tokens("Inter", "Internazionale") == 0.0
     assert bsd_predictions._score_tokens("River Plate", "River Plate") == 1.0
     assert bsd_predictions._score_tokens("Atletico Madrid", "Atletico") == 0.5  # un nombre de un solo token sí identifica
+
+
+def _con_respuesta(resultados):
+    settings.BSD_API_KEY = "fake-key"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"results": resultados})
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await bsd_predictions.obtener_prediccion_externa_bsd(client, "River Plate", "Boca Juniors", "2026-06-01")
+
+    return asyncio.run(_run())
+
+
+FORMA_REAL = {
+    "event": {"home_team": "River Plate", "away_team": "Boca Juniors"},
+    "markets": {
+        "match_result": {"prob_home": 52.5, "prob_draw": 23.5, "prob_away": 24.0, "predicted": "H"},
+        "expected_goals": {"home": 1.93, "away": 1.38},
+        "over_under": {"prob_over_25": 60.9},
+        "btts": {"prob_yes": 60.7},
+    },
+}
+
+
+def test_lee_la_forma_real_de_bsd_v2_y_no_devuelve_empate_con_cero():
+    """Muestra real del 2026-12-09: no trae `outcome` ni `confidence`; antes todo salía «Empate 0 %»."""
+    r = _con_respuesta([FORMA_REAL])
+    assert r["pick"] == "Local" and r["pick_nombre"] == "River Plate" and r["confianza_pct"] == 52
+    assert r["xg_local"] == 1.93 and r["xg_visit"] == 1.38 and r["prob_over25_pct"] == 60.9 and r["prob_btts_pct"] == 60.7
+
+
+def test_una_prediccion_sin_pronostico_1x2_legible_no_se_inventa():
+    assert _con_respuesta([{"event": FORMA_REAL["event"], "markets": {}}]) is None
+
+
+@pytest.mark.parametrize("h,d,a", [(52.5, 23.5, 24.0), (34.8, 30.1, 35.2)])
+def test_bsd_acepta_porcentajes_que_suman_cien(h, d, a):
+    p = {"markets": {"match_result": {"prob_home": h, "prob_draw": d, "prob_away": a}}}
+    resultado, confianza = bsd_predictions._resultado_y_confianza(p)
+    assert resultado in ("home", "draw", "away") and 0 < confianza <= 1
+
+
+@pytest.mark.parametrize("h,d,a", [(120.0, 5.0, 5.0), (-10.0, 60.0, 50.0), (40.0, 40.0, 40.0), (10.0, 10.0, 10.0)])
+def test_bsd_descarta_porcentajes_fuera_de_rango_o_que_no_suman_cien(h, d, a):
+    p = {"markets": {"match_result": {"prob_home": h, "prob_draw": d, "prob_away": a}}}
+    assert bsd_predictions._resultado_y_confianza(p) == (None, 0.0)

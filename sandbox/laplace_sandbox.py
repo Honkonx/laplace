@@ -8,6 +8,7 @@
   entrenar   entrena con los datos hasta un corte, guarda el modelo en salidas/modelos/ y lo evalúa después del corte
   informe    vuelve a escribir el .md de un resultado
   comparar   diferencias entre dos resultados (dos corridas o dos plataformas)
+  ia         banco de pruebas de la IA con la verdad oculta: qué entra, qué sale y cómo razona con pocos o muchos datos (`banco_ia.py`)
 
 Todo corre sobre una base temporal con las migraciones reales y sin red; los resultados van a `sandbox/salidas/`. Nunca toca la base de datos, el `.env`, los artefactos ni el modelo vigente.
 """
@@ -397,6 +398,42 @@ def _fecha(t: str) -> date:
     return date.fromisoformat(t)
 
 
+def cmd_ia(a, salidas: Path) -> dict:
+    """Banco de pruebas de la IA (`banco_ia.py`). El proveedor `simulado` corre sin red y mide el arnés; el `real` GASTA CUOTA y exige `--acepto-gastar-cuota`."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import banco_ia
+
+    niveles = [x for x in a.niveles.split(",") if x]
+    formatos = [x for x in a.formatos.split(",") if x]
+    if a.proveedor == "real" and not a.acepto_gastar_cuota:
+        raise ValueError("el proveedor real gasta cuota de las IA y envía los prompts a sus servicios: añade --acepto-gastar-cuota y un --tope-llamadas")
+    if a.fuente == "inventada":
+        partidos, _ = inventar_partidos(a.escenario, a.semilla, a.equipos, a.temporadas)
+        ultima = f"S{a.temporadas}"
+        desde_dia = banco_ia.desde_dia_de_temporada(partidos, ultima)   # con parte de la temporada ya jugada: hay forma, tabla y H2H reales
+        origen = f"inventada ({a.escenario}, semilla {a.semilla})"
+    else:
+        todos = datos.cargar_partidos()
+        partidos = [p for p in todos if p["liga"] == a.liga]
+        if not partidos:
+            raise ErrorImportacion(f"no hay partidos de la liga {a.liga} en los datos locales")
+        desde_dia = a.desde.toordinal() if a.desde else partidos[-1]["dia"] - 365
+        origen = f"histórica ({a.liga}, desde {date.fromordinal(desde_dia)})"
+    casos = banco_ia.construir_casos(partidos, a.casos, a.semilla, desde_dia)
+    if not casos:
+        raise ErrorImportacion("no se pudo armar ningún caso con esos datos")
+    proveedor = banco_ia.ProveedorSimulado(a.modo_simulado, a.semilla) if a.proveedor == "simulado" else banco_ia.ProveedorReal(a.tope_llamadas, a.pausa)
+    meta = {"proveedor": a.proveedor, "repeticiones": a.repeticiones, "semilla": a.semilla, "fuente": origen, "niveles": niveles, "formatos": formatos}
+    informe, md = banco_ia.correr(casos, niveles, formatos, proveedor, a.repeticiones, meta)
+    base = _sub(salidas, "ia") / f"ia_{a.proveedor}_{hashlib.sha256(json.dumps(informe['resumen'], sort_keys=True, default=str).encode()).hexdigest()[:10]}"
+    base.with_suffix(".json").write_text(json.dumps(informe, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    base.with_suffix(".md").write_text(md, encoding="utf-8")
+    print(f"informe: {base.with_suffix('.md')}")
+    for clave, r in informe["resumen"].items():
+        print(f"  {clave:22s} n={r['n']:3d} interpretables={r['interpretables_pct']:3.0f}% acierto={'—' if r['acierto_pct'] is None else format(r['acierto_pct'], '.0f') + '%'}")
+    return informe
+
+
 def construir_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="laplace_sandbox", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--salidas", default=str(SALIDAS), help="carpeta donde se escribe todo (por defecto sandbox/salidas)")
@@ -421,6 +458,23 @@ def construir_parser() -> argparse.ArgumentParser:
             s.add_argument("--dias", type=int, default=330, help="días finales de los datos que se tratan como la temporada ciega")
         else:
             s.add_argument("--corte", type=_fecha, required=True, help="el modelo solo ve partidos anteriores a esta fecha")
+    s = sub.add_parser("ia", help="banco de pruebas de la IA con la verdad oculta")
+    s.add_argument("--fuente", choices=("inventada", "historica"), default="inventada")
+    s.add_argument("--semilla", type=int, default=1)
+    s.add_argument("--escenario", choices=ESCENARIOS, default="balanceada")
+    s.add_argument("--equipos", type=int, default=12)
+    s.add_argument("--temporadas", type=int, default=3)
+    s.add_argument("--liga", default="E0", help="con --fuente historica: código de la liga")
+    s.add_argument("--desde", type=_fecha, help="con --fuente historica: fecha a partir de la cual se muestrean los casos")
+    s.add_argument("--casos", type=int, default=20)
+    s.add_argument("--niveles", default="ninguno,pocos,medio,sin_referencia,mucho,contrario")
+    s.add_argument("--formatos", default="texto,json")
+    s.add_argument("--repeticiones", type=int, default=1)
+    s.add_argument("--proveedor", choices=("simulado", "real"), default="simulado")
+    s.add_argument("--modo-simulado", choices=("normal", "ruido", "fallo", "prosa", "ambigua", "json_roto", "cifras", "vacio"), default="normal")
+    s.add_argument("--acepto-gastar-cuota", action="store_true", help="obligatorio con --proveedor real")
+    s.add_argument("--tope-llamadas", type=int, default=40, help="con --proveedor real: máximo de llamadas a la IA")
+    s.add_argument("--pausa", type=float, default=2.0, help="con --proveedor real: segundos entre llamadas")
     s = sub.add_parser("informe")
     s.add_argument("resultado")
     s = sub.add_parser("comparar")
@@ -432,13 +486,17 @@ def construir_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     a = construir_parser().parse_args(argv)
     salidas = Path(a.salidas)
-    comandos = {"inventar": cmd_inventar, "importar": cmd_importar, "ventana": cmd_ventana, "calibrar": cmd_calibrar, "temporada": cmd_temporada, "entrenar": cmd_entrenar, "informe": cmd_informe, "comparar": cmd_comparar}
+    comandos = {"inventar": cmd_inventar, "importar": cmd_importar, "ventana": cmd_ventana, "calibrar": cmd_calibrar, "temporada": cmd_temporada, "entrenar": cmd_entrenar, "informe": cmd_informe, "comparar": cmd_comparar, "ia": cmd_ia}
     try:
+        if a.modo == "ia" and a.proveedor == "real":
+            return 0 if cmd_ia(a, salidas) else 1   # la IA real necesita red: único comando fuera de `sin_red`, y solo con --acepto-gastar-cuota
         with sin_red():
             resultado = comandos[a.modo](a, salidas)
     except (ErrorImportacion, ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    if a.modo == "ia":
+        return 0
     if a.modo in ("ventana", "calibrar", "temporada", "entrenar", "comparar"):
         base = _sub(salidas, "informes") / f"{a.modo}_{hashlib.sha256(json.dumps(resultado, sort_keys=True, default=str).encode()).hexdigest()[:10]}"
         base.with_suffix(".json").write_text(json.dumps(resultado, ensure_ascii=False, indent=1, default=str), encoding="utf-8")

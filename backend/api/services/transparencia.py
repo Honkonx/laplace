@@ -113,7 +113,8 @@ def calcular(db: Session) -> dict:
     sello = {"modelo": inf.VARIANTE_PRINCIPAL, "n": n, "mercado": comparar_con_mercado(filas)}
     if n == 0:
         return {**sello, "confiable": False, "advertencia": "Todavía no hay pronósticos con resultado real: no hay nada que medir.", "curva_riesgo_cobertura": [], "rango_plausible": rango_plausible([])}
-    base = inf._tasa_base(db)
+    primera = min((f.creado_en for f in filas if f.creado_en), default=None)
+    base = inf._tasa_base(db, antes_de=str(primera)[:10] if primera else None)
     casos = _casos(filas)
     perdidas = [inf._perdidas(p, k) for p, k in casos]
     aciertos = sum(1 for p, k in casos if max(range(3), key=lambda i: p[i]) == k)

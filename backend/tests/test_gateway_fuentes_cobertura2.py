@@ -241,7 +241,7 @@ def test_bsd_agrupa_por_liga_y_normaliza_equipos():
     assert set(por_liga) == {"Liga Uno", "Copa", "Otras"}
     uno = por_liga["Liga Uno"]
     assert uno[0]["T1"][0]["Nm"] == "Casa" and uno[0]["T2"][0]["Nm"] == "Fuera"
-    assert uno[0]["kick_off_utc"] == "2026-11-10T18:00:00" and uno[0]["Esd"] == "202611100000"
+    assert uno[0]["kick_off_utc"] == "2026-11-10T18:00:00" and uno[0]["Esd"] == "202611101500"  # 18:00 UTC = 15:00 en Chile (verano); antes «0000» (H8)
     assert uno[1]["kick_off_utc"] == ""
     copa = por_liga["Copa"][0]
     assert copa["T1"][0]["Nm"] == "Local" and copa["T2"][0]["Nm"] == "Visit"  # equipos ausentes -> valores por omisión

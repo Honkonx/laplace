@@ -66,7 +66,7 @@ async def _bsd_xg_seguro(db: Session, client: httpx.AsyncClient, local: str, vis
     `gateway.py::enriquecer_bsd()` ya sabía traerlo de BSD — pero ningún caller de producción
     llamaba a `enriquecer_bsd()`, así que `xg_usado` era `False` siempre. Conectado acá."""
     try:
-        return await gateway.enriquecer_bsd(db, client, local, visitante, fecha)
+        return await gateway.enriquecer_bsd(db, client, local, visitante, fecha, con_cuotas=False)
     except Exception:
         log.warning(
             "BSD xG fallo local=%s visitante=%s — se omite del consenso (mismo peso 0 que si "
@@ -156,6 +156,7 @@ async def _enriquecer_partido(db: Session, client: httpx.AsyncClient, partido: d
         "odds_local": odds.get("odds_local"), "odds_empate": odds.get("odds_empate"),
         "odds_visit": odds.get("odds_visit"), "odds_disponibles": odds.get("odds_disponibles", False),
         "odds_info": _texto_odds(odds, local, visitante),
+        "over25_mercado": odds.get("over25_mercado"),   # informativo (DA-13): el consenso no lo usa
         "goles_local_avg": h2h["goles_local_avg"], "goles_visit_avg": h2h["goles_visit_avg"],
         "goles_contra_local_avg": h2h["goles_contra_local_avg"], "goles_contra_visit_avg": h2h["goles_contra_visit_avg"],
         "fuente_goles": h2h.get("fuente_goles", "liga_generico"),

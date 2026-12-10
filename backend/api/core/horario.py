@@ -48,6 +48,18 @@ def utc_a_chile(valor: datetime) -> datetime:
     return valor.replace(tzinfo=timezone.utc).astimezone(TZ_CHILE).replace(tzinfo=None)
 
 
+def dia_de_cuota(ahora: datetime | None = None) -> str:
+    """'YYYY-MM-DD' del día de Chile al que se cargan los topes de cuota. UN solo día para todos los contadores (colector, verificador, The Odds API, agente):
+    antes unos usaban el día UTC y otros el de Chile y entre las 21:00 y las 24:00 de Chile el mismo tope se contaba en dos días (H10). `ahora` sin zona es UTC."""
+    from backend.api.core.tiempo import utc_ahora
+
+    if ahora is None:
+        ahora = utc_ahora()
+    if ahora.tzinfo is not None:
+        ahora = ahora.astimezone(timezone.utc).replace(tzinfo=None)
+    return utc_a_chile(ahora).strftime("%Y-%m-%d")
+
+
 def hora_chile(inicio_utc: str | None) -> str:
     """'HH:MM' de Chile para un instante UTC ISO; '' si no hay."""
     valor = a_utc(inicio_utc)

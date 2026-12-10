@@ -35,6 +35,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from sqlalchemy.orm import Session
 
+from backend.api.core.estados import estado_desde_eps  # noqa: F401
 from backend.api.core.horario import inicio_y_hora_chile
 from backend.api.core.tiempo import utc_ahora
 from backend.api.core.config import settings
@@ -84,34 +85,7 @@ def tope_peticiones_dia() -> int:
 # ─── Estado y parseo de la fuente ────────────────────────────────────────────
 
 
-def estado_desde_eps(eps: object) -> str:
-    """Normaliza el `Eps` de LiveScore6 al vocabulario de `partidos_dia` (finished, scheduled, 1H, HT,
-    2H, AET, PEN, PST, CANC, ABD, SUSP). Solo `FT` es 'finished': AET/PEN llevan prórroga o penales y no
-    son comparables con el marcador de 90 minutos."""
-    texto = str(eps or "").strip()
-    bajo = texto.lower().rstrip(".")
-    if bajo in ("ft",):
-        return "finished"
-    if bajo in ("ns", ""):
-        return "scheduled"
-    if bajo == "ht":
-        return "HT"
-    if bajo in ("aet", "aot"):
-        return "AET"
-    if bajo in ("ap", "pen", "aet pen"):
-        return "PEN"
-    if bajo in ("postp", "postponed"):
-        return "PST"
-    if bajo in ("canc", "cancelled", "canceled"):
-        return "CANC"
-    if bajo in ("aband", "abandoned"):
-        return "ABD"
-    if bajo in ("susp", "int", "interrupted", "suspended"):
-        return "SUSP"
-    minuto = "".join(c for c in texto.split("+")[0] if c.isdigit())
-    if minuto:
-        return "1H" if int(minuto) <= 45 else "2H"
-    return "SUSP"
+# `estado_desde_eps` vive en `core/estados.py` (la cascada de fixtures también lo necesita); se reexporta aquí por compatibilidad.
 
 
 def _gol(valor: object) -> int | None:

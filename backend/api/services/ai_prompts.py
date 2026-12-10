@@ -12,8 +12,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
-PROMPT_VERSION_TEXTO = "analisis.v2-texto"
-PROMPT_VERSION_JSON = "analisis.v2-json"
+PROMPT_VERSION_TEXTO = "analisis.v3-texto"
+PROMPT_VERSION_JSON = "analisis.v3-json"
 LONGITUD_MAXIMA_NOMBRE = 80
 LONGITUD_MAXIMA_BLOQUE = 600
 
@@ -43,6 +43,47 @@ def sanear_texto(valor: object, max_len: int = LONGITUD_MAXIMA_NOMBRE, multiline
         lineas = [_limpiar_linea(linea) for linea in bruto.splitlines()]
         return "\n".join(linea for linea in lineas if linea)[:max_len].rstrip()
     return _limpiar_linea(bruto)[:max_len].rstrip()
+
+
+SIN_DATO = "sin dato"
+
+
+def _numero_o_sin_dato(valor: object) -> str:
+    return SIN_DATO if valor is None or str(valor).strip() == "" else sanear_texto(valor, 10)
+
+
+def _forma_equipo(d: dict, clave: str) -> str:
+    """Victorias recientes, o «sin dato» si la forma no es real: el valor por defecto de las señales (2 de 5) es un relleno, no una medición (MI-1)."""
+    if d.get("forma_datos_reales") is False:
+        return SIN_DATO
+    valor = _numero_o_sin_dato(d.get(clave))
+    return valor if valor == SIN_DATO else f"{valor}/5 victorias recientes"
+
+
+def _goles_equipo(d: dict, clave: str) -> str:
+    """Goles por partido, o «sin dato» si el promedio es el genérico de la liga (no medido para ese equipo)."""
+    if d.get("fuente_goles") == "liga_generico":
+        return SIN_DATO
+    return _numero_o_sin_dato(d.get(clave))
+
+
+def _lineas_equipos(d: dict, local: str, visitante: str) -> str:
+    return (f"{local}: {_forma_equipo(d, 'forma_local_wins')} | Goles/partido: {_goles_equipo(d, 'goles_local_avg')}\n"
+            f"{visitante}: {_forma_equipo(d, 'forma_visit_wins')} | Goles/partido: {_goles_equipo(d, 'goles_visit_avg')}")
+
+
+def _linea_calidad(d: dict) -> str:
+    """Una línea con lo que SÍ hay y lo que no, para que el modelo no suponga: nunca se rellena un faltante."""
+    def hay(clave: str, ausente: tuple[str, ...]) -> str:
+        texto = str(d.get(clave) or "").lower()
+        return "no" if not texto or any(a in texto for a in ausente) else "sí"
+
+    # Se deriva de lo que el prompt imprime de verdad: una bandera ausente no debe decir «sí» sobre una línea que dice «sin dato» (hallazgo de MI-9)
+    forma = "sí" if all(_forma_equipo(d, k) != SIN_DATO for k in ("forma_local_wins", "forma_visit_wins")) else "no"
+    goles = "sí" if all(_goles_equipo(d, k) != SIN_DATO for k in ("goles_local_avg", "goles_visit_avg")) else "no"
+    return (f"CALIDAD DE LOS DATOS: tabla={hay('standings_info', ('no disponibles', 'sin datos'))}; forma={forma}; "
+            f"goles por equipo={goles}; h2h={'sí' if (d.get('total_h2h') or 0) else 'no'}; "
+            f"odds={hay('odds_info', ('no disponibles', 'sin odds'))}. Lo marcado «no» no existe: no lo infieras.")
 
 
 def _bloque_tasas_base(d: dict) -> str:
@@ -80,10 +121,6 @@ def construir_prompt_analisis(d: dict, estructurado: bool = False) -> str:
     odds = sanear_texto(d.get("odds_info", "Sin odds disponibles — análisis estadístico puro."), 300)
     resumen = sanear_texto(d.get("resumen_estadistico", "Motor estadístico no disponible."), 1500, True)
     total_h2h = sanear_texto(d.get("total_h2h", 0), 10)
-    victorias_local = sanear_texto(d.get("forma_local_wins", 2), 10)
-    victorias_visit = sanear_texto(d.get("forma_visit_wins", 2), 10)
-    goles_local = sanear_texto(d.get("goles_local_avg", ""), 10)
-    goles_visit = sanear_texto(d.get("goles_visit_avg", ""), 10)
     return f"""Eres un analista deportivo profesional especializado en fútbol. Tu trabajo es leer
 los datos reales de abajo (tabla de posiciones, forma reciente, H2H y odds del mercado) y producir
 un pronóstico fundamentado y consistente con esos datos — nunca con intuición ni con información
@@ -101,8 +138,8 @@ H2H ({total_h2h} partidos):
 Odds: {odds}
 
 ESTADÍSTICAS DE EQUIPOS (forma y goles recientes):
-{local}: {victorias_local}/5 victorias recientes | Goles/partido: {goles_local}
-{visitante}: {victorias_visit}/5 victorias recientes | Goles/partido: {goles_visit}
+{_lineas_equipos(d, local, visitante)}
+{_linea_calidad(d)}
 
 REFERENCIA ESTADÍSTICA (no la copies, úsala para calibrar tu análisis):
 {resumen}
@@ -159,10 +196,6 @@ def _prompt_json(d: dict) -> str:
     odds = sanear_texto(d.get("odds_info", "Sin odds disponibles — análisis estadístico puro."), 300)
     resumen = sanear_texto(d.get("resumen_estadistico", "Motor estadístico no disponible."), 1500, True)
     total_h2h = sanear_texto(d.get("total_h2h", 0), 10)
-    victorias_local = sanear_texto(d.get("forma_local_wins", 2), 10)
-    victorias_visit = sanear_texto(d.get("forma_visit_wins", 2), 10)
-    goles_local = sanear_texto(d.get("goles_local_avg", ""), 10)
-    goles_visit = sanear_texto(d.get("goles_visit_avg", ""), 10)
     return f"""Eres un analista deportivo profesional especializado en fútbol. Lees los datos reales de abajo y devuelves un
 análisis breve y consistente con ellos, nunca con intuición ni con información externa. Tu rol es EXPLICAR y CONTRASTAR: las cifras
 las producen modelos medidos. Tu análisis se contrasta después con el consenso estadístico del sistema (cuotas del mercado y modelo
@@ -177,8 +210,8 @@ Tabla: {standings}
 H2H ({total_h2h} partidos):
 {h2h}
 Odds: {odds}
-{local}: {victorias_local}/5 victorias recientes | Goles/partido: {goles_local}
-{visitante}: {victorias_visit}/5 victorias recientes | Goles/partido: {goles_visit}
+{_lineas_equipos(d, local, visitante)}
+{_linea_calidad(d)}
 REFERENCIA ESTADÍSTICA (no la copies, úsala para calibrar tu análisis):
 {resumen}
 {_bloque_tasas_base(d)}DATOS>>>

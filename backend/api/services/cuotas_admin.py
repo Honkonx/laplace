@@ -10,7 +10,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from backend.api.core import cuotas
-from backend.api.core.horario import a_texto_utc
+from backend.api.core.horario import a_texto_utc, dia_de_cuota
 from backend.api.core.tiempo import utc_ahora
 from backend.api.services import ops_senales
 
@@ -61,11 +61,12 @@ def consumo_hoy(db: Session, ahora: datetime | None = None) -> dict[str, dict]:
     from backend.api.models.predicciones import AnalisisComparativo, PronosticoExperimental
 
     ahora = ahora or utc_ahora().replace(tzinfo=None)
-    dia = ahora.strftime("%Y-%m-%d")
+    dia_utc = ahora.strftime("%Y-%m-%d")   # `creado_en` de las filas se guarda en UTC
+    dia = dia_de_cuota(ahora)               # los topes de cuota cuentan por día de Chile (H10)
     odds = leer_stats_cache(db, f"consumo:the_odds_api:{dia}") or {}
     colector = leer_stats_cache(db, f"consumo:colector:{dia}") or {}
     apif = ops_senales.leer_estado(db, f"apif_ref:{dia}")[0] or {}
-    ia_hoy = db.query(PronosticoExperimental.id).filter(PronosticoExperimental.variante == "ia_simple", PronosticoExperimental.creado_en.like(f"{dia}%")).count()
+    ia_hoy = db.query(PronosticoExperimental.id).filter(PronosticoExperimental.variante == "ia_simple", PronosticoExperimental.creado_en.like(f"{dia_utc}%")).count()
     bot_hoy = db.query(AnalisisComparativo.id).filter(AnalisisComparativo.fecha == dia).count()
     return {
         "odds_refresco_dia": {"gastado": int(odds.get("peticiones", 0)), "restante_fuente": odds.get("restante_api")},

@@ -145,7 +145,9 @@ async def _con_proveedor(client: httpx.AsyncClient, nombre: str, prompt: str, he
             r.raise_for_status()
             texto, llamadas = ad.leer(r, historial)
             if texto is not None:
-                ai_metrics.registrar_intento(nombre, exitoso=True, latencia_ms=ai_metrics.ms_desde(inicio), modelo=prov.modelo())
+                # una respuesta sin texto no es un éxito (igual que en el camino de texto de `ai_client`: las métricas deben ser comparables)
+                ai_metrics.registrar_intento(nombre, exitoso=bool(texto), latencia_ms=ai_metrics.ms_desde(inicio), modelo=prov.modelo(),
+                                             **({} if texto else {"error": "respuesta sin texto"}))
                 if not texto:
                     return None
                 return {"texto": texto, "proveedor": nombre, "modelo": prov.modelo(), "herramientas_usadas": llamadas_hechas}
@@ -155,7 +157,10 @@ async def _con_proveedor(client: httpx.AsyncClient, nombre: str, prompt: str, he
         raise RuntimeError("la IA siguió pidiendo herramientas sin responder")
     except Exception as exc:  # noqa: BLE001
         ai_metrics.registrar_intento(nombre, exitoso=False, latencia_ms=ai_metrics.ms_desde(inicio), modelo=prov.modelo(), error=ai_metrics.sanitizar_error(str(exc)))
-        log.warning("%s con herramientas falló (%s)", nombre, type(exc).__name__)
+        if ai_client.apartar_proveedor(nombre, exc):
+            log.warning("%s con herramientas: apartado tras %s", nombre, type(exc).__name__)
+        else:
+            log.warning("%s con herramientas falló (%s)", nombre, type(exc).__name__)
         return None
 
 
@@ -165,8 +170,8 @@ async def consultar(prompt: str, herramientas: list[Herramienta], rol: str = "ag
     temp = ai_client.settings.AI_TEMPERATURE if temperatura is None else temperatura
     limite = time.monotonic() + ai_client.PRESUPUESTO_TOTAL_SEGUNDOS
     async with httpx.AsyncClient() as client:
-        for nombre in ai_client.orden_proveedores(rol):
-            if nombre not in PROVEEDORES_CON_HERRAMIENTAS:
+        for nombre in ai_client.orden_efectivo(rol):
+            if nombre not in PROVEEDORES_CON_HERRAMIENTAS or ai_client.esta_apartado(nombre):
                 continue
             salida = await _con_proveedor(client, nombre, prompt, registro, max_tokens, temp, limite)
             if salida:

@@ -80,11 +80,12 @@ def test_el_ajuste_sobrevive_a_una_sesion_nueva(base_migrada):
 
 
 def test_el_consumo_de_hoy_lee_lo_que_ya_guardan_los_demas_servicios(db):
-    from datetime import datetime
 
     from backend.api.db.cache import guardar_stats_cache
 
-    dia = datetime.utcnow().strftime("%Y-%m-%d")
+    from backend.api.core.horario import dia_de_cuota
+
+    dia = dia_de_cuota()
     guardar_stats_cache(db, f"consumo:the_odds_api:{dia}", "consumo", {"peticiones": 3, "creditos": 6, "restante_api": "464"}, ttl_horas_override=24)
     db.commit()
     c = ca.consumo_hoy(db)["odds_refresco_dia"]

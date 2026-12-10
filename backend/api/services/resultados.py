@@ -24,10 +24,11 @@ from sqlalchemy.orm import Session
 
 from backend.api.core.tiempo import utc_ahora
 from backend.api.core.config import settings
+from backend.api.core.estados import TERMINADOS_API
 from backend.api.db import partidos_repo
 from backend.api.models.predicciones import AnalisisComparativo, AnalisisModulo, Prediccion, PrediccionVarianteAgente
 from backend.api.models.partidos import PartidoDia, ResultadoPartido
-from backend.api.services._http_retry import cuerpo_api_football
+from backend.api.services._http_retry import CuotaApiFootballError, cuerpo_api_football
 from backend.api.services.normalizacion import nombre_equipo_bsd, normalizar_nombre
 from backend.api.services import laboratorio_pronosticos
 
@@ -36,7 +37,7 @@ log = logging.getLogger("laplace.resultados")
 APIF_BASE = "https://v3.football.api-sports.io"
 BSD_BASE = "https://sports.bzzoiro.com/api/v2"
 
-STATUS_TERMINADOS = {"FT", "AET", "PEN"}
+STATUS_TERMINADOS = TERMINADOS_API
 STATUS_CANCELADOS = {"CANC", "PST", "ABD", "AWD", "WO"}
 
 OVER25_UMBRAL = 0.55
@@ -101,36 +102,66 @@ async def _bsd_buscar_resultado(client: httpx.AsyncClient, local: str, visitante
     return None
 
 
+# Tope de peticiones `id=` sueltas por llamada cuando el plan no admite `ids`: gasta la cuota diaria (100), así que el resto se retoma en la siguiente corrida.
+MAX_CONSULTAS_POR_ID = 10
+
+
+def _marcador_de_90(fixture: dict, status: str) -> tuple[int | None, int | None]:
+    """Marcador comparable con el pronóstico 1X2: el de los 90 minutos.
+
+    En AET/PEN `goals` incluye la prórroga (en los datos locales difería de `score.fulltime` en 42 de 120 casos);
+    ahí se usa `score.fulltime` y, si falta, no se devuelve marcador en vez de adivinar uno."""
+    if status in ("AET", "PEN"):
+        tiempo = (fixture.get("score") or {}).get("fulltime") or {}
+        return tiempo.get("home"), tiempo.get("away")
+    return fixture["goals"]["home"], fixture["goals"]["away"]
+
+
+def _resumen_fixture(fixture: dict) -> dict:
+    status = fixture["fixture"]["status"]["short"]
+    goles_local, goles_visitante = _marcador_de_90(fixture, status)
+    return {
+        "status": status,
+        "local": fixture["teams"]["home"]["name"],
+        "visitante": fixture["teams"]["away"]["name"],
+        "liga": fixture["league"]["name"],
+        "goles_local": goles_local,
+        "goles_visitante": goles_visitante,
+        "fecha": fixture["fixture"]["date"][:10],
+    }
+
+
+async def _pedir_fixtures(client: httpx.AsyncClient, consulta: str) -> list[dict]:
+    r = await client.get(f"{APIF_BASE}/fixtures?{consulta}", headers={"x-apisports-key": settings.SPORTS_API_KEY}, timeout=15)
+    r.raise_for_status()
+    return cuerpo_api_football(r).get("response", [])  # un `errors` dentro de un 200 (plan, cuota) no es «sin resultados»: sube como CuotaApiFootballError
+
+
 async def _consultar_fixtures_apifootball(client: httpx.AsyncClient, fixture_ids: list[str]) -> dict[str, dict]:
     if not settings.SPORTS_API_KEY or not fixture_ids:
         return {}
     resultados: dict[str, dict] = {}
+    por_id_restantes = MAX_CONSULTAS_POR_ID
     for i in range(0, len(fixture_ids), 20):
         lote = fixture_ids[i : i + 20]
-        # El plan gratuito de api-football rechaza `ids` («Free plans do not have access to the Ids parameter», medido el 2026-11-14): un solo partido va por `id`.
-        consulta = f"id={lote[0]}" if len(lote) == 1 else f"ids={'-'.join(str(fid) for fid in lote)}"
+        filas: list[dict] = []
         try:
-            r = await client.get(
-                f"{APIF_BASE}/fixtures?{consulta}",
-                headers={"x-apisports-key": settings.SPORTS_API_KEY},
-                timeout=15,
-            )
-            r.raise_for_status()
-            data = cuerpo_api_football(r)  # un `errors` dentro de un 200 (plan, cuota) no es «sin resultados»: se registra y se salta el lote
+            try:
+                # El plan gratuito rechaza `ids` («Free plans do not have access to the Ids parameter», medido el 2026-11-14): un solo partido va por `id`.
+                filas = await _pedir_fixtures(client, f"id={lote[0]}" if len(lote) == 1 else f"ids={'-'.join(str(fid) for fid in lote)}")
+            except CuotaApiFootballError as exc:
+                if len(lote) == 1 or "ids" not in str(exc).lower():
+                    raise
+                # Con el plan gratis el lote entero fallaba y se perdía: se pide un `id` por partido, con tope, y lo que falte se retoma en la siguiente corrida.
+                log.warning("resultados: el plan no admite `ids`; se consulta un `id` por partido (tope %d)", MAX_CONSULTAS_POR_ID)
+                for fid in lote[:por_id_restantes]:
+                    filas += await _pedir_fixtures(client, f"id={fid}")
+                    por_id_restantes -= 1
         except Exception as exc:
             log.warning("resultados: consulta api-football falló: %s", exc)
             continue
-        for fixture in data.get("response", []):
-            fid = str(fixture["fixture"]["id"])
-            resultados[fid] = {
-                "status": fixture["fixture"]["status"]["short"],
-                "local": fixture["teams"]["home"]["name"],
-                "visitante": fixture["teams"]["away"]["name"],
-                "liga": fixture["league"]["name"],
-                "goles_local": fixture["goals"]["home"],
-                "goles_visitante": fixture["goals"]["away"],
-                "fecha": fixture["fixture"]["date"][:10],
-            }
+        for fixture in filas:
+            resultados[str(fixture["fixture"]["id"])] = _resumen_fixture(fixture)
     return resultados
 
 
@@ -307,6 +338,9 @@ async def actualizar_resultados(db: Session, client: httpx.AsyncClient, fixture_
             procesados.append({"fixture_id": fid, "estado": "cancelado", "status": status})
         elif status not in STATUS_TERMINADOS:
             procesados.append({"fixture_id": fid, "estado": "pendiente", "status": status})
+        elif d["goles_local"] is None or d["goles_visitante"] is None:
+            # Terminado sin marcador de 90 minutos (AET/PEN sin `score.fulltime`): no se inventa un 0-0.
+            procesados.append({"fixture_id": fid, "estado": "pendiente", "status": status, "motivo": "sin marcador de 90 minutos"})
         else:
             resultado = _guardar_resultado(
                 db, fid, d["local"], d["visitante"], d["liga"],

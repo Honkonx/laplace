@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from backend.api.core.config import settings
 from backend.api.models.agent_runtime import AgentMessage
 from backend.api.models.predicciones import PrediccionVarianteAgente
+from backend.api.services.fechas_bd import normalizar_fecha_bd
 from backend.api.services.agent_guard import LimiteExcedido, autorizacion_sports, estimar_tokens, registrar_tokens, tokens_disponibles
 from backend.api.services.agent_knowledge import recuperar_conocimiento, seleccionar_conocimiento, sincronizar_conocimiento_json  # noqa: F401  (re-export para router/bot)
 from backend.api.services.agent_intencion_conocimiento import consulta_conocimiento
@@ -321,7 +322,7 @@ async def _contestar_con_ia(c: _Contexto, t: _Turno, ia_aplica, chat_libre, es_h
                     log.warning("No se pudo resolver el partido de la hipótesis IA: %s", exc)
                     partido = {}
                 db.add(PrediccionVarianteAgente(
-                    user_id=user_id, session_id=sesion.id, partido_id=partido.get("match_id") or None, fecha=_fecha_natural(mensaje_enrutado),
+                    user_id=user_id, session_id=sesion.id, partido_id=partido.get("match_id") or None, fecha=normalizar_fecha_bd(_fecha_natural(mensaje_enrutado)),
                     liga=partido.get("league") or None, local=equipos_ia[0], visitante=equipos_ia[1], via="ai_scout",
                     pick=str(normalizada.get("pick") or "") or None,
                     marcador_probable=str(normalizada.get("marcador_probable") or "") or None,

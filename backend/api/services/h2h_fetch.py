@@ -115,7 +115,8 @@ async def _apifootball_h2h(client: httpx.AsyncClient, db: Session, team_home: in
     min_id, max_id = min(team_home, team_away), max(team_home, team_away)
     cache_key = f"h2h:{min_id}-{max_id}"
     cacheado = leer_stats_cache(db, cache_key)
-    if cacheado:
+    # Una entrada con la forma cruda de api-football (la dejó `top_picks` antes de tener su propia clave) no sirve aquí: se vuelve a pedir.
+    if cacheado and isinstance(cacheado, list) and isinstance(cacheado[0], dict) and "fecha_iso" in cacheado[0]:
         return cacheado
 
     try:

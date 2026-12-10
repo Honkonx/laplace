@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import shutil
 import threading
 from datetime import datetime
@@ -46,6 +47,12 @@ def _numero(valor: object) -> int | None:
         return None
 
 
+def _campo_ratelimit(valor: object, clave: str) -> int | None:
+    """Un campo numérico (`r`, `q`…) de las cabeceras estándar `RateLimit` / `RateLimit-Policy`."""
+    m = re.search(rf";\s*{clave}=(\d+)", str(valor or ""))
+    return int(m.group(1)) if m else None
+
+
 def anotar_cuota(fuente: str, restante: int | None, limite: int | None = None, *, agotada: bool = False, ahora: datetime | None = None) -> None:
     """Guarda en memoria lo último que se sabe de la cuota de una fuente (`restante`/`limite` en peticiones; `agotada` si respondió 429)."""
     nombre = nombre_de_fuente(fuente)
@@ -68,6 +75,10 @@ def anotar_cuota_de_respuesta(fuente: str, respuesta: object) -> None:
             return
         restante = _numero(next((cab[c] for c in _CABECERAS_RESTANTE if c in cab), None))
         limite = _numero(next((cab[c] for c in _CABECERAS_LIMITE if c in cab), None))
+        if restante is None:
+            restante = _campo_ratelimit(cab.get("ratelimit"), "r")   # BSD: `RateLimit: "football";r=7213;t=52800`
+        if limite is None:
+            limite = _campo_ratelimit(cab.get("ratelimit-policy"), "q")   # BSD: `RateLimit-Policy: "football";q=7500;w=86400`
         if limite is None and restante is not None and "x-requests-used" in cab and _numero(cab["x-requests-used"]) is not None:
             limite = restante + _numero(cab["x-requests-used"])   # The Odds API: usadas + restantes
         anotar_cuota(fuente, restante, limite)
